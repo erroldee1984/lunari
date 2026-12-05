@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Lunari",
+    "slug": "lunari",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "io.github.erroldee1984.lunari",
+      "adaptiveIcon": {
+        "backgroundColor": "#FCE8EF",
+        "foregroundImage": "./assets/android-icon-foreground.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "backgroundColor": "#FFF9FA"
+        }
+      ],
+      "expo-asset"
+    ],
+    "scheme": "lunari",
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

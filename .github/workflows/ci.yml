@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # A branch with an open pull request is already checked by the
+  # pull_request run, so its push run skips the real jobs.
+  gate:
+    name: Skip if a pull request covers this push
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          run=true
+          if [ "$EVENT" = "push" ] && [ "$BRANCH" != "$DEFAULT_BRANCH" ]; then
+            open=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq 'length')
+            if [ "$open" -gt 0 ]; then
+              run=false
+              echo "Branch $BRANCH has an open pull request; its pull_request run does the checks."
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  app:
+    name: App (typecheck, lint, test, web bundle)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --ci
+      - name: Web bundle builds
+        run: npx expo export --platform web --output-dir dist-ci
+
+  database:
+    name: Database (migrations apply from clean)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start local Postgres and apply migrations
+        run: npx supabase db start
+      - name: Baseline migration was applied
+        env:
+          DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          applied=$(psql "$DB_URL" -tAc "select count(*) from supabase_migrations.schema_migrations")
+          files=$(ls supabase/migrations/*.sql | wc -l)
+          echo "applied=$applied files=$files"
+          test "$applied" -eq "$files"
+          test "$(psql "$DB_URL" -tAc "select count(*) from pg_namespace where nspname = 'private'")" -eq 1
+      - name: Lint database schema
+        run: npx supabase db lint --fail-on error
+      - name: Stop
+        if: always()
+        run: npx supabase stop --no-backup
