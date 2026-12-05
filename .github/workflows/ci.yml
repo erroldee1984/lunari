@@ -7,14 +7,42 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  # A branch with an open pull request is already checked by the
+  # pull_request run, so its push run skips the real jobs.
+  gate:
+    name: Skip if a pull request covers this push
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.ref_name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          run=true
+          if [ "$EVENT" = "push" ] && [ "$BRANCH" != "$DEFAULT_BRANCH" ]; then
+            open=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$BRANCH" --state open --json number --jq 'length')
+            if [ "$open" -gt 0 ]; then
+              run=false
+              echo "Branch $BRANCH has an open pull request; its pull_request run does the checks."
+            fi
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
   app:
     name: App (typecheck, lint, test, web bundle)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -31,6 +59,8 @@ jobs:
 
   database:
     name: Database (migrations apply from clean)
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
