@@ -1,5 +1,14 @@
 # Lunari
 
+## Development
+
+- Expo SDK 58 with Expo Router (routes in `src/app/`; non-route code outside it). Expo changes between SDKs: before using an Expo, Expo Router or EAS API, check the docs for this SDK (`https://docs.expo.dev/versions/v58.0.0/`, index at `https://docs.expo.dev/llms.txt`) instead of relying on memory.
+- Add packages with `npx expo install <pkg>` so versions match the SDK.
+- Run `npm run check` (typecheck, lint, tests) before declaring work done.
+- Never create or edit `android/` or `ios/` by hand; configure native behaviour in `app.json` and config plugins.
+- Brand values come from `src/theme/tokens.ts`, which must match `lunari_brand_pack/tokens/`.
+- Use the vocabulary in `docs/lunari-design.md` (Terms).
+
 ## Agent skills
 
 ### Issue tracker

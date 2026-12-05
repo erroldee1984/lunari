@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (typecheck, lint, test, web bundle)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test -- --ci
+      - name: Web bundle builds
+        run: npx expo export --platform web --output-dir dist-ci
+
+  database:
+    name: Database (migrations apply from clean)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Start local Postgres and apply migrations
+        run: npx supabase db start
+      - name: Migrations are all applied
+        run: npx supabase migration list --local
+      - name: Lint database schema
+        run: npx supabase db lint --fail-on error
+      - name: Stop
+        if: always()
+        run: npx supabase stop --no-backup

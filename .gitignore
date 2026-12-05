@@ -16,3 +16,25 @@ web-build/
 .env
 .env.*
 !.env.example
+
+# Expo (from create-expo-app)
+expo-env.d.ts
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem
+.metro-health-check*
+npm-debug.*
+*.tsbuildinfo
+/ios
+/android
+coverage/
+
+# Supabase local
+supabase/.branches
+supabase/.temp
+dist-ci/

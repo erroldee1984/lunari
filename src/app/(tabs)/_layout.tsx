@@ -1,0 +1,37 @@
+import { Tabs, router } from 'expo-router';
+
+import { AppNav } from '@/shell/app-nav';
+import { NAV_ITEMS } from '@/shell/nav-items';
+import { useShellLayout } from '@/shell/use-shell-layout';
+import { colors } from '@/theme/tokens';
+
+export default function TabsLayout() {
+  const layout = useShellLayout();
+
+  return (
+    <Tabs
+      screenOptions={{
+        headerShown: false,
+        tabBarPosition: layout === 'desktop' ? 'left' : 'bottom',
+        sceneStyle: { backgroundColor: colors.warmIvory },
+      }}
+      tabBar={({ state, navigateToTab, insets }) => (
+        <AppNav
+          layout={layout}
+          items={NAV_ITEMS}
+          activeKey={state.routes[state.index]?.name ?? 'index'}
+          onSelect={(name) => {
+            const route = state.routes.find((r) => r.name === name);
+            if (route) navigateToTab(route.key);
+          }}
+          onLog={() => router.push('/log')}
+          bottomInset={insets.bottom}
+        />
+      )}
+    >
+      {NAV_ITEMS.map((item) => (
+        <Tabs.Screen key={item.key} name={item.key} options={{ title: item.label }} />
+      ))}
+    </Tabs>
+  );
+}
