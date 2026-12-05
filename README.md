@@ -46,7 +46,7 @@ These steps need logins that can't live in the repository:
    ```sh
    npx supabase login
    npx supabase link --project-ref <your-project-ref>
-   npx supabase db push
+   npx supabase db push --remote   # without --remote, CLI v3 targets a local database
    ```
 2. **Expo account and Android install link.**
    ```sh
