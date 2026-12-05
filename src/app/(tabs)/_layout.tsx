@@ -1,7 +1,7 @@
 import { Tabs, router } from 'expo-router';
 
 import { AppNav } from '@/shell/app-nav';
-import { NAV_ITEMS } from '@/shell/nav-items';
+import { NAV_ITEMS, type NavItem } from '@/shell/nav-items';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { colors } from '@/theme/tokens';
 
@@ -19,7 +19,7 @@ export default function TabsLayout() {
         <AppNav
           layout={layout}
           items={NAV_ITEMS}
-          activeKey={state.routes[state.index]?.name ?? 'index'}
+          activeKey={(state.routes[state.index]?.name ?? 'index') as NavItem['key']}
           onSelect={(name) => {
             const route = state.routes.find((r) => r.name === name);
             if (route) navigateToTab(route.key);

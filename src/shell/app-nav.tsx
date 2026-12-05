@@ -10,7 +10,7 @@ import type { NavItem } from './nav-items';
 export type AppNavProps = {
   layout: ShellLayout;
   items: readonly NavItem[];
-  activeKey: string;
+  activeKey: NavItem['key'];
   onSelect: (key: NavItem['key']) => void;
   onLog: () => void;
   /** Bottom safe-area inset for the phone bar. */
@@ -31,19 +31,12 @@ export function AppNav(props: AppNavProps) {
 function BottomBar({ items, activeKey, onSelect, onLog, bottomInset = 0 }: AppNavProps) {
   const half = Math.ceil(items.length / 2);
   const tab = (item: NavItem) => (
-    <NavTab key={item.key} item={item} active={item.key === activeKey} onPress={() => onSelect(item.key)} compact />
+    <NavTab key={item.key} item={item} active={item.key === activeKey} onPress={() => onSelect(item.key)} variant="bar" />
   );
   return (
     <View style={[styles.bottomBar, { paddingBottom: bottomInset }]} accessibilityRole="tablist">
       {items.slice(0, half).map(tab)}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={LOG_LABEL}
-        onPress={onLog}
-        style={({ pressed }) => [styles.fab, pressed && styles.pressed]}
-      >
-        <Ionicons name="add" size={30} color={colors.white} />
-      </Pressable>
+      <LogButton variant="bar" onPress={onLog} />
       {items.slice(half).map(tab)}
     </View>
   );
@@ -55,21 +48,31 @@ function Sidebar({ items, activeKey, onSelect, onLog }: AppNavProps) {
       <View style={styles.brand}>
         <BrandLockup size={34} />
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={LOG_LABEL}
-        onPress={onLog}
-        style={({ pressed }) => [styles.logPill, pressed && styles.pressed]}
-      >
-        <Ionicons name="add" size={20} color={colors.white} />
-        <Text style={styles.logPillText}>{LOG_LABEL}</Text>
-      </Pressable>
+      <LogButton variant="sidebar" onPress={onLog} />
       <View accessibilityRole="tablist" style={styles.sideList}>
         {items.map((item) => (
-          <NavTab key={item.key} item={item} active={item.key === activeKey} onPress={() => onSelect(item.key)} />
+          <NavTab key={item.key} item={item} active={item.key === activeKey} onPress={() => onSelect(item.key)} variant="sidebar" />
         ))}
       </View>
     </View>
+  );
+}
+
+/** Which chrome a control sits in: the phone bottom bar or the desktop sidebar. */
+type Variant = 'bar' | 'sidebar';
+
+function LogButton({ variant, onPress }: { variant: Variant; onPress: () => void }) {
+  const bar = variant === 'bar';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={LOG_LABEL}
+      onPress={onPress}
+      style={({ pressed }) => [bar ? styles.fab : styles.logPill, pressed && styles.pressed]}
+    >
+      <Ionicons name="add" size={bar ? 30 : 20} color={colors.white} />
+      {!bar && <Text style={styles.logPillText}>{LOG_LABEL}</Text>}
+    </Pressable>
   );
 }
 
@@ -77,13 +80,14 @@ function NavTab({
   item,
   active,
   onPress,
-  compact = false,
+  variant,
 }: {
   item: NavItem;
   active: boolean;
   onPress: () => void;
-  compact?: boolean;
+  variant: Variant;
 }) {
+  const compact = variant === 'bar';
   const tint = active ? colors.berry : colors.plumSoft;
   return (
     <Pressable

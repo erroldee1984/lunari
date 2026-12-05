@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -42,8 +41,15 @@ jobs:
       - run: npm ci
       - name: Start local Postgres and apply migrations
         run: npx supabase db start
-      - name: Migrations are all applied
-        run: npx supabase migration list --local
+      - name: Baseline migration was applied
+        env:
+          DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          applied=$(psql "$DB_URL" -tAc "select count(*) from supabase_migrations.schema_migrations")
+          files=$(ls supabase/migrations/*.sql | wc -l)
+          echo "applied=$applied files=$files"
+          test "$applied" -eq "$files"
+          test "$(psql "$DB_URL" -tAc "select count(*) from pg_namespace where nspname = 'private'")" -eq 1
       - name: Lint database schema
         run: npx supabase db lint --fail-on error
       - name: Stop

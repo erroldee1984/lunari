@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppNav } from '@/shell/app-nav';
-import { NAV_ITEMS } from '@/shell/nav-items';
+import { NAV_ITEMS, type NavItem } from '@/shell/nav-items';
 
-async function setup(layout: 'phone' | 'desktop', activeKey = 'index') {
+async function setup(layout: 'phone' | 'desktop', activeKey: NavItem['key'] = 'index') {
   const onSelect = jest.fn();
   const onLog = jest.fn();
   await render(

@@ -1,7 +1,7 @@
 // The brand pack's design-tokens file is the published contract for Lunari's
 // look; the app's theme must carry exactly those values.
 import brandTokens from '../lunari_brand_pack/tokens/lunari-design-tokens.json';
-import { colors, radius, spacing, fonts } from '@/theme/tokens';
+import { colors, radius, spacing, fonts, fontNames, fontStack } from '@/theme/tokens';
 
 const px = (value: string) => Number(value.replace('px', ''));
 
@@ -30,7 +30,17 @@ describe('theme tokens', () => {
   });
 
   test('display and body font families are the brand pairing', () => {
+    expect(fontNames.display.regular).toMatch(/^NunitoSans/);
+    expect(fontNames.body.regular).toMatch(/^Inter/);
     expect(fonts.display.regular).toMatch(/^NunitoSans/);
     expect(fonts.body.regular).toMatch(/^Inter/);
+  });
+
+  test('on web, every font falls back to the brand pack system stack', () => {
+    expect(fontStack('Inter_400Regular', 'web')).toBe(`Inter_400Regular, ${brandTokens.typography.fallback}`);
+  });
+
+  test('on Android the registered font name is used as-is', () => {
+    expect(fontStack('Inter_400Regular', 'android')).toBe('Inter_400Regular');
   });
 });

@@ -5,7 +5,7 @@ import { NunitoSans_400Regular } from '@expo-google-fonts/nunito-sans/400Regular
 import { NunitoSans_700Bold } from '@expo-google-fonts/nunito-sans/700Bold';
 import { NunitoSans_800ExtraBold } from '@expo-google-fonts/nunito-sans/800ExtraBold';
 
-import { fonts } from './tokens';
+import { fontNames as fonts } from './tokens';
 
 // Map of family name -> font file, for expo-font's useFonts.
 export const fontFiles = {

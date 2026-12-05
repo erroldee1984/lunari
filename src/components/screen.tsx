@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import type { ComponentProps, ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -40,10 +41,18 @@ export function Screen({ title, subtitle, children }: ScreenProps) {
 }
 
 /** A friendly placeholder card for sections that later tickets fill in. */
-export function EmptyState({ icon, title, body }: { icon?: ReactNode; title: string; body: string }) {
+export function EmptyState({
+  icon,
+  title,
+  body,
+}: {
+  icon: ComponentProps<typeof Ionicons>['name'];
+  title: string;
+  body: string;
+}) {
   return (
     <View style={styles.card}>
-      {icon}
+      <Ionicons name={icon} size={32} color={colors.berry} />
       <Text style={styles.cardTitle}>{title}</Text>
       <Text style={styles.cardBody}>{body}</Text>
     </View>

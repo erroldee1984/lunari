@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
@@ -9,7 +8,7 @@ export default function LogScreen() {
   return (
     <Screen title="Log a period">
       <EmptyState
-        icon={<Ionicons name="water-outline" size={32} color={colors.berry} />}
+        icon="water-outline"
         title="Logging is coming soon"
         body="You'll be able to log a start and end date for anyone in your household from here."
       />
