@@ -48,10 +48,21 @@ These steps need logins that can't live in the repository:
    npx supabase link --project-ref <your-project-ref>
    npx supabase db push --remote   # without --remote, CLI v3 targets a local database
    ```
-2. **Expo account and Android install link.**
-   ```sh
-   npx eas-cli@latest login
-   npx eas-cli@latest init                       # adds the project id to app.json
-   npx eas-cli@latest build -p android --profile preview
-   ```
-   The build page gives an install link and QR code for family phones. By default anyone with that link can download the APK; turn on sign-in for internal builds in the Expo project settings if you want to restrict it.
+2. **Expo account.** Log in once on the machine that builds (`npx eas-cli@latest login`). The project is already registered (`app.json` holds its id).
+
+## Android builds (local for now)
+
+Expo's free plan allows 15 cloud builds a month, so until Lunari is close to launch **all Android builds run on this machine**. A local build still uses the Expo-managed signing key, so its APK installs over any earlier Lunari build on family phones, and it does not use the cloud build quota.
+
+Needs the Android SDK (with NDK) and JDK 17; `ANDROID_HOME` must point at the SDK.
+
+```sh
+npm run build:android     # release APK -> build/lunari-preview.apk (eas build --local, preview profile)
+npm run install:android   # install it on the phone connected over USB or wireless debugging
+npm run android:dev       # debug build + live reload on an emulator or device (expo run:android)
+```
+
+- The build works in `~/.cache/lunari-eas-build` (about 5 GB while it runs), not EAS's default `/tmp`, which is a small RAM disk on WSL and fills up.
+- Share `build/lunari-preview.apk` with family phones directly (USB, or a file link you control); local builds don't produce an Expo install link.
+- `android:dev` signs with a debug key, so it can't install over the family build on the same phone. Use an emulator for it, or uninstall Lunari first.
+- Do not run `eas build` without `--local` until the project switches back to cloud builds.

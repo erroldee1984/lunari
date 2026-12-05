@@ -38,3 +38,8 @@ coverage/
 supabase/.branches
 supabase/.temp
 dist-ci/
+
+# Local Android build output
+build/
+*.apk
+*.aab
