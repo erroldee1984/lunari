@@ -35,6 +35,17 @@
     "scheme": "lunari",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "ce8eeb8e-cb28-4371-831f-be9dabffaff3"
+      }
+    },
+    "owner": "erroldee1984"
   }
 }
