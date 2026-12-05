@@ -1,0 +1,18 @@
+# Windows download metadata (alternate data streams copied into WSL)
+*:Zone.Identifier
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Dependencies and builds
+node_modules/
+.expo/
+dist/
+web-build/
+
+# Secrets
+.env
+.env.*
+!.env.example

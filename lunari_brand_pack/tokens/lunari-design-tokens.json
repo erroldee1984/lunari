@@ -1,0 +1,28 @@
+{
+  "color": {
+    "babyPink": "#F8C6D6",
+    "blush": "#FCE8EF",
+    "dustyRose": "#EFA5BE",
+    "berry": "#C65F86",
+    "mutedPlum": "#705260",
+    "warmIvory": "#FFF9FA"
+  },
+  "typography": {
+    "display": "Nunito Sans",
+    "body": "Inter",
+    "fallback": "system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif"
+  },
+  "radius": {
+    "sm": "12px",
+    "md": "18px",
+    "lg": "28px",
+    "pill": "999px"
+  },
+  "spacing": {
+    "xs": "4px",
+    "sm": "8px",
+    "md": "16px",
+    "lg": "24px",
+    "xl": "32px"
+  }
+}

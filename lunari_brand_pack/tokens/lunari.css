@@ -1,0 +1,15 @@
+/* Lunari brand tokens — starter CSS */
+:root {
+  --lunari-baby-pink: #F8C6D6;
+  --lunari-blush: #FCE8EF;
+  --lunari-dusty-rose: #EFA5BE;
+  --lunari-berry: #C65F86;
+  --lunari-muted-plum: #705260;
+  --lunari-warm-ivory: #FFF9FA;
+  --lunari-radius-sm: 12px;
+  --lunari-radius-md: 18px;
+  --lunari-radius-lg: 28px;
+  --lunari-radius-pill: 999px;
+  --lunari-font-display: "Nunito Sans", system-ui, sans-serif;
+  --lunari-font-body: Inter, system-ui, sans-serif;
+}
