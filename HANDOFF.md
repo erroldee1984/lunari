@@ -17,20 +17,15 @@ This document is the complete handoff for an AI assistant or developer who has *
    ```
 3. Compare the actual state with the last recorded state below. Expected last-recorded state:
    - branch: `chore/local-android-builds`
-   - HEAD: `a06dd9b` — `Build Android locally instead of on EAS cloud`
-   - changes were committed locally; no push and no PR for this branch
-   - `main` was clean and matched `origin/main`
+   - commits: `a06dd9b` (`Build Android locally instead of on EAS cloud`) plus `HANDOFF.md` and `PROGRESS.md` committed on top for this PR
+   - changes were committed locally; no push and no PR for this branch yet (`main` is clean and aligned with `origin/main` at `1654bba`)
 4. **Run `/no-mistakes` on `chore/local-android-builds` and review its findings.** This is the immediate next action left by the previous assistant. The owner deliberately wants to use no-mistakes to validate work and create PRs rather than having an assistant push/open PRs automatically.
 5. If the current environment (for example Gemini/Antigravity) cannot invoke the installed no-mistakes skill, do not push or create a PR as a workaround. Report that limitation and ask the owner how they want to proceed. The previous transcript only establishes no-mistakes as installed in the owner's Claude/agent setup.
-6. Do not start issue #2 until the local-build branch has been reviewed and the owner has decided how to proceed with it.
+6. Do not start issue #2 until this PR has been reviewed and merged.
 
-The owner has not installed or smoke-tested the new APK. Once they are ready, use:
-```sh
-npm run install:android
-```
-with an Android device connected. Confirm the app updates the existing installation and opens.
+The owner has already installed and smoke-tested `build/lunari-preview.apk` using `npm run install:android` and confirmed it updates the existing installation and opens.
 
-**No source file was known to be half-edited at the stopping point.** The local-build workflow changes were committed as `a06dd9b`. `build/lunari-preview.apk` is a generated, Git-ignored artifact; it was built successfully but not installed/tested by the owner. Recheck the actual tree before relying on this.
+**No source file was known to be half-edited at the stopping point.** The local-build workflow changes were committed as `a06dd9b`, followed by `HANDOFF.md` and `PROGRESS.md` committed on top for inclusion in the PR. `build/lunari-preview.apk` is a generated, Git-ignored artifact; it was built and smoke-tested by the owner. Recheck the actual tree before relying on this.
 
 ## 2. Original Product Request
 
@@ -214,20 +209,21 @@ Planned dependency order:
 
 ### Current/last branch: local Android builds
 - Branch: `chore/local-android-builds`.
-- Commit: `a06dd9b` — `Build Android locally instead of on EAS cloud`.
+- Commits: `a06dd9b` — `Build Android locally instead of on EAS cloud`, plus `HANDOFF.md` and `PROGRESS.md` committed on top for inclusion in the PR.
 - Changes committed:
   - `package.json`: scripts:
     ```json
     "android:dev": "expo run:android",
-    "build:android": "npx --yes eas-cli@28.1.1 build --platform android --profile preview --local --output build/lunari-preview.apk",
+    "build:android": "EAS_LOCAL_BUILD_WORKINGDIR=\"$HOME/.cache/lunari-eas-build\" npx --yes eas-cli@28.1.1 build --platform android --profile preview --local --output build/lunari-preview.apk",
     "install:android": "adb install -r build/lunari-preview.apk"
     ```
   - `.gitignore`: `build/`, `*.apk`, `*.aab`.
   - `README.md`: local Android build instructions and reason for work-dir override.
   - `CLAUDE.md`: Android builds local only; no cloud Expo build until owner approves.
+  - `HANDOFF.md` and `PROGRESS.md`: cross-assistant handoff context, product decisions, and project progress committed on top of `a06dd9b`.
 - The build script uses `~/.cache/lunari-eas-build` as the EAS build working directory because WSL `/tmp` is only a 4.4 GB RAM disk.
-- Local Android preview APK generated: `build/lunari-preview.apk`, about 94 MB. It uses the same Expo-managed signing key as the app already installed on the owner's phone, so `npm run install:android` should update that installation.
-- APK was not installed/tested by owner.
+- Local Android preview APK generated: `build/lunari-preview.apk`, about 94 MB. It uses the same Expo-managed signing key as the app already installed on the owner's phone, so `npm run install:android` updates that installation.
+- APK was installed and smoke-tested by the owner.
 - `npm run check` passed: typecheck, lint, 4 Jest suites / 22 tests.
 - Last assistant reported `main` clean and matching `origin/main`; no uncommitted/unpushed work in `main`.
 - The local-build branch was not pushed and no PR was opened, following the owner's new standing instruction.
@@ -245,6 +241,11 @@ At the end of the transcript (2026-12-05 16:39 UTC):
 - The owner had asked whether `main` contained uncommitted/unpushed changes; the assistant answered no, `main` was clean and in sync with `origin/main`.
 - No issue #2 implementation had started.
 - The assistant explicitly stopped at a state ready for `/no-mistakes`.
+
+Current state (2026-12-12):
+- The owner installed and smoke-tested `build/lunari-preview.apk`.
+- `HANDOFF.md` and `PROGRESS.md` were committed on `chore/local-android-builds` on top of `a06dd9b` for inclusion in this PR.
+- Running `/no-mistakes` on `chore/local-android-builds` to validate, push, and open the PR; issue #2 begins after this PR is merged.
 
 No source file was recorded as partially written or left in a known incomplete state. The generated APK is an untracked-in-Git/ignored output artifact, not an incomplete source file. The prior background build attempts:
 - One build was terminated when the previous Claude session ended.

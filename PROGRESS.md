@@ -91,18 +91,12 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
    git log -1 --oneline
    git branch -vv
    ```
-   Expected last-recorded state: branch `chore/local-android-builds`, HEAD `a06dd9b`, no uncommitted changes on that branch; `main` clean and aligned with `origin/main`. If reality differs, inspect before changing anything.
-2. Run `/no-mistakes` on `chore/local-android-builds` and review the findings. The owner explicitly wants this skill to validate and create PRs. If the current assistant environment does not have the skill, do not silently replace it with an automatic push/PR workflow; report the limitation and wait for owner direction.
-3. Install and smoke-test the local APK when the owner is ready:
-   ```sh
-   npm run install:android
-   ```
-   Confirm that it updates the existing Lunari install and opens correctly.
-4. Once the branch passes the owner's review, let the owner run the agreed no-mistakes flow to push/open the PR. Do not push or open a PR without explicit contemporaneous permission.
-5. After the local-build branch is reviewed/merged, start issue #2 on a new feature branch. If starting `/implement` while on `main`/`master`, branch first; warn before switching if there are uncommitted changes.
-6. Before implementing Google sign-in, complete Google OAuth client setup in Google Cloud Console and configure the credentials in Supabase. Give the owner step-by-step instructions at that point; never ask them to paste secrets into chat.
-7. Implement each remaining ticket as a complete vertical slice (database, server logic, UI, tests), following `docs/lunari-design.md` and the issue dependency graph.
-8. Keep Android builds local until the owner explicitly says the project is close to launch and authorizes cloud builds.
+   Expected last-recorded state: branch `chore/local-android-builds` with `a06dd9b` plus `HANDOFF.md` and `PROGRESS.md` committed on top, no uncommitted changes on that branch; `main` clean and aligned with `origin/main` (`1654bba`). If reality differs, inspect before changing anything.
+2. Run `/no-mistakes` on `chore/local-android-builds` to validate, push, and open the PR (the local APK smoke test is already complete). If the current assistant environment does not have the skill, do not silently replace it with an automatic push/PR workflow; report the limitation and wait for owner direction. Do not push or open a PR without explicit contemporaneous permission.
+3. After the local-build branch is reviewed and merged, start issue #2 on a new feature branch. If starting `/implement` while on `main`/`master`, branch first; warn before switching if there are uncommitted changes.
+4. Before implementing Google sign-in, complete Google OAuth client setup in Google Cloud Console and configure the credentials in Supabase. Give the owner step-by-step instructions at that point; never ask them to paste secrets into chat.
+5. Implement each remaining ticket as a complete vertical slice (database, server logic, UI, tests), following `docs/lunari-design.md` and the issue dependency graph.
+6. Keep Android builds local until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
 ## Key Decisions
 
