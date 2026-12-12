@@ -1,0 +1,229 @@
+import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import type { ReactNode } from 'react';
+
+import type { AuthContextValue } from '@/auth/auth-context';
+import * as periodDates from '@/periods/dates';
+import type { PeriodsContextValue } from '@/periods/periods-context';
+import type { Period } from '@/periods/types';
+import type { PredictionsContextValue } from '@/predictions/predictions-context';
+import type { Prediction } from '@/predictions/types';
+import * as layoutHook from '@/shell/use-shell-layout';
+
+const MEMBERS = [
+  {
+    id: 'm-lyn',
+    household_id: 'h-1',
+    auth_user_id: 'u-1',
+    display_name: 'Lyn',
+    color: 'berry' as const,
+    cycle_length: 26,
+    period_length_override: null,
+    reminder_time: '08:00',
+    timezone: 'Asia/Manila',
+    created_at: '2026-12-01T00:00:00Z',
+  },
+  {
+    id: 'm-carla',
+    household_id: 'h-1',
+    auth_user_id: 'u-2',
+    display_name: 'Carla',
+    color: 'lavender' as const,
+    cycle_length: 26,
+    period_length_override: null,
+    reminder_time: '08:00',
+    timezone: 'Asia/Manila',
+    created_at: '2026-12-01T00:01:00Z',
+  },
+  {
+    id: 'm-dani',
+    household_id: 'h-1',
+    auth_user_id: 'u-3',
+    display_name: 'Dani',
+    color: 'teal' as const,
+    cycle_length: 28,
+    period_length_override: null,
+    reminder_time: '08:00',
+    timezone: 'Asia/Manila',
+    created_at: '2026-12-01T00:02:00Z',
+  },
+];
+
+const mockAuthState: AuthContextValue = {
+  status: 'ready',
+  session: null,
+  user: {
+    id: 'u-1',
+    email: 'lyn@example.test',
+    app_metadata: {},
+    aud: 'authenticated',
+    created_at: '2026-12-01T00:00:00Z',
+    user_metadata: { full_name: 'Lyn' },
+  },
+  household: {
+    id: 'h-1',
+    name: 'Dee Family',
+    invite_code: 'K7M2XP',
+    holiday_country: 'PH',
+    created_at: '2026-12-01T00:00:00Z',
+  },
+  member: MEMBERS[0],
+  members: MEMBERS,
+  pendingInviteCode: null,
+  error: null,
+  setPendingInviteCode: jest.fn(async () => {}),
+  signInWithGoogle: jest.fn(async () => ({ ok: true })),
+  signOut: jest.fn(async () => {}),
+  refreshHousehold: jest.fn(async () => {}),
+  createHousehold: jest.fn(async () => {}),
+  previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Dee Family', member_count: 3 })),
+  joinHousehold: jest.fn(async () => {}),
+  updateMemberCycleLength: jest.fn(async () => {}),
+};
+
+const PERIODS: Period[] = [
+  {
+    id: 'p-carla',
+    member_id: 'm-carla',
+    start_date: '2026-12-03',
+    end_date: null,
+    note: null,
+    logged_by_member_id: 'm-carla',
+    updated_by_member_id: 'm-carla',
+    created_at: '2026-12-03T08:00:00Z',
+    updated_at: '2026-12-03T08:00:00Z',
+  },
+  {
+    id: 'p-lyn',
+    member_id: 'm-lyn',
+    start_date: '2026-11-14',
+    end_date: '2026-11-18',
+    note: null,
+    logged_by_member_id: 'm-lyn',
+    updated_by_member_id: 'm-lyn',
+    created_at: '2026-11-14T08:00:00Z',
+    updated_at: '2026-11-18T08:00:00Z',
+  },
+  {
+    id: 'p-dani',
+    member_id: 'm-dani',
+    start_date: '2026-11-04',
+    end_date: '2026-11-07',
+    note: null,
+    logged_by_member_id: 'm-lyn',
+    updated_by_member_id: 'm-lyn',
+    created_at: '2026-11-04T08:00:00Z',
+    updated_at: '2026-11-07T08:00:00Z',
+  },
+];
+
+const PREDICTIONS: Prediction[] = [
+  {
+    id: 'pred-lyn-1',
+    member_id: 'm-lyn',
+    cycle_index: 1,
+    predicted_start: '2026-12-10',
+    predicted_end: '2026-12-14',
+    buffer_before_days: 1,
+    buffer_after_days: 1,
+    days_late: 0,
+    confidence: null,
+    predictor: 'fixed-cycle',
+    predictor_version: 'v1',
+    based_on_period_id: 'p-lyn',
+    computed_at: '2026-12-05T00:00:00Z',
+    is_active: true,
+  },
+  {
+    id: 'pred-dani-1',
+    member_id: 'm-dani',
+    cycle_index: 1,
+    predicted_start: '2026-12-05',
+    predicted_end: '2026-12-08',
+    buffer_before_days: 1,
+    buffer_after_days: 1,
+    days_late: 3,
+    confidence: null,
+    predictor: 'fixed-cycle',
+    predictor_version: 'v1',
+    based_on_period_id: 'p-dani',
+    computed_at: '2026-12-05T00:00:00Z',
+    is_active: true,
+  },
+];
+
+const mockPeriodsState: PeriodsContextValue = {
+  periods: PERIODS,
+  loading: false,
+  error: null,
+  refreshPeriods: jest.fn(async () => {}),
+  createPeriod: jest.fn(),
+  updatePeriod: jest.fn(),
+};
+
+const mockPredictionsState: PredictionsContextValue = {
+  predictions: PREDICTIONS,
+  loading: false,
+  error: null,
+  refreshPredictions: jest.fn(async () => {}),
+};
+
+jest.mock('@/auth/auth-context', () => ({
+  AuthProvider: ({ children }: { children: ReactNode }) => children,
+  useAuth: () => mockAuthState,
+}));
+
+jest.mock('@/periods/periods-context', () => ({
+  PeriodsProvider: ({ children }: { children: ReactNode }) => children,
+  usePeriods: () => mockPeriodsState,
+}));
+
+jest.mock('@/predictions/predictions-context', () => ({
+  PredictionsProvider: ({ children }: { children: ReactNode }) => children,
+  usePredictions: () => mockPredictionsState,
+}));
+
+const APP = './src/app';
+
+describe('Home member cards and Settings cycle lengths', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('renders upcoming estimate, ongoing period, and overdue status on Home member cards', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByTestId('member-cards-phone')).toBeTruthy();
+    expect(screen.getByText(/Next period in about 5 days · est\. Dec 10–14/)).toBeTruthy();
+    expect(screen.getAllByText('estimate').length).toBe(2);
+    expect(screen.getByText('On period · day 3 · started Dec 3')).toBeTruthy();
+    expect(screen.getByText(/About 3 days past the estimate/)).toBeTruthy();
+    expect(screen.getByText('Cycle 28 days · period ~4 days · last logged by Lyn')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Log start for Dani' }));
+    expect(await screen.findByRole('header', { name: 'Log a period' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Dani' }).props.accessibilityState?.checked).toBe(true);
+  });
+
+  test('uses the 4-column desktop container on wide screens', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByTestId('member-cards-desktop')).toBeTruthy();
+  });
+
+  test('Settings cycle lengths lets any member edit any member cycle length', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    expect(await screen.findByText('Cycle lengths')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: "Increase Dani's cycle length" }));
+
+    expect(mockAuthState.updateMemberCycleLength).toHaveBeenCalledWith('m-dani', 29);
+  });
+});

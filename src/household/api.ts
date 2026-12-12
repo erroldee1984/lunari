@@ -112,3 +112,19 @@ export async function joinHouseholdRpc(
   if (error) throw error;
   return data as { household: Household; member: Member };
 }
+
+export async function updateMemberCycleLengthRow(
+  client: SupabaseClient,
+  memberId: string,
+  cycleLength: number,
+): Promise<Member> {
+  const { data, error } = await client
+    .from('members')
+    .update({ cycle_length: cycleLength })
+    .eq('id', memberId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data as Member;
+}

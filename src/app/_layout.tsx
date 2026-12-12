@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { BrandSymbol } from '@/components/brand-logo';
 import { PeriodsProvider } from '@/periods/periods-context';
+import { PredictionsProvider } from '@/predictions/predictions-context';
 import { fontFiles } from '@/theme/fonts';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
@@ -133,8 +134,10 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <PeriodsProvider>
-        <StatusBar style="dark" />
-        <AppNavigator />
+        <PredictionsProvider>
+          <StatusBar style="dark" />
+          <AppNavigator />
+        </PredictionsProvider>
       </PeriodsProvider>
     </AuthProvider>
   );

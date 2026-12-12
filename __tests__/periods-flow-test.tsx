@@ -63,6 +63,7 @@ const mockAuthState: AuthContextValue = {
   createHousehold: jest.fn(async () => {}),
   previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Dee Family', member_count: 2 })),
   joinHousehold: jest.fn(async () => {}),
+  updateMemberCycleLength: jest.fn(async () => {}),
 };
 
 const mockPeriodsState: { current: PeriodsContextValue } = {
@@ -109,6 +110,16 @@ jest.mock('@/auth/auth-context', () => ({
 jest.mock('@/periods/periods-context', () => ({
   PeriodsProvider: ({ children }: { children: ReactNode }) => children,
   usePeriods: () => mockPeriodsState.current,
+}));
+
+jest.mock('@/predictions/predictions-context', () => ({
+  PredictionsProvider: ({ children }: { children: ReactNode }) => children,
+  usePredictions: () => ({
+    predictions: [],
+    loading: false,
+    error: null,
+    refreshPredictions: jest.fn(async () => {}),
+  }),
 }));
 
 const APP = './src/app';
@@ -231,13 +242,13 @@ describe('period logging and History screen', () => {
     expect(refreshPeriods).toHaveBeenCalledTimes(1);
   });
 
-  test('always defaults new period member picker to signed-in member regardless of query params', async () => {
+  test('pre-selects memberId query param when valid and falls back to signed-in member otherwise', async () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
     await renderRouter(APP, { initialUrl: '/log?memberId=m-2' });
 
     expect(await screen.findByTestId('log-bottom-sheet')).toBeTruthy();
-    expect(screen.getByRole('radio', { name: 'Errol (You)' }).props.accessibilityState?.checked).toBe(true);
-    expect(screen.getByRole('radio', { name: 'Lyn' }).props.accessibilityState?.checked).toBe(false);
+    expect(screen.getByRole('radio', { name: 'Lyn' }).props.accessibilityState?.checked).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Errol (You)' }).props.accessibilityState?.checked).toBe(false);
   });
 
   test('disables backdrop, close icon, and cancel while submitting so modal only closes once on completion', async () => {
