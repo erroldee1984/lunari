@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-13):** PRs #16 (`chore/local-android-builds`), #17 (Issue #2), #18 (Issue #3), and #19 (`chore/match-visual-prototype`) are merged into `main` (`fdced7c`). Work on **Issue #4** (Predictor v1, Home member cards, and Settings › Cycle lengths) is implemented on branch `issue-4-predictor-member-cards`. Ready to push the `predictions` migration (`npx supabase db push --remote`), live-test, and run `/no-mistakes`.
+**Current state (2026-12-13):** PRs #16 (`chore/local-android-builds`), #17 (Issue #2), #18 (Issue #3), and #19 (`chore/match-visual-prototype`) are merged into `main` (`fdced7c`). Work on **Issue #4** (Predictor v1, Home member cards, and Settings › Cycle lengths) is implemented on branch `issue-4-predictor-member-cards`. The owner pushed `20261213010000_predictions.sql` to Supabase and confirmed live testing went well on web; follow-up review hardening added `20261213020000_predictions_atomic_recompute.sql` (still to push via `npx supabase db push --remote`).
 
 ## Completed
 
@@ -96,15 +96,15 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 - **Issue #4 (Predictor v1 and member cards):** implemented on branch `issue-4-predictor-member-cards`:
   - `src/predictor/fixed-cycle-v1.ts` + `__tests__/predictor-v1-test.ts`: pure `predict(member, history, settings)` Fixed cycle v1 contract with hand-worked unit tests covering period-length learning, ongoing-period assumption, buffer days, and overdue rule.
-  - `supabase/migrations/20261213010000_predictions.sql` + `supabase/tests/rls_predictions.sql`: `public.predictions` table (read-only household-scoped RLS), automatic recomputation triggers on `periods` insert/update/delete and `members` cycle-setting changes, nightly `pg_cron` schedule, and Postgres RLS/trigger tests.
-  - `supabase/functions/predictor/index.ts`: swappable Supabase Edge Function implementing the Predictor v1 seam for webhooks, on-demand calls, and nightly runs.
+  - `supabase/migrations/20261213010000_predictions.sql` + `20261213020000_predictions_atomic_recompute.sql` + `supabase/tests/rls_predictions.sql`: `public.predictions` table (read-only household-scoped RLS), automatic recomputation triggers on `periods` insert/update/delete and `members` cycle-setting changes with per-member `FOR UPDATE` locking and atomic `ON CONFLICT DO UPDATE` upserts, nightly `pg_cron` schedule, and Postgres RLS/trigger tests.
+  - `supabase/functions/predictor/index.ts`: swappable Supabase Edge Function implementing the Predictor v1 seam with service-role / `PREDICTOR_WEBHOOK_SECRET` or household-scoped user JWT authorization and atomic upserts.
   - `src/predictions/` (`types.ts`, `api.ts`, `status.ts`, `predictions-context.tsx`): read-only `public.predictions` context and pure card status formatter (UI never computes prediction dates).
   - `src/app/(tabs)/index.tsx` + `src/app/(tabs)/settings.tsx`: Home member cards (phone column, desktop 4-column row matching `docs/lunari-visual.html`) with `Log start` / `Log end` / `Edit`, plus Settings › Cycle lengths steppers for all household members.
 - Remaining core product features (calendar #5, member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Push `20261213010000_predictions.sql` (`npx supabase db push --remote`) and live-test Home member cards and Settings › Cycle lengths.
+1. Push the follow-up migration `20261213020000_predictions_atomic_recompute.sql` (`npx supabase db push --remote`) (`20261213010000_predictions.sql` was pushed and live-tested on web).
 2. Run `/no-mistakes` on `issue-4-predictor-member-cards` to validate, push, and open the PR.
 3. After Issue #4 merges into `main`, start the next unblocked tickets (#5 month calendar, #6 member colours, #10 reminders, #12 day logs) on new feature branches from `main`.
 4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
@@ -144,7 +144,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Core product features beyond auth, households, and period logging (#4–#13: Predictor v1, shared calendar, member colour picker, holidays/planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
+- Core product features beyond auth, households, period logging, and Predictor v1/member cards (#5–#13: shared calendar, member colour picker, holidays/planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, vacation ranking, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.

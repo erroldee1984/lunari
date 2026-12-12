@@ -6,6 +6,10 @@
 //   * directly with { "member_id": "<uuid>" }, or
 //   * nightly with { "all": true } to recompute every member.
 //
+// Auth: requires a service credential (Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>
+// or PREDICTOR_WEBHOOK_SECRET via x-webhook-secret / Bearer) or a household member's
+// Supabase JWT (scoped to their household; { "all": true } requires a service credential).
+//
 // Replacing Fixed cycle v1 with an AI Predictor later means swapping the
 // predict() implementation behind this endpoint while writing the same
 // public.predictions schema with a new predictor / predictor_version.

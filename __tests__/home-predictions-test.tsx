@@ -174,23 +174,23 @@ const defaultPredictionsState: PredictionsContextValue = {
   refreshPredictions: jest.fn(async () => {}),
 };
 
-const currentAuthState = { current: makeAuthState() };
-const currentPeriodsState = { current: defaultPeriodsState };
-const currentPredictionsState = { current: defaultPredictionsState };
+const mockCurrentAuthState = { current: makeAuthState() };
+const mockCurrentPeriodsState = { current: defaultPeriodsState };
+const mockCurrentPredictionsState = { current: defaultPredictionsState };
 
 jest.mock('@/auth/auth-context', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
-  useAuth: () => currentAuthState.current,
+  useAuth: () => mockCurrentAuthState.current,
 }));
 
 jest.mock('@/periods/periods-context', () => ({
   PeriodsProvider: ({ children }: { children: ReactNode }) => children,
-  usePeriods: () => currentPeriodsState.current,
+  usePeriods: () => mockCurrentPeriodsState.current,
 }));
 
 jest.mock('@/predictions/predictions-context', () => ({
   PredictionsProvider: ({ children }: { children: ReactNode }) => children,
-  usePredictions: () => currentPredictionsState.current,
+  usePredictions: () => mockCurrentPredictionsState.current,
 }));
 
 const APP = './src/app';
@@ -198,9 +198,9 @@ const APP = './src/app';
 describe('Home member cards and Settings cycle lengths', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    currentAuthState.current = makeAuthState();
-    currentPeriodsState.current = defaultPeriodsState;
-    currentPredictionsState.current = defaultPredictionsState;
+    mockCurrentAuthState.current = makeAuthState();
+    mockCurrentPeriodsState.current = defaultPeriodsState;
+    mockCurrentPredictionsState.current = defaultPredictionsState;
     jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
   });
 
@@ -244,16 +244,16 @@ describe('Home member cards and Settings cycle lengths', () => {
   test('shows loading or unavailable status instead of No periods logged yet when periods or predictions are loading or missing', async () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
 
-    currentPeriodsState.current = { ...defaultPeriodsState, periods: [], loading: true };
-    currentPredictionsState.current = { ...defaultPredictionsState, predictions: [], loading: true };
+    mockCurrentPeriodsState.current = { ...defaultPeriodsState, periods: [], loading: true };
+    mockCurrentPredictionsState.current = { ...defaultPredictionsState, predictions: [], loading: true };
     await renderRouter(APP, { initialUrl: '/' });
 
     expect(await screen.findByTestId('member-cards-phone')).toBeTruthy();
     expect(screen.queryByText('No periods logged yet')).toBeNull();
     expect(screen.getAllByText('Loading cycle status…').length).toBe(3);
 
-    currentPeriodsState.current = { ...defaultPeriodsState, periods: [PERIODS[1]], loading: false };
-    currentPredictionsState.current = {
+    mockCurrentPeriodsState.current = { ...defaultPeriodsState, periods: [PERIODS[1]], loading: false };
+    mockCurrentPredictionsState.current = {
       ...defaultPredictionsState,
       predictions: [],
       loading: false,
@@ -274,8 +274,8 @@ describe('Home member cards and Settings cycle lengths', () => {
       ...PREDICTIONS[0],
       based_on_period_id: 'p-older',
     };
-    currentPeriodsState.current = { ...defaultPeriodsState, periods: [PERIODS[1]], loading: false };
-    currentPredictionsState.current = {
+    mockCurrentPeriodsState.current = { ...defaultPeriodsState, periods: [PERIODS[1]], loading: false };
+    mockCurrentPredictionsState.current = {
       ...defaultPredictionsState,
       predictions: [staleLynPrediction, PREDICTIONS[1]],
       loading: false,
@@ -290,7 +290,7 @@ describe('Home member cards and Settings cycle lengths', () => {
     expect(screen.getAllByText('No periods logged yet')).toHaveLength(2);
 
     // Even when a refresh fails and keeps prior predictions in state, stale estimates stay hidden.
-    currentPredictionsState.current = {
+    mockCurrentPredictionsState.current = {
       ...defaultPredictionsState,
       predictions: [staleLynPrediction, PREDICTIONS[1]],
       loading: false,
@@ -306,8 +306,8 @@ describe('Home member cards and Settings cycle lengths', () => {
   test('shows overdue days when today is past predicted_start even if server days_late is still 0', async () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
     jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-12');
-    currentPeriodsState.current = { ...defaultPeriodsState, periods: [PERIODS[1]] };
-    currentPredictionsState.current = { ...defaultPredictionsState, predictions: [PREDICTIONS[0]] };
+    mockCurrentPeriodsState.current = { ...defaultPeriodsState, periods: [PERIODS[1]] };
+    mockCurrentPredictionsState.current = { ...defaultPredictionsState, predictions: [PREDICTIONS[0]] };
 
     await renderRouter(APP, { initialUrl: '/' });
 
@@ -329,7 +329,7 @@ describe('Home member cards and Settings cycle lengths', () => {
         resolveDani = resolve;
       });
     });
-    currentAuthState.current = makeAuthState({ updateMemberCycleLength });
+    mockCurrentAuthState.current = makeAuthState({ updateMemberCycleLength });
 
     await renderRouter(APP, { initialUrl: '/settings' });
 
