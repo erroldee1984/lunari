@@ -11,7 +11,7 @@ A private app for one family to track menstrual periods together: a shared calen
 
 - **App:** Expo (React Native) with Expo Router: one codebase for the Android app and the desktop web build.
 - **Backend:** Supabase (Postgres with row-level security, Google sign-in, Edge Functions, scheduled jobs).
-- **Android distribution:** Expo Build (EAS) internal distribution: an APK shared as an install link, no Play Store.
+- **Android distribution:** Expo Build (EAS) internal distribution APK (built locally and shared directly until launch; see [Android builds](#android-builds-local-for-now)), no Play Store.
 
 ## Develop
 
