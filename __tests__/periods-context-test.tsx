@@ -8,6 +8,10 @@ import * as periodsApi from '@/periods/api';
 import { PeriodsProvider, usePeriods, type PeriodsContextValue } from '@/periods/periods-context';
 import type { Period } from '@/periods/types';
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 function makeAuthState(householdId: string | null): AuthContextValue {
   return {
     status: householdId ? 'ready' : 'needs-household',
@@ -109,7 +113,7 @@ describe('PeriodsProvider loading and concurrency guards', () => {
 
     // Switching to no household clears periods and sets loading=false immediately.
     authSpy.mockReturnValue(makeAuthState(null));
-    view.rerender(
+    await view.rerender(
       <PeriodsProvider>
         <Consumer />
       </PeriodsProvider>,
@@ -197,7 +201,7 @@ describe('PeriodsProvider loading and concurrency guards', () => {
           }),
       );
 
-    act(() => {
+    await act(async () => {
       void latestPeriods.refreshPeriods();
     });
 
@@ -256,7 +260,7 @@ describe('PeriodsProvider loading and concurrency guards', () => {
     });
 
     authSpy.mockReturnValue(makeAuthState('h-2'));
-    view.rerender(
+    await view.rerender(
       <PeriodsProvider>
         <Consumer />
       </PeriodsProvider>,

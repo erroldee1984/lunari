@@ -305,6 +305,7 @@ function LogPeriodForm({
                     key={item.id}
                     accessibilityRole="radio"
                     accessibilityState={{ checked: selected }}
+                    aria-checked={selected}
                     onPress={() => {
                       setSelectedMemberId(item.id);
                       setError(null);
@@ -381,7 +382,9 @@ function LogPeriodForm({
               accessibilityRole="button"
               accessibilityLabel={isEditing ? 'Save changes' : 'Save period'}
               disabled={submitting}
-              onPress={handleSave}
+              onPress={() => {
+                void handleSave();
+              }}
               style={({ pressed }) => [styles.primaryButton, (pressed || submitting) && styles.pressed]}
             >
               {submitting ? (

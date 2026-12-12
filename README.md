@@ -27,7 +27,7 @@ npm run android    # Android (emulator or device)
 npm run check      # typecheck + lint + tests
 ```
 
-Code lives in `src/`: routes in `src/app/` (Expo Router), auth and household logic in `src/auth/`, `src/household/`, and `src/lib/`, the navigation shell in `src/shell/`, shared UI in `src/components/`, and brand tokens in `src/theme/`. Tests live in `__tests__/`.
+Code lives in `src/`: routes in `src/app/` (Expo Router), auth, household, and period logic in `src/auth/`, `src/household/`, `src/periods/`, and `src/lib/`, the navigation shell in `src/shell/`, shared UI in `src/components/`, and brand tokens in `src/theme/`. Tests live in `__tests__/`.
 
 ## Database
 

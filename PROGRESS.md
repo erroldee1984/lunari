@@ -134,7 +134,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Core product features beyond auth and household onboarding (#3–#13: period logging, Predictor v1, shared calendar, member colour picker, holidays/planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
+- Core product features beyond auth, households, and period logging (#4–#13: Predictor v1, shared calendar, member colour picker, holidays/planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, vacation ranking, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.
