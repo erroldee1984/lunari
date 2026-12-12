@@ -94,8 +94,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Next Steps
 
-1. Finish `/no-mistakes` validation and open/merge the PR for `issue-2-google-auth-households` (Issue #2).
-2. After Issue #2 merges into `main`, start the next unblocked tickets (#3 period logging & History, #6 member colours, #12 day logs) on new feature branches from `main` (warn before switching if `main` has uncommitted changes).
+1. Push the Issue #3 migration (`npx supabase db push --remote`), live-test logging/editing periods, and finish `/no-mistakes` validation and PR merge for `issue-3-log-period-history` (Issue #3).
+2. After Issue #3 merges into `main`, start the next unblocked tickets (#4 cycle predictor v1, #6 member colours, #12 day logs) on new feature branches from `main` (warn before switching if `main` has uncommitted changes).
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI, tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 

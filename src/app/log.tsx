@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -32,16 +32,25 @@ function closeLogModal() {
 }
 
 export default function LogScreen() {
-  const { periodId, memberId: initialMemberParam } = useLocalSearchParams<{
-    periodId?: string;
-    memberId?: string;
-  }>();
-  const { periods, loading } = usePeriods();
+  const { periodId } = useLocalSearchParams<{ periodId?: string }>();
+  const { periods, loading, error, refreshPeriods } = usePeriods();
   const desktop = useShellLayout() === 'desktop';
   const insets = useSafeAreaInsets();
+  const [submitting, setSubmitting] = useState(false);
 
-  const existingPeriod = periodId ? periods.find((p) => p.id === periodId) ?? null : null;
-  const waitingForPeriod = Boolean(periodId) && !existingPeriod && loading;
+  const normalizedPeriodId =
+    typeof periodId === 'string' && periodId.trim().length > 0 ? periodId.trim() : undefined;
+  const existingPeriod = normalizedPeriodId
+    ? periods.find((p) => p.id === normalizedPeriodId) ?? null
+    : null;
+  const waitingForPeriod = Boolean(normalizedPeriodId) && !existingPeriod && loading;
+  const missingPeriod = Boolean(normalizedPeriodId) && !existingPeriod && !loading;
+
+  const handleDismiss = () => {
+    if (!submitting) {
+      closeLogModal();
+    }
+  };
 
   return (
     <KeyboardAvoidingView
@@ -51,7 +60,8 @@ export default function LogScreen() {
       <Pressable
         accessibilityLabel="Dismiss"
         accessibilityRole="button"
-        onPress={closeLogModal}
+        disabled={submitting}
+        onPress={handleDismiss}
         style={styles.backdrop}
       />
 
@@ -69,11 +79,21 @@ export default function LogScreen() {
           <View style={styles.loadingState}>
             <ActivityIndicator color={colors.berry} size="small" />
           </View>
+        ) : missingPeriod ? (
+          <MissingPeriodView
+            error={error}
+            onClose={handleDismiss}
+            onRetry={() => {
+              void refreshPeriods();
+            }}
+          />
         ) : (
           <LogPeriodForm
-            key={existingPeriod?.id ?? `new-${initialMemberParam ?? ''}`}
+            key={existingPeriod?.id ?? 'new'}
             existingPeriod={existingPeriod}
-            initialMemberParam={initialMemberParam}
+            onDismiss={handleDismiss}
+            onSubmittingChange={setSubmitting}
+            submitting={submitting}
           />
         )}
       </View>
@@ -81,31 +101,141 @@ export default function LogScreen() {
   );
 }
 
+function MissingPeriodView({
+  error,
+  onRetry,
+  onClose,
+}: {
+  error: string | null;
+  onRetry: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <>
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.title}>
+          {error ? 'Could not load period' : 'Period not found'}
+        </Text>
+        <Pressable
+          accessibilityLabel="Close"
+          accessibilityRole="button"
+          onPress={onClose}
+          style={styles.closeIcon}
+        >
+          <Ionicons name="close" size={22} color={colors.mutedPlum} />
+        </Pressable>
+      </View>
+      <View style={styles.body}>
+        <Text style={error ? styles.errorText : styles.helperText}>
+          {error ?? 'This period may have been deleted or is no longer available.'}
+        </Text>
+        <View style={styles.actions}>
+          {error ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Try again"
+              onPress={onRetry}
+              style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.primaryButtonText}>Try again</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={onClose}
+            style={({ pressed }) => [
+              error ? styles.secondaryButton : styles.primaryButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={error ? styles.secondaryButtonText : styles.primaryButtonText}>Close</Text>
+          </Pressable>
+        </View>
+      </View>
+    </>
+  );
+}
+
+function DateField({
+  label,
+  value,
+  today,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  today: string;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        autoCapitalize="none"
+        autoCorrect={false}
+        onChangeText={onChange}
+        placeholder="YYYY-MM-DD"
+        placeholderTextColor={colors.plumSoft}
+        style={styles.input}
+        value={value}
+      />
+      <View style={styles.quickRow}>
+        <Pressable
+          accessibilityLabel={`${label}: −1 day`}
+          accessibilityRole="button"
+          onPress={() => onChange(shiftIsoDate(value, -1))}
+          style={styles.quickChip}
+        >
+          <Text style={styles.quickChipText}>−1 day</Text>
+        </Pressable>
+        <Pressable
+          accessibilityLabel={`${label}: Today`}
+          accessibilityRole="button"
+          onPress={() => onChange(today)}
+          style={styles.quickChip}
+        >
+          <Text style={styles.quickChipText}>Today</Text>
+        </Pressable>
+        <Pressable
+          accessibilityLabel={`${label}: +1 day`}
+          accessibilityRole="button"
+          onPress={() => onChange(shiftIsoDate(value, 1))}
+          style={styles.quickChip}
+        >
+          <Text style={styles.quickChipText}>+1 day</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 function LogPeriodForm({
   existingPeriod,
-  initialMemberParam,
+  submitting,
+  onSubmittingChange,
+  onDismiss,
 }: {
   existingPeriod: ReturnType<typeof usePeriods>['periods'][number] | null;
-  initialMemberParam?: string;
+  submitting: boolean;
+  onSubmittingChange: (next: boolean) => void;
+  onDismiss: () => void;
 }) {
   const { member, members } = useAuth();
   const { createPeriod, updatePeriod } = usePeriods();
   const isEditing = existingPeriod !== null;
   const today = getTodayIsoDate();
 
-  const defaultMemberId =
-    existingPeriod?.member_id ??
-    (initialMemberParam && members.some((m) => m.id === initialMemberParam) ? initialMemberParam : null) ??
-    member?.id ??
-    members[0]?.id ??
-    '';
+  const defaultMemberId = existingPeriod?.member_id ?? member?.id ?? members[0]?.id ?? '';
 
   const [selectedMemberId, setSelectedMemberId] = useState(defaultMemberId);
   const [startDate, setStartDate] = useState(existingPeriod?.start_date ?? today);
   const [stillGoing, setStillGoing] = useState(existingPeriod ? existingPeriod.end_date === null : true);
   const [endDate, setEndDate] = useState(existingPeriod?.end_date ?? today);
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => () => onSubmittingChange(false), [onSubmittingChange]);
 
   const handleToggleStillGoing = (next: boolean) => {
     setStillGoing(next);
@@ -116,6 +246,7 @@ function LogPeriodForm({
   };
 
   const handleSave = async () => {
+    if (submitting) return;
     const validated = validatePeriodForm({
       memberId: selectedMemberId,
       startDate,
@@ -128,7 +259,7 @@ function LogPeriodForm({
       return;
     }
 
-    setSubmitting(true);
+    onSubmittingChange(true);
     setError(null);
     try {
       if (isEditing && existingPeriod) {
@@ -140,7 +271,7 @@ function LogPeriodForm({
     } catch (err) {
       setError(formatPeriodError(err));
     } finally {
-      setSubmitting(false);
+      onSubmittingChange(false);
     }
   };
 
@@ -154,7 +285,8 @@ function LogPeriodForm({
           <Pressable
             accessibilityLabel="Close"
             accessibilityRole="button"
-            onPress={closeLogModal}
+            disabled={submitting}
+            onPress={onDismiss}
             style={styles.closeIcon}
           >
             <Ionicons name="close" size={22} color={colors.mutedPlum} />
@@ -190,45 +322,15 @@ function LogPeriodForm({
             </View>
           </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Start date</Text>
-            <TextInput
-              accessibilityLabel="Start date"
-              autoCapitalize="none"
-              autoCorrect={false}
-              onChangeText={(text) => {
-                setStartDate(text);
-                setError(null);
-              }}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={colors.plumSoft}
-              style={styles.input}
-              value={startDate}
-            />
-            <View style={styles.quickRow}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setStartDate(shiftIsoDate(startDate, -1))}
-                style={styles.quickChip}
-              >
-                <Text style={styles.quickChipText}>−1 day</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setStartDate(today)}
-                style={styles.quickChip}
-              >
-                <Text style={styles.quickChipText}>Today</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setStartDate(shiftIsoDate(startDate, 1))}
-                style={styles.quickChip}
-              >
-                <Text style={styles.quickChipText}>+1 day</Text>
-              </Pressable>
-            </View>
-          </View>
+          <DateField
+            label="Start date"
+            onChange={(next) => {
+              setStartDate(next);
+              setError(null);
+            }}
+            today={today}
+            value={startDate}
+          />
 
           <View style={styles.switchRow}>
             <View style={styles.switchTextWrap}>
@@ -247,45 +349,15 @@ function LogPeriodForm({
           </View>
 
           {!stillGoing ? (
-            <View style={styles.field}>
-              <Text style={styles.label}>End date</Text>
-              <TextInput
-                accessibilityLabel="End date"
-                autoCapitalize="none"
-                autoCorrect={false}
-                onChangeText={(text) => {
-                  setEndDate(text);
-                  setError(null);
-                }}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={colors.plumSoft}
-                style={styles.input}
-                value={endDate}
-              />
-              <View style={styles.quickRow}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setEndDate(shiftIsoDate(endDate, -1))}
-                  style={styles.quickChip}
-                >
-                  <Text style={styles.quickChipText}>−1 day</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setEndDate(today)}
-                  style={styles.quickChip}
-                >
-                  <Text style={styles.quickChipText}>Today</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => setEndDate(shiftIsoDate(endDate, 1))}
-                  style={styles.quickChip}
-                >
-                  <Text style={styles.quickChipText}>+1 day</Text>
-                </Pressable>
-              </View>
-            </View>
+            <DateField
+              label="End date"
+              onChange={(next) => {
+                setEndDate(next);
+                setError(null);
+              }}
+              today={today}
+              value={endDate}
+            />
           ) : null}
 
           {error ? (
@@ -299,7 +371,7 @@ function LogPeriodForm({
               accessibilityRole="button"
               accessibilityLabel="Cancel"
               disabled={submitting}
-              onPress={closeLogModal}
+              onPress={onDismiss}
               style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
             >
               <Text style={styles.secondaryButtonText}>Cancel</Text>

@@ -1,4 +1,5 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 
 import type { AuthContextValue } from '@/auth/auth-context';
@@ -204,5 +205,108 @@ describe('period logging and History screen', () => {
       startDate: '2026-12-09',
       endDate: '2026-12-13',
     });
+  });
+
+  test('renders not-found or retry view for missing periodId instead of create mode, and hides create mode while loading', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+
+    mockPeriodsState.current = makePeriodsState({ loading: true, periods: [] });
+    await renderRouter(APP, { initialUrl: '/log?periodId=p-missing' });
+    expect(screen.queryByRole('header', { name: 'Log a period' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save period' })).toBeNull();
+
+    mockPeriodsState.current = makePeriodsState({ loading: false, periods: [] });
+    await renderRouter(APP, { initialUrl: '/log?periodId=p-missing' });
+    expect(await screen.findByRole('header', { name: 'Period not found' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save period' })).toBeNull();
+
+    const refreshPeriods = jest.fn(async () => {});
+    mockPeriodsState.current = makePeriodsState({
+      loading: false,
+      error: 'Network timeout',
+      refreshPeriods,
+    });
+    await renderRouter(APP, { initialUrl: '/log?periodId=p-missing' });
+    expect(await screen.findByRole('header', { name: 'Could not load period' })).toBeTruthy();
+    expect(screen.getByText('Network timeout')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(refreshPeriods).toHaveBeenCalledTimes(1);
+  });
+
+  test('always defaults new period member picker to signed-in member regardless of query params', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/log?memberId=m-2' });
+
+    expect(await screen.findByTestId('log-bottom-sheet')).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Errol (You)' }).props.accessibilityState?.checked).toBe(true);
+    expect(screen.getByRole('radio', { name: 'Lyn' }).props.accessibilityState?.checked).toBe(false);
+  });
+
+  test('disables backdrop, close icon, and cancel while submitting so modal only closes once on completion', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    let resolveCreate!: (period: Period) => void;
+    const createPeriod = jest.fn(
+      () =>
+        new Promise<Period>((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+    mockPeriodsState.current = makePeriodsState({ createPeriod });
+
+    await renderRouter(APP, { initialUrl: '/log' });
+    const canGoBackSpy = jest.spyOn(router, 'canGoBack').mockReturnValue(true);
+    const backSpy = jest.spyOn(router, 'back').mockImplementation(() => {});
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save period' }));
+
+    expect(screen.getByRole('button', { name: 'Dismiss' }).props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Close' }).props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: 'Cancel' }).props.accessibilityState?.disabled).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Dismiss' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(backSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveCreate({
+        id: 'p-new',
+        member_id: 'm-1',
+        start_date: '2026-12-13',
+        end_date: null,
+        note: null,
+        logged_by_member_id: 'm-1',
+        updated_by_member_id: 'm-1',
+        created_at: '2026-12-13T00:00:00Z',
+        updated_at: '2026-12-13T00:00:00Z',
+      });
+    });
+
+    expect(canGoBackSpy).toHaveBeenCalledTimes(1);
+    expect(backSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test('quick-adjust date chips clear validation errors on start and end dates', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/log' });
+
+    await fireEvent.changeText(await screen.findByLabelText('Start date'), '2026-12-10');
+    await fireEvent(screen.getByLabelText('Still going'), 'valueChange', false);
+    await fireEvent.changeText(screen.getByLabelText('End date'), '2026-12-09');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save period' }));
+
+    expect(await screen.findByText('End date cannot be before start date.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'End date: +1 day' }));
+    expect(screen.queryByText('End date cannot be before start date.')).toBeNull();
+    expect(screen.getByLabelText('End date').props.value).toBe('2026-12-10');
+
+    await fireEvent.changeText(screen.getByLabelText('Start date'), '2026-12-12');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save period' }));
+    expect(await screen.findByText('End date cannot be before start date.')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Start date: −1 day' }));
+    expect(screen.queryByText('End date cannot be before start date.')).toBeNull();
+    expect(screen.getByLabelText('Start date').props.value).toBe('2026-12-11');
   });
 });

@@ -43,12 +43,16 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
   });
 
   const requestSeqRef = useRef(0);
+  const activeHouseholdIdRef = useRef<string | null>(householdId);
+  activeHouseholdIdRef.current = householdId;
+  const inFlightLoadSeqRef = useRef<number | null>(null);
 
   const loadPeriods = useCallback(async (targetHouseholdId: string) => {
     const client = getSupabase();
-    if (!client) return;
+    if (!client || activeHouseholdIdRef.current !== targetHouseholdId) return;
 
     const seq = ++requestSeqRef.current;
+    inFlightLoadSeqRef.current = seq;
     setState((prev) => ({
       householdId: targetHouseholdId,
       periods: prev.householdId === targetHouseholdId ? prev.periods : [],
@@ -58,7 +62,8 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
 
     try {
       const rows = await fetchHouseholdPeriods(client);
-      if (seq !== requestSeqRef.current) return;
+      if (seq !== requestSeqRef.current || activeHouseholdIdRef.current !== targetHouseholdId) return;
+      inFlightLoadSeqRef.current = null;
       setState({
         householdId: targetHouseholdId,
         periods: sortPeriodsNewestFirst(rows),
@@ -66,7 +71,8 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
         error: null,
       });
     } catch (err) {
-      if (seq !== requestSeqRef.current) return;
+      if (seq !== requestSeqRef.current || activeHouseholdIdRef.current !== targetHouseholdId) return;
+      inFlightLoadSeqRef.current = null;
       setState((prev) => ({
         householdId: targetHouseholdId,
         periods: prev.householdId === targetHouseholdId ? prev.periods : [],
@@ -77,8 +83,9 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    requestSeqRef.current += 1;
+    inFlightLoadSeqRef.current = null;
     if (!householdId) {
-      requestSeqRef.current += 1;
       return;
     }
     const timer = setTimeout(() => {
@@ -92,47 +99,63 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
     await loadPeriods(householdId);
   }, [householdId, loadPeriods]);
 
-  const createPeriod = useCallback(
-    async (input: PeriodInput) => {
+  const mutatePeriod = useCallback(
+    async (
+      missingHouseholdMessage: string,
+      run: (client: NonNullable<ReturnType<typeof getSupabase>>) => Promise<Period>,
+    ): Promise<Period> => {
       const client = getSupabase();
-      if (!client || !householdId) {
-        throw new Error('You need to belong to a household before logging a period.');
+      const targetHouseholdId = activeHouseholdIdRef.current;
+      if (!client || !targetHouseholdId) {
+        throw new Error(missingHouseholdMessage);
       }
-      const created = await createPeriodRow(client, input);
-      setState((prev) => ({
-        householdId,
-        periods: sortPeriodsNewestFirst([created, ...prev.periods.filter((p) => p.id !== created.id)]),
-        loading: false,
-        error: null,
-      }));
-      return created;
+      const saved = await run(client);
+      if (activeHouseholdIdRef.current !== targetHouseholdId) {
+        return saved;
+      }
+      const hadPendingLoad = inFlightLoadSeqRef.current !== null;
+      requestSeqRef.current += 1;
+      inFlightLoadSeqRef.current = null;
+      setState((prev) => {
+        const basePeriods = prev.householdId === targetHouseholdId ? prev.periods : [];
+        return {
+          householdId: targetHouseholdId,
+          periods: sortPeriodsNewestFirst([saved, ...basePeriods.filter((p) => p.id !== saved.id)]),
+          loading: false,
+          error: null,
+        };
+      });
+      if (hadPendingLoad) {
+        void loadPeriods(targetHouseholdId);
+      }
+      return saved;
     },
-    [householdId],
+    [loadPeriods],
+  );
+
+  const createPeriod = useCallback(
+    (input: PeriodInput) =>
+      mutatePeriod('You need to belong to a household before logging a period.', (client) =>
+        createPeriodRow(client, input),
+      ),
+    [mutatePeriod],
   );
 
   const updatePeriod = useCallback(
-    async (periodId: string, input: PeriodInput) => {
-      const client = getSupabase();
-      if (!client || !householdId) {
-        throw new Error('You need to belong to a household before editing a period.');
-      }
-      const updated = await updatePeriodRow(client, periodId, input);
-      setState((prev) => ({
-        householdId,
-        periods: sortPeriodsNewestFirst([updated, ...prev.periods.filter((p) => p.id !== updated.id)]),
-        loading: false,
-        error: null,
-      }));
-      return updated;
-    },
-    [householdId],
+    (periodId: string, input: PeriodInput) =>
+      mutatePeriod('You need to belong to a household before editing a period.', (client) =>
+        updatePeriodRow(client, periodId, input),
+      ),
+    [mutatePeriod],
   );
 
   const value = useMemo<PeriodsContextValue>(() => {
     const active = householdId !== null && state.householdId === householdId;
+    const awaitingInitialLoad =
+      householdId !== null && state.householdId !== householdId && getSupabase() !== null;
     return {
       periods: active ? state.periods : [],
-      loading: active ? state.loading : false,
+      loading: active ? state.loading : awaitingInitialLoad,
       error: active ? state.error : null,
       refreshPeriods,
       createPeriod,
