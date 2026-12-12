@@ -1,0 +1,272 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import type { ReactNode } from 'react';
+import { Share } from 'react-native';
+
+import type { AuthContextValue } from '@/auth/auth-context';
+import { FULL_SHARING_NOTICE } from '@/household/invite';
+import * as supabaseModule from '@/lib/supabase';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
+const mockAuthState: { current: AuthContextValue } = {
+  current: makeAuthState(),
+};
+
+function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
+  return {
+    status: 'signed-out',
+    session: null,
+    user: null,
+    household: null,
+    member: null,
+    members: [],
+    pendingInviteCode: null,
+    error: null,
+    setPendingInviteCode: jest.fn(async (code: string | null) => {
+      mockAuthState.current.pendingInviteCode = code;
+    }),
+    signInWithGoogle: jest.fn(async () => ({ ok: true })),
+    signOut: jest.fn(async () => {}),
+    refreshHousehold: jest.fn(async () => {}),
+    createHousehold: jest.fn(async () => {}),
+    previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Dee Family', member_count: 1 })),
+    joinHousehold: jest.fn(async () => {}),
+    ...overrides,
+  };
+}
+
+jest.mock('@/auth/auth-context', () => ({
+  AuthProvider: ({ children }: { children: ReactNode }) => children,
+  useAuth: () => mockAuthState.current,
+}));
+
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn(async () => true),
+}));
+
+const APP = './src/app';
+
+describe('auth, onboarding, and settings flows', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAuthState.current = makeAuthState();
+  });
+
+  test('redirects signed-out users to Sign in with Google', async () => {
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByRole('header', { name: 'Welcome to Lunari' })).toBeTruthy();
+    const button = screen.getByRole('button', { name: 'Continue with Google' });
+    await fireEvent.press(button);
+    expect(mockAuthState.current.signInWithGoogle).toHaveBeenCalledTimes(1);
+  });
+
+  test('join flow requires confirming the full-sharing notice before joining', async () => {
+    mockAuthState.current = makeAuthState({
+      status: 'needs-household',
+      user: {
+        id: 'u-2',
+        email: 'lyn@example.test',
+        app_metadata: {},
+        aud: 'authenticated',
+        created_at: '2026-12-12T00:00:00Z',
+        user_metadata: { full_name: 'Lyn' },
+      },
+      pendingInviteCode: 'K7M2XP',
+    });
+
+    await renderRouter(APP, { initialUrl: '/onboarding' });
+
+    expect(await screen.findByText(FULL_SHARING_NOTICE)).toBeTruthy();
+    expect(await screen.findByText(/Joining Dee Family/)).toBeTruthy();
+
+    const joinButton = screen.getByRole('button', { name: 'Join household' });
+    expect(joinButton.props.accessibilityState?.disabled).toBe(true);
+
+    await fireEvent.press(
+      screen.getByRole('checkbox', { name: 'I understand everything in this household is shared' }),
+    );
+    await fireEvent.press(joinButton);
+
+    expect(mockAuthState.current.joinHousehold).toHaveBeenCalledWith({
+      inviteCode: 'K7M2XP',
+      displayName: 'Lyn',
+    });
+  });
+
+  test('invite link saves pending code before redirecting signed-out users to sign in', async () => {
+    await renderRouter(APP, { initialUrl: '/join/3K3FWF' });
+
+    expect(await screen.findByRole('header', { name: 'Welcome to Lunari' })).toBeTruthy();
+    expect(mockAuthState.current.setPendingInviteCode).toHaveBeenCalledWith('3K3FWF');
+    expect(screen.getByText('3K3FWF')).toBeTruthy();
+  });
+
+  test('Settings displays the household invite code and all household members with their colours', async () => {
+    mockAuthState.current = makeAuthState({
+      status: 'ready',
+      user: {
+        id: 'u-1',
+        email: 'errol@example.test',
+        app_metadata: {},
+        aud: 'authenticated',
+        created_at: '2026-12-12T00:00:00Z',
+        user_metadata: { full_name: 'Errol' },
+      },
+      household: {
+        id: 'h-1',
+        name: 'Dee Family',
+        invite_code: 'K7M2XP',
+        holiday_country: 'PH',
+        created_at: '2026-12-12T00:00:00Z',
+      },
+      member: {
+        id: 'm-1',
+        household_id: 'h-1',
+        auth_user_id: 'u-1',
+        display_name: 'Errol',
+        color: 'berry',
+        cycle_length: 26,
+        period_length_override: null,
+        reminder_time: '08:00',
+        timezone: 'Asia/Manila',
+        created_at: '2026-12-12T00:00:00Z',
+      },
+      members: [
+        {
+          id: 'm-1',
+          household_id: 'h-1',
+          auth_user_id: 'u-1',
+          display_name: 'Errol',
+          color: 'berry',
+          cycle_length: 26,
+          period_length_override: null,
+          reminder_time: '08:00',
+          timezone: 'Asia/Manila',
+          created_at: '2026-12-12T00:00:00Z',
+        },
+        {
+          id: 'm-2',
+          household_id: 'h-1',
+          auth_user_id: 'u-2',
+          display_name: 'Lyn',
+          color: 'plum',
+          cycle_length: 26,
+          period_length_override: null,
+          reminder_time: '08:00',
+          timezone: 'Asia/Manila',
+          created_at: '2026-12-12T00:01:00Z',
+        },
+      ],
+    });
+
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    expect(await screen.findByText('K7M2XP')).toBeTruthy();
+    expect(screen.getByText('Errol')).toBeTruthy();
+    expect(screen.getByText('Lyn')).toBeTruthy();
+    expect(screen.getByText('Members (2)')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Share link' })).toBeTruthy();
+  });
+
+  test('renders error screen with retry and sign out when household fetch fails', async () => {
+    mockAuthState.current = makeAuthState({
+      status: 'error',
+      error: 'Network timeout',
+    });
+
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByRole('header', { name: 'Could not load your household' })).toBeTruthy();
+    expect(screen.getByText('Network timeout')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(mockAuthState.current.refreshHousehold).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    expect(mockAuthState.current.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('displays error on sign-in screen when signInWithGoogle rejects', async () => {
+    mockAuthState.current = makeAuthState({
+      status: 'signed-out',
+      signInWithGoogle: jest.fn(async () => {
+        throw new Error('Browser launch failed');
+      }),
+    });
+
+    await renderRouter(APP, { initialUrl: '/sign-in' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Google' }));
+    expect(await screen.findByText('Browser launch failed')).toBeTruthy();
+  });
+
+  test('handles clipboard and share failures in Settings without unhandled rejections', async () => {
+    mockAuthState.current = makeAuthState({
+      status: 'ready',
+      user: {
+        id: 'u-1',
+        email: 'errol@example.test',
+        app_metadata: {},
+        aud: 'authenticated',
+        created_at: '2026-12-12T00:00:00Z',
+        user_metadata: { full_name: 'Errol' },
+      },
+      household: {
+        id: 'h-1',
+        name: 'Dee Family',
+        invite_code: 'K7M2XP',
+        holiday_country: 'PH',
+        created_at: '2026-12-12T00:00:00Z',
+      },
+      member: {
+        id: 'm-1',
+        household_id: 'h-1',
+        auth_user_id: 'u-1',
+        display_name: 'Errol',
+        color: 'berry',
+        cycle_length: 26,
+        period_length_override: null,
+        reminder_time: '08:00',
+        timezone: 'Asia/Manila',
+        created_at: '2026-12-12T00:00:00Z',
+      },
+      members: [],
+    });
+
+    (Clipboard.setStringAsync as jest.Mock).mockRejectedValue(new Error('Clipboard unavailable'));
+    const shareSpy = jest.spyOn(Share, 'share').mockRejectedValue(new Error('Share cancelled'));
+
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Copy code' }));
+    expect(await screen.findByText('Could not copy to clipboard')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Share link' }));
+    expect(await screen.findByText('Could not copy to clipboard')).toBeTruthy();
+
+    shareSpy.mockRestore();
+  });
+
+  test('native auth callback uses route search params even when getInitialURL points elsewhere', async () => {
+    const exchangeCodeForSession = jest.fn(async () => ({ error: null }));
+    const supabaseSpy = jest.spyOn(supabaseModule, 'getSupabase').mockReturnValue({
+      auth: { exchangeCodeForSession },
+    } as unknown as SupabaseClient);
+    const initialUrlSpy = jest.spyOn(Linking, 'getInitialURL').mockResolvedValue('lunari://join/K7M2XP');
+
+    await renderRouter(APP, { initialUrl: '/auth/callback?code=pkce-warm-999' });
+
+    await waitFor(() => {
+      expect(exchangeCodeForSession).toHaveBeenCalledWith('pkce-warm-999');
+    });
+
+    supabaseSpy.mockRestore();
+    initialUrlSpy.mockRestore();
+  });
+});

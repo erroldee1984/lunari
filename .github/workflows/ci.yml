@@ -82,6 +82,14 @@ jobs:
           test "$(psql "$DB_URL" -tAc "select count(*) from pg_namespace where nspname = 'private'")" -eq 1
       - name: Lint database schema
         run: npx supabase db lint --fail-on error
+      - name: Run database RLS tests
+        env:
+          DB_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          for f in supabase/tests/*.sql; do
+            echo "Running $f"
+            psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$f"
+          done
       - name: Stop
         if: always()
         run: npx supabase stop --no-backup

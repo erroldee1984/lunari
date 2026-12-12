@@ -1,0 +1,114 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import { normalizeInviteCode } from '@/household/invite';
+import type { Household, HouseholdState, InvitePreview, Member } from '@/household/types';
+
+export function getDeviceTimezone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz && tz.trim().length > 0 ? tz : 'Asia/Manila';
+  } catch {
+    return 'Asia/Manila';
+  }
+}
+
+export function formatHouseholdError(error: unknown): string {
+  const message =
+    typeof error === 'object' && error !== null && 'message' in error
+      ? String((error as { message: unknown }).message)
+      : String(error ?? '');
+
+  if (message.includes('already_in_household')) {
+    return 'You are already in a household. Lunari supports one household per member.';
+  }
+  if (message.includes('invalid_invite_code')) {
+    return 'We could not find a household with that 6-character invite code. Double-check the code and try again.';
+  }
+  if (message.includes('household_full')) {
+    return 'This household already uses all 8 member colours.';
+  }
+  if (message.includes('invalid_household_name')) {
+    return 'Please enter a household name (1 to 80 characters).';
+  }
+  if (message.includes('invalid_display_name')) {
+    return 'Please enter your name (1 to 80 characters).';
+  }
+  if (message.includes('not_authenticated')) {
+    return 'Please sign in again to continue.';
+  }
+  return message || 'Something went wrong. Please try again.';
+}
+
+export async function fetchHouseholdState(
+  client: SupabaseClient,
+  authUserId: string,
+): Promise<HouseholdState | null> {
+  const { data: memberRow, error: memberError } = await client
+    .from('members')
+    .select('*')
+    .eq('auth_user_id', authUserId)
+    .maybeSingle();
+
+  if (memberError) throw memberError;
+  if (!memberRow) return null;
+
+  const member = memberRow as Member;
+
+  const [householdRes, membersRes] = await Promise.all([
+    client.from('households').select('*').eq('id', member.household_id).single(),
+    client
+      .from('members')
+      .select('*')
+      .eq('household_id', member.household_id)
+      .order('created_at', { ascending: true }),
+  ]);
+
+  if (householdRes.error) throw householdRes.error;
+  if (membersRes.error) throw membersRes.error;
+
+  return {
+    household: householdRes.data as Household,
+    member,
+    members: (membersRes.data ?? []) as Member[],
+  };
+}
+
+export async function createHouseholdRpc(
+  client: SupabaseClient,
+  params: { householdName: string; displayName: string; timezone?: string },
+): Promise<{ household: Household; member: Member }> {
+  const { data, error } = await client.rpc('create_household', {
+    p_household_name: params.householdName.trim(),
+    p_display_name: params.displayName.trim(),
+    p_timezone: params.timezone ?? getDeviceTimezone(),
+  });
+
+  if (error) throw error;
+  return data as { household: Household; member: Member };
+}
+
+export async function previewHouseholdInviteRpc(
+  client: SupabaseClient,
+  inviteCode: string,
+): Promise<InvitePreview> {
+  const { data, error } = await client.rpc('preview_household_invite', {
+    p_invite_code: normalizeInviteCode(inviteCode),
+  });
+
+  if (error) throw error;
+  return data as InvitePreview;
+}
+
+export async function joinHouseholdRpc(
+  client: SupabaseClient,
+  params: { inviteCode: string; displayName: string; timezone?: string },
+): Promise<{ household: Household; member: Member }> {
+  const { data, error } = await client.rpc('join_household', {
+    p_invite_code: normalizeInviteCode(params.inviteCode),
+    p_display_name: params.displayName.trim(),
+    p_timezone: params.timezone ?? getDeviceTimezone(),
+  });
+
+  if (error) throw error;
+  return data as { household: Household; member: Member };
+}

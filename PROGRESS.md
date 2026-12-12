@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-12 (Asia/Manila; exact time not recorded)
+Last updated: 2026-12-13 (Asia/Manila; exact time not recorded)
 
 ## Goal
 
@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-12):** on branch `chore/local-android-builds` with commit `a06dd9b` plus `HANDOFF.md` and `PROGRESS.md` committed for inclusion in the PR. The owner has completed the local APK smoke test. `main` is clean and aligned with `origin/main` (`1654bba`). Running `/no-mistakes` now to validate, push, and open the PR; Issue #2 starts after this PR is merged.
+**Current state (2026-12-13):** PR #16 (`chore/local-android-builds`) is merged into `main` (`53b90ff`). Work on **Issue #2** (Google sign-in, households, invite codes, RLS, and Settings › Members) is implemented on branch `issue-2-google-auth-households` with review hardening applied (session-load race guards, error/retry screen, warm native callback URL handling, and deduplicated PKCE code exchange). The owner has already pushed the new Supabase migration (`20261212000000_households_and_members.sql`) to Supabase and live-tested Google sign-in and invite-link joining with two Google accounts on web. Completing `/no-mistakes` validation for the Issue #2 PR.
 
 ## Completed
 
@@ -79,24 +79,22 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- **Review local Android build workflow:** branch `chore/local-android-builds` (including `HANDOFF.md` and `PROGRESS.md`). Running `/no-mistakes` to validate, push, and open the PR.
-- **Feature implementation:** issue #2 (Google sign-in, households, invite codes) is the next planned feature and will start on a new feature branch once the local-build PR is merged. Google OAuth client configuration in Google Cloud Console and Supabase is an owner-dependent prerequisite.
-- The core product features (period logging, household membership/sign-in, predictions, reminders, planner, export/deletion and backups) are not yet implemented.
+- **Issue #2 (Google sign-in, create a household, join with an invite code):** implemented on branch `issue-2-google-auth-households`:
+  - `supabase/migrations/20261212000000_households_and_members.sql`: `households` and `members` tables (unique `auth_user_id` enforcing one household per member in v1), `private` schema helpers (`current_household_id`, `generate_invite_code`, `pick_default_member_color`), least-privilege grants, household-scoped RLS policies, and atomic security-definer RPCs (`create_household`, `preview_household_invite`, `join_household`).
+  - `supabase/tests/rls_households_members.sql` + `.github/workflows/ci.yml`: database-level RLS isolation and household RPC tests run in CI.
+  - `src/lib/supabase.ts`, `src/auth/google-auth.ts`, `src/auth/auth-context.tsx`: Supabase PKCE client, Google OAuth for Android (`expo-web-browser` + `lunari://auth/callback`) and web (`/auth/callback`), deduplicated PKCE code exchange, and race-guarded household session loading.
+  - `src/household/` (including `pending-invite-storage.ts`), `src/theme/member-colors.ts`: 8-colour palette, invite code/link normalization, share URL/message builders, typed RPC wrappers, and `localStorage`/`AsyncStorage` pending invite persistence across full-page web OAuth redirects.
+  - `src/app/_layout.tsx`, `src/app/sign-in.tsx`, `src/app/onboarding.tsx`, `src/app/auth/callback.tsx`, `src/app/join/[code].tsx`, `src/app/(tabs)/settings.tsx`: auth-gated routing with retryable error state, Google sign-in, create/join household with required full-sharing checkbox confirmation, invite deep-link handling, and responsive Settings › Members + invite code/share link.
+  - `app.json`, `.env.example`, `supabase/config.jsonc`: `expo-web-browser` plugin, Supabase env template, and `lunari://auth/callback` / `http://localhost:8081/**` redirect URLs.
+  - Owner verification completed: migration pushed to Supabase and Google sign-in + invite-link joining live-tested with two Google accounts on web. Remaining: finish `/no-mistakes` validation/PR for Issue #2 (and optionally smoke-test Android deep links on a local build).
+- Remaining core product features (period logging #3, Predictor v1 #4, calendar #5, member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. From the Lunari repository root, verify the actual branch and working tree:
-   ```sh
-   git status --short --branch
-   git log -1 --oneline
-   git branch -vv
-   ```
-   Expected last-recorded state: branch `chore/local-android-builds` with `a06dd9b` plus `HANDOFF.md` and `PROGRESS.md` committed on top, no uncommitted changes on that branch; `main` clean and aligned with `origin/main` (`1654bba`). If reality differs, inspect before changing anything.
-2. Run `/no-mistakes` on `chore/local-android-builds` to validate, push, and open the PR (the local APK smoke test is already complete). If the current assistant environment does not have the skill, do not silently replace it with an automatic push/PR workflow; report the limitation and wait for owner direction. Do not push or open a PR without explicit contemporaneous permission.
-3. After the local-build branch is reviewed and merged, start issue #2 on a new feature branch. If starting `/implement` while on `main`/`master`, branch first; warn before switching if there are uncommitted changes.
-4. Before implementing Google sign-in, complete Google OAuth client setup in Google Cloud Console and configure the credentials in Supabase. Give the owner step-by-step instructions at that point; never ask them to paste secrets into chat.
-5. Implement each remaining ticket as a complete vertical slice (database, server logic, UI, tests), following `docs/lunari-design.md` and the issue dependency graph.
-6. Keep Android builds local until the owner explicitly says the project is close to launch and authorizes cloud builds.
+1. Finish `/no-mistakes` validation and open/merge the PR for `issue-2-google-auth-households` (Issue #2).
+2. After Issue #2 merges into `main`, start the next unblocked tickets (#3 period logging & History, #6 member colours, #12 day logs) on new feature branches from `main` (warn before switching if `main` has uncommitted changes).
+3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI, tests), following `docs/lunari-design.md` and the issue dependency graph.
+4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
 ## Key Decisions
 
@@ -133,8 +131,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Core product features remain outstanding; the current app is primarily a branded shell and placeholder routes.
-- Google OAuth client setup is not recorded as complete; required for issue #2.
+- Core product features beyond auth and household onboarding (#3–#13: period logging, Predictor v1, shared calendar, member colour picker, holidays/planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
+- Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, vacation ranking, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.
 - Philippine special non-working holidays may be announced at short notice; custom days off are intended to cover these.
