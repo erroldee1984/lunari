@@ -1,37 +1,520 @@
-import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmptyState, Screen } from '@/components/screen';
+import { useAuth } from '@/auth/auth-context';
+import { formatPeriodError } from '@/periods/api';
+import { getTodayIsoDate, shiftIsoDate, validatePeriodForm } from '@/periods/dates';
+import { usePeriods } from '@/periods/periods-context';
+import { useShellLayout } from '@/shell/use-shell-layout';
+import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
+function closeLogModal() {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace('/');
+  }
+}
+
 export default function LogScreen() {
+  const { periodId, memberId: initialMemberParam } = useLocalSearchParams<{
+    periodId?: string;
+    memberId?: string;
+  }>();
+  const { periods, loading } = usePeriods();
+  const desktop = useShellLayout() === 'desktop';
+  const insets = useSafeAreaInsets();
+
+  const existingPeriod = periodId ? periods.find((p) => p.id === periodId) ?? null : null;
+  const waitingForPeriod = Boolean(periodId) && !existingPeriod && loading;
+
   return (
-    <Screen title="Log a period">
-      <EmptyState
-        icon="water-outline"
-        title="Logging is coming soon"
-        body="You'll be able to log a start and end date for anyone in your household from here."
-      />
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.overlay, desktop ? styles.overlayDesktop : styles.overlayPhone]}
+    >
       <Pressable
+        accessibilityLabel="Dismiss"
         accessibilityRole="button"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
-        style={({ pressed }) => [styles.button, pressed && { opacity: 0.7 }]}
+        onPress={closeLogModal}
+        style={styles.backdrop}
+      />
+
+      <View
+        testID={desktop ? 'log-dialog' : 'log-bottom-sheet'}
+        style={[
+          styles.surface,
+          desktop
+            ? styles.dialogSurface
+            : [styles.sheetSurface, { paddingBottom: Math.max(insets.bottom, spacing.md) }],
+        ]}
       >
-        <Text style={styles.buttonText}>Close</Text>
-      </Pressable>
-    </Screen>
+        {!desktop ? <View style={styles.handle} /> : null}
+        {waitingForPeriod ? (
+          <View style={styles.loadingState}>
+            <ActivityIndicator color={colors.berry} size="small" />
+          </View>
+        ) : (
+          <LogPeriodForm
+            key={existingPeriod?.id ?? `new-${initialMemberParam ?? ''}`}
+            existingPeriod={existingPeriod}
+            initialMemberParam={initialMemberParam}
+          />
+        )}
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function LogPeriodForm({
+  existingPeriod,
+  initialMemberParam,
+}: {
+  existingPeriod: ReturnType<typeof usePeriods>['periods'][number] | null;
+  initialMemberParam?: string;
+}) {
+  const { member, members } = useAuth();
+  const { createPeriod, updatePeriod } = usePeriods();
+  const isEditing = existingPeriod !== null;
+  const today = getTodayIsoDate();
+
+  const defaultMemberId =
+    existingPeriod?.member_id ??
+    (initialMemberParam && members.some((m) => m.id === initialMemberParam) ? initialMemberParam : null) ??
+    member?.id ??
+    members[0]?.id ??
+    '';
+
+  const [selectedMemberId, setSelectedMemberId] = useState(defaultMemberId);
+  const [startDate, setStartDate] = useState(existingPeriod?.start_date ?? today);
+  const [stillGoing, setStillGoing] = useState(existingPeriod ? existingPeriod.end_date === null : true);
+  const [endDate, setEndDate] = useState(existingPeriod?.end_date ?? today);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleToggleStillGoing = (next: boolean) => {
+    setStillGoing(next);
+    setError(null);
+    if (!next && (!endDate || endDate < startDate)) {
+      setEndDate(today >= startDate ? today : startDate);
+    }
+  };
+
+  const handleSave = async () => {
+    const validated = validatePeriodForm({
+      memberId: selectedMemberId,
+      startDate,
+      endDate,
+      stillGoing,
+    });
+
+    if (!validated.ok) {
+      setError(validated.error);
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+    try {
+      if (isEditing && existingPeriod) {
+        await updatePeriod(existingPeriod.id, validated.value);
+      } else {
+        await createPeriod(validated.value);
+      }
+      closeLogModal();
+    } catch (err) {
+      setError(formatPeriodError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <>
+
+        <View style={styles.header}>
+          <Text accessibilityRole="header" style={styles.title}>
+            {isEditing ? 'Edit period' : 'Log a period'}
+          </Text>
+          <Pressable
+            accessibilityLabel="Close"
+            accessibilityRole="button"
+            onPress={closeLogModal}
+            style={styles.closeIcon}
+          >
+            <Ionicons name="close" size={22} color={colors.mutedPlum} />
+          </Pressable>
+        </View>
+
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <View style={styles.field}>
+            <Text style={styles.label}>Who is this for?</Text>
+            <View style={styles.memberRow}>
+              {members.map((item) => {
+                const selected = item.id === selectedMemberId;
+                const dotColor = getMemberColorHex(item.color);
+                return (
+                  <Pressable
+                    key={item.id}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => {
+                      setSelectedMemberId(item.id);
+                      setError(null);
+                    }}
+                    style={[styles.memberChip, selected && styles.memberChipSelected]}
+                  >
+                    <View style={[styles.dot, { backgroundColor: dotColor }]} />
+                    <Text style={[styles.memberChipText, selected && styles.memberChipTextSelected]}>
+                      {item.display_name}
+                      {item.id === member?.id ? ' (You)' : ''}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.field}>
+            <Text style={styles.label}>Start date</Text>
+            <TextInput
+              accessibilityLabel="Start date"
+              autoCapitalize="none"
+              autoCorrect={false}
+              onChangeText={(text) => {
+                setStartDate(text);
+                setError(null);
+              }}
+              placeholder="YYYY-MM-DD"
+              placeholderTextColor={colors.plumSoft}
+              style={styles.input}
+              value={startDate}
+            />
+            <View style={styles.quickRow}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setStartDate(shiftIsoDate(startDate, -1))}
+                style={styles.quickChip}
+              >
+                <Text style={styles.quickChipText}>−1 day</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setStartDate(today)}
+                style={styles.quickChip}
+              >
+                <Text style={styles.quickChipText}>Today</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setStartDate(shiftIsoDate(startDate, 1))}
+                style={styles.quickChip}
+              >
+                <Text style={styles.quickChipText}>+1 day</Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View style={styles.switchRow}>
+            <View style={styles.switchTextWrap}>
+              <Text style={styles.label}>Still going</Text>
+              <Text style={styles.helperText}>
+                Leave the end date open and fill it in once the period finishes.
+              </Text>
+            </View>
+            <Switch
+              accessibilityLabel="Still going"
+              onValueChange={handleToggleStillGoing}
+              thumbColor={colors.white}
+              trackColor={{ false: colors.line, true: colors.berry }}
+              value={stillGoing}
+            />
+          </View>
+
+          {!stillGoing ? (
+            <View style={styles.field}>
+              <Text style={styles.label}>End date</Text>
+              <TextInput
+                accessibilityLabel="End date"
+                autoCapitalize="none"
+                autoCorrect={false}
+                onChangeText={(text) => {
+                  setEndDate(text);
+                  setError(null);
+                }}
+                placeholder="YYYY-MM-DD"
+                placeholderTextColor={colors.plumSoft}
+                style={styles.input}
+                value={endDate}
+              />
+              <View style={styles.quickRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setEndDate(shiftIsoDate(endDate, -1))}
+                  style={styles.quickChip}
+                >
+                  <Text style={styles.quickChipText}>−1 day</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setEndDate(today)}
+                  style={styles.quickChip}
+                >
+                  <Text style={styles.quickChipText}>Today</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setEndDate(shiftIsoDate(endDate, 1))}
+                  style={styles.quickChip}
+                >
+                  <Text style={styles.quickChipText}>+1 day</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.errorText}>
+              {error}
+            </Text>
+          ) : null}
+
+          <View style={styles.actions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              disabled={submitting}
+              onPress={closeLogModal}
+              style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+            >
+              <Text style={styles.secondaryButtonText}>Cancel</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={isEditing ? 'Save changes' : 'Save period'}
+              disabled={submitting}
+              onPress={handleSave}
+              style={({ pressed }) => [styles.primaryButton, (pressed || submitting) && styles.pressed]}
+            >
+              {submitting ? (
+                <ActivityIndicator color={colors.white} size="small" />
+              ) : (
+                <Text style={styles.primaryButtonText}>
+                  {isEditing ? 'Save changes' : 'Save period'}
+                </Text>
+              )}
+            </Pressable>
+          </View>
+        </ScrollView>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    alignSelf: 'center',
-    borderWidth: 1.5,
-    borderColor: colors.berry,
-    borderRadius: radius.pill,
-    paddingVertical: 9,
-    paddingHorizontal: spacing.lg,
-    backgroundColor: colors.white,
+  overlay: {
+    flex: 1,
+    position: 'relative',
   },
-  buttonText: { color: colors.berry, fontFamily: fonts.body.semiBold, fontSize: 14 },
+  overlayDesktop: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: spacing.lg,
+  },
+  overlayPhone: {
+    justifyContent: 'flex-end',
+  },
+  backdrop: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: 'rgba(112, 82, 96, 0.36)',
+  },
+  surface: {
+    backgroundColor: colors.white,
+    borderColor: colors.line,
+    borderWidth: 1,
+    maxHeight: '90%',
+  },
+  dialogSurface: {
+    width: '100%',
+    maxWidth: 480,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+  },
+  sheetSurface: {
+    width: '100%',
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+    borderBottomWidth: 0,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
+  },
+  handle: {
+    alignSelf: 'center',
+    width: 40,
+    height: 4,
+    borderRadius: radius.pill,
+    backgroundColor: colors.line,
+    marginBottom: spacing.sm,
+  },
+  loadingState: {
+    paddingVertical: spacing.xl,
+    alignItems: 'center',
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: spacing.md,
+  },
+  title: {
+    fontFamily: fonts.display.extraBold,
+    fontSize: 22,
+    color: colors.berry,
+  },
+  closeIcon: {
+    padding: 4,
+  },
+  body: {
+    gap: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  field: {
+    gap: 6,
+  },
+  label: {
+    fontFamily: fonts.body.semiBold,
+    fontSize: 13,
+    color: colors.mutedPlum,
+  },
+  helperText: {
+    fontFamily: fonts.body.regular,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.plumSoft,
+  },
+  memberRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  memberChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.warmIvory,
+  },
+  memberChipSelected: {
+    borderColor: colors.berry,
+    backgroundColor: colors.blush,
+  },
+  dot: {
+    width: 12,
+    height: 12,
+    borderRadius: radius.pill,
+  },
+  memberChipText: {
+    fontFamily: fonts.body.regular,
+    fontSize: 13,
+    color: colors.mutedPlum,
+  },
+  memberChipTextSelected: {
+    fontFamily: fonts.body.semiBold,
+    color: colors.berry,
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 11,
+    fontFamily: fonts.body.regular,
+    fontSize: 15,
+    color: colors.mutedPlum,
+    backgroundColor: colors.warmIvory,
+  },
+  quickRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  quickChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: colors.blush,
+  },
+  quickChipText: {
+    fontFamily: fonts.body.semiBold,
+    fontSize: 12,
+    color: colors.berry,
+  },
+  switchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  switchTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  errorText: {
+    fontFamily: fonts.body.regular,
+    fontSize: 13,
+    color: '#B4234F',
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  primaryButton: {
+    flex: 1,
+    backgroundColor: colors.berry,
+    borderRadius: radius.pill,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryButtonText: {
+    fontFamily: fonts.body.semiBold,
+    fontSize: 14,
+    color: colors.white,
+  },
+  secondaryButton: {
+    flex: 1,
+    backgroundColor: colors.white,
+    borderColor: colors.berry,
+    borderWidth: 1,
+    borderRadius: radius.pill,
+    paddingVertical: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  secondaryButtonText: {
+    fontFamily: fonts.body.semiBold,
+    fontSize: 14,
+    color: colors.berry,
+  },
+  pressed: { opacity: 0.8 },
 });

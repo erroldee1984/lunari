@@ -53,6 +53,18 @@ jest.mock('@/auth/auth-context', () => ({
   }),
 }));
 
+jest.mock('@/periods/periods-context', () => ({
+  PeriodsProvider: ({ children }: { children: ReactNode }) => children,
+  usePeriods: () => ({
+    periods: [],
+    loading: false,
+    error: null,
+    refreshPeriods: jest.fn(),
+    createPeriod: jest.fn(),
+    updatePeriod: jest.fn(),
+  }),
+}));
+
 // Drive the real route tree in src/app.
 const APP = './src/app';
 
