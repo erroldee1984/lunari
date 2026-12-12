@@ -44,7 +44,10 @@
     "db:start": "supabase db start",
     "db:stop": "supabase stop",
     "db:reset": "supabase db reset",
-    "db:lint": "supabase db lint --fail-on error"
+    "db:lint": "supabase db lint --fail-on error",
+    "android:dev": "expo run:android",
+    "build:android": "EAS_LOCAL_BUILD_WORKINGDIR=\"$HOME/.cache/lunari-eas-build\" npx --yes eas-cli@28.1.1 build --platform android --profile preview --local --output build/lunari-preview.apk",
+    "install:android": "adb install -r build/lunari-preview.apk"
   },
   "private": true,
   "jest": {

@@ -1,0 +1,192 @@
+# Project Progress
+
+Last updated: 2026-12-12 (Asia/Manila; exact time not recorded)
+
+## Goal
+
+Build **Lunari**, a family menstrual-cycle tracking and planning application for Android and the web. Family members should be able to sign in, join a household, record and view periods, see a shared calendar and predictions, receive reminders, and identify good dates for activities and vacations.
+
+The initial cycle prediction uses a configurable cycle length with a 26-day default per member. The architecture must allow a future AI-assisted predictor to use historical cycles without changing the app's calling contract.
+
+"Done" means household members can:
+- Sign in with Google and create or join a household using an invite code.
+- View the shared household month calendar and member cards.
+- Log and edit period start/end dates for any household member.
+- See logged periods, estimated periods, buffer days, and free days.
+- Receive reminders three days before an expected start and daily until a start is logged, with notification actions.
+- Find free activity dates using participants, weekends, Philippine public holidays, and custom days off.
+- Rank vacation windows inside a user-specified date range.
+- Add daily flow, symptoms, and notes; export or delete their data; and rely on a scheduled private backup.
+
+The visual source of truth is `lunari_brand_pack/`. The product design and decisions are in `docs/lunari-design.md`; the final clickable prototype is `docs/lunari-visual.html`.
+
+## Current Status
+
+The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
+
+**Current state (2026-12-12):** on branch `chore/local-android-builds` with commit `a06dd9b` plus `HANDOFF.md` and `PROGRESS.md` committed for inclusion in the PR. The owner has completed the local APK smoke test. `main` is clean and aligned with `origin/main` (`1654bba`). Running `/no-mistakes` now to validate, push, and open the PR; Issue #2 starts after this PR is merged.
+
+## Completed
+
+### Product discovery and design
+- Completed the `/grill-with-ui` interview with 22 decisions.
+- `docs/lunari-design.md`: requirements, locked decisions, glossary, data model, risks, and deferred items.
+- `docs/lunari-visual.html`: clickable prototype v4, with phone and desktop layouts.
+- `lunari_brand_pack/`: source of brand colors, typography, crescent logo, app icon and brand-board reference.
+- User feedback incorporated:
+  - Assign a distinct color to each family member.
+  - Show the desktop web layout, not just the phone view.
+  - Wrap holiday names inside calendar cells so calendar dimensions do not change.
+  - Keep the shared month calendar at the top of Home, with member cards below it.
+
+### Planning and project workflow
+- Repository: `https://github.com/erroldee1984/lunari` (recorded as public).
+- Created GitHub issues #1–#13 with the `ready-for-agent` label and native "blocked by" dependencies. A numbering/script mistake was corrected and all 13 issue titles/bodies were checked.
+- Set up Matt Pocock agent skills (`to-tickets`, `implement`, `code-review`) and `docs/agents/issue-tracker.md`, `triage-labels.md`, and `domain.md`.
+- Installed `no-mistakes` v1.106.1 by Kun Chen; `no-mistakes init` added a `no-mistakes` Git remote and installed the skill for the user's Claude/agent environments. Its health check passed.
+- Configured `~/.no-mistakes/config.yaml` to use Claude with Sonnet for the agent that no-mistakes launches. A backup was saved as `config.yaml.bak-20261205`.
+- Added global `~/.claude/CLAUDE.md` rules:
+  - Never push feature branches or open PRs unless the owner explicitly asks at that time; finish work as local commits and let the owner run `/no-mistakes`.
+  - When `/implement` is invoked on `main` or `master`, create and switch to a feature branch first. Warn the owner before switching if the default branch has uncommitted changes.
+  - Use Sonnet for no-mistakes agents.
+
+### Issue #1: branded Expo project setup (merged)
+- Expo SDK 58 app using React Native, React, Expo Router, Android and web.
+- `src/theme/tokens.ts`, `src/theme/fonts.ts`: brand tokens, Nunito Sans/Inter font setup and web fallbacks.
+- `src/shell/`: responsive shell; 900px breakpoint; phone bottom navigation and desktop sidebar.
+- `src/app/`: Home, Planner, History, Settings and period-log placeholder routes.
+- `src/components/`: brand logo and screen/empty-state components.
+- `app.json`: Lunari name/scheme, Android package `io.github.erroldee1984.lunari`, Expo project owner/ID, web output and plugins.
+- `eas.json`: internal-distribution APK preview profile and production profile.
+- `supabase/config.jsonc` and `supabase/migrations/20261205000000_baseline.sql`: Supabase baseline; migration creates a locked-down `private` schema.
+- `.github/workflows/ci.yml`: app typecheck/lint/tests/web export and database migration validation. A gate avoids redundant push CI when a branch already has an open PR.
+- `README.md`, `CLAUDE.md`, and `docs/agents/*`: setup and development guidance.
+- PR #14 merged as merge commit `45dd32f`; issue #1 closed.
+- PR #15 merged after CI passed. It contains Expo project initialization details in `app.json` and fixes the README's Supabase remote-push command.
+- Supabase project linked and baseline migration deployed. Project ref: `njepdqoijnpumhffqalz`.
+- EAS project initialized; owner reported the app installed and opened successfully on their Android phone.
+
+### Local Android build workflow
+- Owner requested local Android builds to conserve the Expo free plan's 15 monthly cloud builds until near launch.
+- On `chore/local-android-builds`, commit `a06dd9b` (`Build Android locally instead of on EAS cloud`) adds:
+  - `package.json`: `android:dev`, `build:android`, `install:android`.
+  - `.gitignore`: ignores `build/`, `*.apk`, and `*.aab`.
+  - `README.md`: local Android build instructions and explanation of the build work directory.
+  - `CLAUDE.md`: no cloud EAS builds until the owner changes the policy.
+- `build/lunari-preview.apk` was generated successfully (about 94 MB), signed with the same Expo-managed key as the previously installed app, and smoke-tested by the owner.
+- `npm run check` passed after these changes: typecheck, lint, 4 Jest suites / 22 tests.
+- The APK is ignored by Git and should not be committed.
+
+## In Progress
+
+- **Review local Android build workflow:** branch `chore/local-android-builds` (including `HANDOFF.md` and `PROGRESS.md`). Running `/no-mistakes` to validate, push, and open the PR.
+- **Feature implementation:** issue #2 (Google sign-in, households, invite codes) is the next planned feature and will start on a new feature branch once the local-build PR is merged. Google OAuth client configuration in Google Cloud Console and Supabase is an owner-dependent prerequisite.
+- The core product features (period logging, household membership/sign-in, predictions, reminders, planner, export/deletion and backups) are not yet implemented.
+
+## Next Steps
+
+1. From the Lunari repository root, verify the actual branch and working tree:
+   ```sh
+   git status --short --branch
+   git log -1 --oneline
+   git branch -vv
+   ```
+   Expected last-recorded state: branch `chore/local-android-builds` with `a06dd9b` plus `HANDOFF.md` and `PROGRESS.md` committed on top, no uncommitted changes on that branch; `main` clean and aligned with `origin/main` (`1654bba`). If reality differs, inspect before changing anything.
+2. Run `/no-mistakes` on `chore/local-android-builds` to validate, push, and open the PR (the local APK smoke test is already complete). If the current assistant environment does not have the skill, do not silently replace it with an automatic push/PR workflow; report the limitation and wait for owner direction. Do not push or open a PR without explicit contemporaneous permission.
+3. After the local-build branch is reviewed and merged, start issue #2 on a new feature branch. If starting `/implement` while on `main`/`master`, branch first; warn before switching if there are uncommitted changes.
+4. Before implementing Google sign-in, complete Google OAuth client setup in Google Cloud Console and configure the credentials in Supabase. Give the owner step-by-step instructions at that point; never ask them to paste secrets into chat.
+5. Implement each remaining ticket as a complete vertical slice (database, server logic, UI, tests), following `docs/lunari-design.md` and the issue dependency graph.
+6. Keep Android builds local until the owner explicitly says the project is close to launch and authorizes cloud builds.
+
+## Key Decisions
+
+- **One Expo codebase for Android and web:** Expo SDK 58, React Native, React and Expo Router. Desktop is a responsive layout, not a separate app/ticket.
+- **Responsive layout:** switch at 900px; phone uses bottom tabs, desktop uses a sidebar.
+- **Branding:** `lunari_brand_pack/` is the visual source of truth. Runtime brand values live in `src/theme/tokens.ts`; fonts are Nunito Sans and Inter with system fallbacks.
+- **Backend:** Supabase Free, selected over MongoDB Atlas Free because MongoDB's former Atlas App Services (authentication/server/scheduled jobs) had been shut down; Supabase provides database, auth and server-side functionality together.
+- **Database CLI:** Supabase CLI v3.5.0; config file is `supabase/config.jsonc`. Remote deployment must use `npx supabase db push --remote`.
+- **Cycle defaults:** 26 days by default, configurable per member.
+- **Prediction architecture:** one server-side Predictor step so the fixed-cycle v1 can later be replaced with AI-assisted prediction using historical data.
+- **Period data:** record start and end dates; also record daily flow, symptom tags and an optional note.
+- **Sharing:** each family member has a login, but any household member can log for another member. User chose full sharing of dates, flow, symptoms and notes across the household, despite the brand-pack privacy guidance. Preserve this as an explicit product decision and risk, not an accidental omission.
+- **Reminders:** each member can follow their own and selected other members' periods; remind three days before predicted start, then daily until start is logged; notification actions are "Started today" and "Not yet"; never send twice in one day.
+- **Activity planning:** use weekends, Philippine public holidays and custom days off. Each Plan specifies participants; everyone is the default. Show activity suggestions only when requested (no unsolicited automatic weekend suggestions).
+- **Vacation planning:** user supplies a target date range and trip length; rank the top five candidate windows by fewest period-conflict days (buffer days count half), then most weekend/holiday days; name the member(s) with a clash.
+- **Dashboard/calendar:** shared month calendar first, member cards below. Per-member dots: solid for logged days, hollow for predicted days, dashed for buffer days; free days shaded; today outlined. Holiday names wrap to two lines so calendar cell dimensions stay fixed.
+- **Member colours:** eight brand-compatible colours (Berry, Plum, Lavender, Teal, Coral, Gold, Sky, Sage); unique within a household; a member colour is consistent across devices. Anyone in the household can change anyone's colour.
+- **Authentication:** Google sign-in plus a six-character household invite code/link.
+- **Platforms:** family uses Android; web is also required. No iOS target was specified; initial Android distribution was by APK.
+- **Build quota:** local EAS builds for development to conserve 15 monthly cloud builds; reconsider cloud builds only near launch with owner approval.
+- **Development workflow:** feature branches, `npm run check`, `/no-mistakes`; never auto-push or auto-open PRs. Never hand-edit generated `android/` or `ios/` directories; use Expo config/config plugins.
+
+## Rejected Approaches
+
+- **MongoDB Atlas Free as the complete backend:** rejected after learning its former Atlas App Services authentication/server/scheduled-job product had been shut down. Supabase Free chosen as integrated backend.
+- **One fixed 26-day cycle for everyone:** replaced with a 26-day default configurable by each member.
+- **Private-by-default period details:** considered because of the brand-pack privacy guidance, but user explicitly chose household-wide visibility/editing for period dates, flow, symptoms and notes. Record the privacy tension as a risk.
+- **Automatic activity suggestions:** rejected; only show suggestions when the user asks.
+- **All-or-nothing vacation result:** rejected; rank date windows and identify who has a conflict.
+- **Separate desktop web ticket/codebase:** rejected; same Expo app, responsive shell and desktop acceptance criteria for every feature.
+- **Expo cloud builds during development:** deferred to conserve the 15 monthly free builds; use local builds until near launch.
+- **`/tmp` as the local EAS build work directory:** failed because WSL's `/tmp` is a 4.4 GB RAM disk and Gradle ran out of space. The build script now uses `~/.cache/lunari-eas-build` on the home disk.
+- **Automatic feature-branch push/PR:** explicitly disallowed by the owner unless they ask at that time.
+
+## Known Issues
+
+- Core product features remain outstanding; the current app is primarily a branded shell and placeholder routes.
+- Google OAuth client setup is not recorded as complete; required for issue #2.
+- The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, vacation ranking, data export/deletion, or weekly backups are implemented.
+- Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.
+- Philippine special non-working holidays may be announced at short notice; custom days off are intended to cover these.
+- The brand pack's privacy recommendation conflicts with the user's full-sharing choice. This is a deliberate risk that should be visible in onboarding and revisited only with the owner's direction.
+- The GitHub repository was recorded as public. Do not commit secrets, OAuth credentials, Supabase connection strings, private backups, or generated APKs.
+
+## How to Run / Test
+
+Run commands from the repository root.
+
+```sh
+# Install dependencies
+npm install
+
+# Start the Expo development server
+npx expo start
+
+# Start the web target
+npx expo start --web
+
+# Run typecheck, lint and tests
+npm run check
+
+# Run tests only
+npm test -- --runInBand
+
+# Build the Android preview APK locally (does not use Expo cloud-build quota)
+npm run build:android
+
+# Install the generated APK on a connected Android device
+npm run install:android
+
+# Start a native Android development build (emulator or device)
+npm run android:dev
+
+# Push Supabase migrations to the linked remote project (Supabase CLI v3)
+npx supabase db push --remote
+```
+
+Local Android builds require the Android SDK (including NDK), JDK 17 and `ANDROID_HOME` pointing to the SDK. The recorded WSL environment had Android SDK platform 37, build-tools 36/37, NDK 27.1, JDK 17 and `adb` installed. The local EAS build uses `~/.cache/lunari-eas-build`, not `/tmp`.
+
+Do not run a cloud EAS build (`eas build` without `--local`) unless the owner explicitly changes the local-build policy.
+
+## Important Historical Errors and Fixes
+
+- **Supabase remote push error:** owner ran `npx supabase db push` and got:
+  ```text
+  Target: local stack (127.0.0.1:54322) · default; pass --remote for lunari (njepdqoijnpumhffqalz)
+  failed to connect to postgres: failed to connect to `host=127.0.0.1 user=postgres database=postgres`: dial error (connect ECONNREFUSED 127.0.0.1:54322)
+  Make sure Docker is running, then run: supabase start
+  To use the linked project instead, pass --remote.
+  ```
+  Correct command: `npx supabase db push --remote`. Owner later confirmed "db push worked".
+- **Local EAS build disk exhaustion:** `/tmp` was a 4.4 GB RAM disk. Gradle failed with `No space left on device`. Set the build work directory to `~/.cache/lunari-eas-build` (about 931 GB free in the recorded environment); the rerun completed successfully.
+- **First local build background task:** one attempt stopped when the Claude session ended; another failed with exit code 1 from disk exhaustion. The final rerun completed with exit code 0 and produced `build/lunari-preview.apk`.
