@@ -10,6 +10,7 @@ import {
   previewHouseholdInviteRpc,
 } from '@/household/api';
 import { normalizeInviteCode } from '@/household/invite';
+import { readPendingInviteCode, writePendingInviteCode } from '@/household/pending-invite-storage';
 import type { Household, InvitePreview, Member } from '@/household/types';
 import { getSupabase } from '@/lib/supabase';
 
@@ -24,7 +25,7 @@ export type AuthContextValue = {
   members: Member[];
   pendingInviteCode: string | null;
   error: string | null;
-  setPendingInviteCode: (code: string | null) => void;
+  setPendingInviteCode: (code: string | null) => Promise<void>;
   signInWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
   signOut: () => Promise<void>;
   refreshHousehold: () => Promise<void>;
@@ -44,8 +45,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingInviteCode, setPendingInviteCodeState] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const setPendingInviteCode = useCallback((code: string | null) => {
-    setPendingInviteCodeState(code ? normalizeInviteCode(code) : null);
+  const setPendingInviteCode = useCallback(async (code: string | null) => {
+    const normalized = code ? normalizeInviteCode(code) : null;
+    setPendingInviteCodeState(normalized);
+    await writePendingInviteCode(normalized);
   }, []);
 
   const loadForSession = useCallback(async (nextSession: Session | null) => {
@@ -90,8 +93,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let active = true;
 
-    client.auth.getSession().then(({ data }) => {
-      if (active) void loadForSession(data.session ?? null);
+    Promise.all([client.auth.getSession(), readPendingInviteCode()]).then(([{ data }, savedCode]) => {
+      if (!active) return;
+      if (savedCode) setPendingInviteCodeState(savedCode);
+      void loadForSession(data.session ?? null);
     });
 
     const { data: subscription } = client.auth.onAuthStateChange((_event, nextSession) => {
@@ -125,18 +130,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const client = getSupabase();
     if (!client) return;
     await client.auth.signOut();
-    setPendingInviteCodeState(null);
-  }, []);
+    await setPendingInviteCode(null);
+  }, [setPendingInviteCode]);
 
   const createHousehold = useCallback(
     async (input: { householdName: string; displayName: string }) => {
       const client = getSupabase();
       if (!client) throw new Error('Supabase is not configured.');
       await createHouseholdRpc(client, input);
-      setPendingInviteCodeState(null);
+      await setPendingInviteCode(null);
       await loadForSession(session);
     },
-    [loadForSession, session],
+    [loadForSession, session, setPendingInviteCode],
   );
 
   const previewInvite = useCallback(async (inviteCode: string) => {
@@ -150,10 +155,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const client = getSupabase();
       if (!client) throw new Error('Supabase is not configured.');
       await joinHouseholdRpc(client, input);
-      setPendingInviteCodeState(null);
+      await setPendingInviteCode(null);
       await loadForSession(session);
     },
-    [loadForSession, session],
+    [loadForSession, session, setPendingInviteCode],
   );
 
   const value = useMemo<AuthContextValue>(

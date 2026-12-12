@@ -18,7 +18,7 @@ function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextVa
     members: [],
     pendingInviteCode: null,
     error: null,
-    setPendingInviteCode: jest.fn((code: string | null) => {
+    setPendingInviteCode: jest.fn(async (code: string | null) => {
       mockAuthState.current.pendingInviteCode = code;
     }),
     signInWithGoogle: jest.fn(async () => ({ ok: true })),
@@ -88,6 +88,14 @@ describe('auth, onboarding, and settings flows', () => {
       inviteCode: 'K7M2XP',
       displayName: 'Lyn',
     });
+  });
+
+  test('invite link saves pending code before redirecting signed-out users to sign in', async () => {
+    await renderRouter(APP, { initialUrl: '/join/3K3FWF' });
+
+    expect(await screen.findByRole('header', { name: 'Welcome to Lunari' })).toBeTruthy();
+    expect(mockAuthState.current.setPendingInviteCode).toHaveBeenCalledWith('3K3FWF');
+    expect(screen.getByText('3K3FWF')).toBeTruthy();
   });
 
   test('Settings displays the household invite code and all household members with their colours', async () => {

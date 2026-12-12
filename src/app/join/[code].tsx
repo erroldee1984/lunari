@@ -1,6 +1,6 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { BrandSymbol } from '@/components/brand-logo';
@@ -13,17 +13,29 @@ export default function JoinInviteLinkScreen() {
   const normalized = code ? normalizeInviteCode(String(code)) : '';
 
   useEffect(() => {
-    if (normalized && (status === 'signed-out' || status === 'needs-household')) {
-      setPendingInviteCode(normalized);
-    }
+    if (status !== 'signed-out' && status !== 'needs-household') return;
+
+    let active = true;
+    void (async () => {
+      if (normalized) {
+        await setPendingInviteCode(normalized);
+      }
+      if (!active) return;
+      router.replace(status === 'signed-out' ? '/sign-in' : '/onboarding');
+    })();
+
+    return () => {
+      active = false;
+    };
   }, [normalized, setPendingInviteCode, status]);
 
-  if (status === 'signed-out') {
-    return <Redirect href="/sign-in" />;
-  }
-
-  if (status === 'needs-household') {
-    return <Redirect href="/onboarding" />;
+  if (status === 'signed-out' || status === 'needs-household') {
+    return (
+      <View style={styles.container}>
+        <BrandSymbol size={48} />
+        <ActivityIndicator color={colors.berry} size="small" />
+      </View>
+    );
   }
 
   return (
@@ -51,6 +63,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.lg,
+    gap: spacing.md,
   },
   card: {
     width: '100%',
