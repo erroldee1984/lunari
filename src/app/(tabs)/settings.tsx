@@ -63,72 +63,88 @@ export default function SettingsScreen() {
     }
   };
 
+  const subtitle = member
+    ? `Signed in with Google as ${member.display_name}`
+    : household?.name;
+
   return (
-    <Screen title="Settings" subtitle={household ? household.name : undefined}>
+    <Screen title="Settings" subtitle={subtitle}>
       <View style={[styles.grid, desktop && styles.gridDesktop]}>
         <View style={[styles.column, desktop && styles.columnDesktop]}>
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>Household & invite</Text>
-              <Text style={styles.badge}>PH holidays</Text>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Household</Text>
+            <View style={styles.card}>
+              <View style={styles.setRow}>
+                <Text style={styles.rowLabel}>Name</Text>
+                <Text style={styles.rowValueBold}>{household?.name ?? 'Your household'}</Text>
+              </View>
+
+              <View style={styles.setRow}>
+                <Text style={styles.rowLabel}>Invite code</Text>
+                <View style={styles.codeInline}>
+                  <Text selectable style={styles.codeValue}>
+                    {inviteCode || '------'}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Copy code"
+                    onPress={handleCopyCode}
+                    style={({ pressed }) => [styles.iconChip, pressed && styles.pressed]}
+                  >
+                    <Ionicons name="copy-outline" size={14} color={colors.berry} />
+                  </Pressable>
+                </View>
+              </View>
+
+              <View style={styles.setRow}>
+                <Text style={[styles.rowLabel, styles.rowFlex]}>
+                  New members sign in with Google, then enter the code
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Share link"
+                  onPress={handleShareLink}
+                  style={({ pressed }) => [styles.softButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.softButtonText}>Share link</Text>
+                </Pressable>
+              </View>
+
+              <View style={[styles.setRow, styles.setRowLast]}>
+                <Text style={styles.rowLabel}>Sharing</Text>
+                <Text style={styles.sharingText}>
+                  Everyone sees and can edit all dates, flow, symptoms and notes
+                </Text>
+              </View>
+
+              {feedback ? <Text style={styles.feedbackText}>{feedback}</Text> : null}
             </View>
-            <Text style={styles.householdName}>{household?.name ?? 'Your household'}</Text>
-            <Text style={styles.cardBody}>
-              Share this 6-character code or link with family members so they can join your household.
-            </Text>
-
-            <View style={styles.codeBox}>
-              <Text selectable style={styles.codeValue}>
-                {inviteCode || '------'}
-              </Text>
-            </View>
-
-            <View style={styles.actionRow}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Copy code"
-                onPress={handleCopyCode}
-                style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-              >
-                <Ionicons name="copy-outline" size={16} color={colors.berry} />
-                <Text style={styles.secondaryButtonText}>Copy code</Text>
-              </Pressable>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Share link"
-                onPress={handleShareLink}
-                style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-              >
-                <Ionicons name="share-outline" size={16} color={colors.white} />
-                <Text style={styles.primaryButtonText}>Share link</Text>
-              </Pressable>
-            </View>
-
-            {feedback ? <Text style={styles.feedbackText}>{feedback}</Text> : null}
           </View>
 
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Account</Text>
-            <Text style={styles.cardBody}>
-              Signed in as {user?.email ?? 'Google account'}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Sign out"
-              onPress={signOut}
-              style={({ pressed }) => [styles.secondaryButton, styles.signOutButton, pressed && styles.pressed]}
-            >
-              <Ionicons name="log-out-outline" size={16} color={colors.berry} />
-              <Text style={styles.secondaryButtonText}>Sign out</Text>
-            </Pressable>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Account</Text>
+            <View style={styles.card}>
+              <View style={[styles.setRow, styles.setRowLast]}>
+                <Text style={[styles.rowLabel, styles.rowFlex]}>
+                  {user?.email ?? 'Google account'}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign out"
+                  onPress={signOut}
+                  style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.secondaryButtonText}>Sign out</Text>
+                </Pressable>
+              </View>
+            </View>
           </View>
         </View>
 
         <View style={[styles.column, desktop && styles.columnDesktop]}>
-          <View style={styles.card}>
-            <View style={styles.cardHeader}>
-              <Text style={styles.cardTitle}>Members ({members.length})</Text>
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Members ({members.length})</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Refresh members"
@@ -136,43 +152,42 @@ export default function SettingsScreen() {
                 onPress={handleRefresh}
                 style={styles.refreshButton}
               >
-                <Ionicons name="refresh-outline" size={16} color={colors.berry} />
+                <Ionicons name="refresh-outline" size={15} color={colors.berry} />
                 <Text style={styles.refreshText}>{refreshing ? 'Refreshing…' : 'Refresh'}</Text>
               </Pressable>
             </View>
-            <Text style={styles.cardBody}>
-              Everyone in the household sees and can log periods for one another. Member colour picking comes next.
-            </Text>
 
-            {error ? (
-              <Text accessibilityRole="alert" style={styles.errorText}>
-                {error}
-              </Text>
-            ) : null}
+            <View style={styles.card}>
+              {error ? (
+                <Text accessibilityRole="alert" style={styles.errorText}>
+                  {error}
+                </Text>
+              ) : null}
 
-            <View style={styles.memberList}>
-              {members.map((item) => {
+              {members.map((item, idx) => {
                 const isYou = item.id === member?.id;
                 const dotColor = getMemberColorHex(item.color);
                 const colorLabel = getMemberColorLabel(item.color);
+                const isLast = idx === members.length - 1;
                 return (
-                  <View key={item.id} style={styles.memberRow}>
-                    <View
-                      accessibilityLabel={`${colorLabel} colour`}
-                      style={[styles.colorDot, { backgroundColor: dotColor }]}
-                    />
-                    <View style={styles.memberInfo}>
-                      <View style={styles.memberNameRow}>
-                        <Text style={styles.memberName}>{item.display_name}</Text>
-                        {isYou ? <Text style={styles.youBadge}>You</Text> : null}
-                      </View>
-                      <Text style={styles.memberMeta}>
-                        {colorLabel} · {item.cycle_length}-day cycle
-                      </Text>
+                  <View key={item.id} style={[styles.setRow, isLast && styles.setRowLast]}>
+                    <View style={styles.memberLeft}>
+                      <View
+                        accessibilityLabel={`${colorLabel} colour`}
+                        style={[styles.colorDot, { backgroundColor: dotColor }]}
+                      />
+                      <Text style={styles.memberName}>{item.display_name}</Text>
+                      <Text style={styles.memberColor}>· {colorLabel}</Text>
+                      {isYou ? <Text style={styles.youBadge}>you</Text> : null}
                     </View>
+                    <Text style={styles.memberMeta}>{item.cycle_length}-day cycle</Text>
                   </View>
                 );
               })}
+
+              <Text style={styles.hint}>
+                Each member&apos;s colour is the same on every device. Colour picking comes in the next update.
+              </Text>
             </View>
           </View>
         </View>
@@ -183,165 +198,159 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   grid: { gap: spacing.md },
-  gridDesktop: { flexDirection: 'row', alignItems: 'flex-start' },
+  gridDesktop: { flexDirection: 'row', alignItems: 'flex-start', gap: 28 },
   column: { gap: spacing.md },
   columnDesktop: { flex: 1 },
+  section: { gap: 8 },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  sectionTitle: {
+    fontFamily: fonts.display.extraBold,
+    fontSize: 16,
+    color: colors.mutedPlum,
+  },
   card: {
     backgroundColor: colors.white,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.line,
-    padding: spacing.lg,
-    gap: spacing.sm,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    shadowColor: colors.berry,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
-  cardHeader: {
+  setRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.line,
   },
-  cardTitle: {
-    fontFamily: fonts.display.bold,
-    fontSize: 16,
-    color: colors.mutedPlum,
+  setRowLast: {
+    borderBottomWidth: 0,
   },
-  badge: {
-    fontFamily: fonts.body.semiBold,
-    fontSize: 11,
-    color: colors.berry,
-    backgroundColor: colors.blush,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radius.pill,
-  },
-  householdName: {
-    fontFamily: fonts.display.extraBold,
-    fontSize: 20,
-    color: colors.berry,
-  },
-  cardBody: {
+  rowLabel: {
     fontFamily: fonts.body.regular,
     fontSize: 13,
-    lineHeight: 19,
-    color: colors.plumSoft,
+    color: colors.mutedPlum,
   },
-  codeBox: {
-    backgroundColor: colors.blush,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderColor: colors.dustyRose,
-    paddingVertical: 14,
+  rowFlex: {
+    flex: 1,
+  },
+  rowValueBold: {
+    fontFamily: fonts.body.bold,
+    fontSize: 13,
+    color: colors.mutedPlum,
+  },
+  codeInline: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: spacing.xs,
+    gap: 8,
   },
   codeValue: {
     fontFamily: fonts.display.extraBold,
-    fontSize: 26,
-    letterSpacing: 4,
+    fontSize: 16,
+    letterSpacing: 2,
     color: colors.berry,
   },
-  actionRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  primaryButton: {
-    flex: 1,
-    backgroundColor: colors.berry,
+  iconChip: {
+    backgroundColor: colors.blush,
     borderRadius: radius.pill,
-    paddingVertical: 11,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+    padding: 6,
   },
-  primaryButtonText: {
+  softButton: {
+    backgroundColor: colors.blush,
+    borderRadius: radius.pill,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  softButtonText: {
     fontFamily: fonts.body.semiBold,
-    fontSize: 13,
-    color: colors.white,
+    fontSize: 12,
+    color: colors.berry,
   },
   secondaryButton: {
-    flex: 1,
     backgroundColor: colors.white,
     borderColor: colors.berry,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderRadius: radius.pill,
-    paddingVertical: 11,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
   },
   secondaryButtonText: {
     fontFamily: fonts.body.semiBold,
-    fontSize: 13,
+    fontSize: 12,
     color: colors.berry,
   },
-  signOutButton: {
-    flex: 0,
-    alignSelf: 'flex-start',
-    marginTop: spacing.xs,
+  sharingText: {
+    flex: 1,
+    textAlign: 'right',
+    fontFamily: fonts.body.regular,
+    fontSize: 12,
+    color: colors.plumSoft,
   },
-  pressed: { opacity: 0.8 },
+  pressed: { opacity: 0.78 },
   feedbackText: {
     fontFamily: fonts.body.semiBold,
     fontSize: 12,
     color: colors.berry,
-    textAlign: 'center',
+    paddingBottom: 8,
   },
   errorText: {
     fontFamily: fonts.body.regular,
     fontSize: 13,
     color: '#B4234F',
+    paddingVertical: 6,
   },
   refreshButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingVertical: 2,
+    paddingHorizontal: 6,
   },
   refreshText: {
     fontFamily: fonts.body.semiBold,
     fontSize: 12,
     color: colors.berry,
   },
-  memberList: {
-    marginTop: spacing.xs,
-    gap: spacing.sm,
-  },
-  memberRow: {
+  memberLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
+    gap: 6,
+    flex: 1,
+    flexWrap: 'wrap',
   },
   colorDot: {
-    width: 18,
-    height: 18,
+    width: 9,
+    height: 9,
     borderRadius: radius.pill,
   },
-  memberInfo: { flex: 1, gap: 2 },
-  memberNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
   memberName: {
-    fontFamily: fonts.display.bold,
-    fontSize: 15,
+    fontFamily: fonts.body.bold,
+    fontSize: 13,
     color: colors.mutedPlum,
   },
+  memberColor: {
+    fontFamily: fonts.body.regular,
+    fontSize: 12,
+    color: colors.plumSoft,
+  },
   youBadge: {
-    fontFamily: fonts.body.semiBold,
-    fontSize: 11,
+    fontFamily: fonts.body.bold,
+    fontSize: 10,
+    textTransform: 'uppercase',
     color: colors.berry,
     backgroundColor: colors.blush,
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: radius.pill,
   },
@@ -349,5 +358,13 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body.regular,
     fontSize: 12,
     color: colors.plumSoft,
+  },
+  hint: {
+    fontFamily: fonts.body.regular,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.plumSoft,
+    paddingTop: 4,
+    paddingBottom: 8,
   },
 });
