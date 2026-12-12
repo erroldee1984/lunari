@@ -46,8 +46,22 @@ export function getMemberCardStatus(params: {
   predictions: readonly Prediction[];
   today: string;
   membersById: ReadonlyMap<string, Member>;
+  periodsLoading?: boolean;
+  predictionsLoading?: boolean;
+  periodsError?: string | null;
+  predictionsError?: string | null;
 }): MemberCardStatus {
-  const { member, periods, predictions, today, membersById } = params;
+  const {
+    member,
+    periods,
+    predictions,
+    today,
+    membersById,
+    periodsLoading = false,
+    predictionsLoading = false,
+    periodsError = null,
+    predictionsError = null,
+  } = params;
 
   const usualPeriodLength = learnPeriodLength(periods, member.period_length_override);
   const latestPeriod = periods[0] ?? null;
@@ -55,6 +69,16 @@ export function getMemberCardStatus(params: {
     latestPeriod?.logged_by_member_id != null
       ? (membersById.get(latestPeriod.logged_by_member_id)?.display_name ?? null)
       : null;
+
+  if (periodsLoading && periods.length === 0) {
+    return {
+      text: 'Loading cycle status…',
+      isEstimate: false,
+      action: { label: 'Log start', kind: 'start' },
+      usualPeriodLength,
+      lastLoggedByName,
+    };
+  }
 
   // Check if today falls inside a logged period (ongoing periods assume usualPeriodLength).
   for (const period of periods) {
@@ -75,14 +99,18 @@ export function getMemberCardStatus(params: {
   }
 
   const nextPrediction = predictions.find((p) => p.is_active && p.cycle_index === 1) ?? null;
+  const predictionMatchesLatest =
+    nextPrediction !== null &&
+    (latestPeriod === null || nextPrediction.based_on_period_id === latestPeriod.id);
 
-  if (nextPrediction) {
+  if (nextPrediction && (!predictionsLoading || predictionMatchesLatest)) {
     const range = formatEstimateRange(nextPrediction.predicted_start, nextPrediction.predicted_end);
+    const daysUntil = diffCalendarDays(today, nextPrediction.predicted_start);
+    const effectiveDaysLate = nextPrediction.days_late + Math.max(0, -daysUntil);
 
-    if (nextPrediction.days_late > 0) {
-      const n = nextPrediction.days_late;
+    if (effectiveDaysLate > 0) {
       return {
-        text: `About ${n} ${n === 1 ? 'day' : 'days'} past the estimate`,
+        text: `About ${effectiveDaysLate} ${effectiveDaysLate === 1 ? 'day' : 'days'} past the estimate`,
         isEstimate: true,
         action: { label: 'Log start', kind: 'start' },
         usualPeriodLength,
@@ -90,8 +118,7 @@ export function getMemberCardStatus(params: {
       };
     }
 
-    const daysUntil = diffCalendarDays(today, nextPrediction.predicted_start);
-    if (daysUntil <= 0) {
+    if (daysUntil === 0) {
       return {
         text: `Next period may start today · est. ${range}`,
         isEstimate: true,
@@ -104,6 +131,26 @@ export function getMemberCardStatus(params: {
     return {
       text: `Next period in about ${daysUntil} ${daysUntil === 1 ? 'day' : 'days'} · est. ${range}`,
       isEstimate: true,
+      action: { label: 'Log start', kind: 'start' },
+      usualPeriodLength,
+      lastLoggedByName,
+    };
+  }
+
+  if (predictionsLoading) {
+    return {
+      text: 'Updating estimate…',
+      isEstimate: false,
+      action: { label: 'Log start', kind: 'start' },
+      usualPeriodLength,
+      lastLoggedByName,
+    };
+  }
+
+  if (periods.length > 0 || periodsError || predictionsError) {
+    return {
+      text: 'Estimate unavailable',
+      isEstimate: false,
       action: { label: 'Log start', kind: 'start' },
       usualPeriodLength,
       lastLoggedByName,

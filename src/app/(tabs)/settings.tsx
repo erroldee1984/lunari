@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
@@ -20,7 +20,8 @@ export default function SettingsScreen() {
   const desktop = useShellLayout() === 'desktop';
   const [feedback, setFeedback] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [savingCycleFor, setSavingCycleFor] = useState<string | null>(null);
+  const [savingCycleIds, setSavingCycleIds] = useState<Record<string, boolean>>({});
+  const savingCycleIdsRef = useRef<Set<string>>(new Set());
   const [cycleError, setCycleError] = useState<string | null>(null);
 
   const inviteCode = household?.invite_code ?? '';
@@ -71,15 +72,23 @@ export default function SettingsScreen() {
   };
 
   const handleAdjustCycle = async (targetMemberId: string, nextLength: number) => {
+    if (savingCycleIdsRef.current.has(targetMemberId)) return;
+    savingCycleIdsRef.current.add(targetMemberId);
     const clamped = Math.min(45, Math.max(18, nextLength));
-    setSavingCycleFor(targetMemberId);
+    setSavingCycleIds((prev) => ({ ...prev, [targetMemberId]: true }));
     setCycleError(null);
     try {
       await updateMemberCycleLength(targetMemberId, clamped);
     } catch (err) {
       setCycleError(formatHouseholdError(err));
     } finally {
-      setSavingCycleFor(null);
+      savingCycleIdsRef.current.delete(targetMemberId);
+      setSavingCycleIds((prev) => {
+        if (!prev[targetMemberId]) return prev;
+        const next = { ...prev };
+        delete next[targetMemberId];
+        return next;
+      });
     }
   };
 
@@ -225,7 +234,7 @@ export default function SettingsScreen() {
                 const memberPeriods = periods.filter((p) => p.member_id === item.id);
                 const usualLen = learnPeriodLength(memberPeriods, item.period_length_override);
                 const isLast = idx === members.length - 1;
-                const busy = savingCycleFor === item.id;
+                const busy = Boolean(savingCycleIds[item.id]);
 
                 return (
                   <View key={item.id} style={[styles.setRow, isLast && styles.setRowLast]}>

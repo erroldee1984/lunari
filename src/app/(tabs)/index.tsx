@@ -16,7 +16,7 @@ import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export default function HomeScreen() {
   const { household, member, members } = useAuth();
-  const { periods, loading: periodsLoading } = usePeriods();
+  const { periods, loading: periodsLoading, error: periodsError, refreshPeriods } = usePeriods();
   const { predictions, loading: predictionsLoading, error: predictionsError, refreshPredictions } =
     usePredictions();
   const desktop = useShellLayout() === 'desktop';
@@ -60,15 +60,16 @@ export default function HomeScreen() {
         Everyone
       </Text>
 
-      {predictionsError ? (
+      {periodsError || predictionsError ? (
         <View style={styles.errorBanner}>
           <Text accessibilityRole="alert" style={styles.errorText}>
-            {predictionsError}
+            {periodsError ?? predictionsError}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => {
-              void refreshPredictions();
+              if (periodsError) void refreshPeriods();
+              if (predictionsError) void refreshPredictions();
             }}
             style={styles.retryButton}
           >
@@ -95,6 +96,10 @@ export default function HomeScreen() {
               predictions: predictionsByMember.get(m.id) ?? [],
               today,
               membersById,
+              periodsLoading,
+              predictionsLoading,
+              periodsError,
+              predictionsError,
             });
 
             const initial = (m.display_name.trim()[0] ?? '?').toUpperCase();

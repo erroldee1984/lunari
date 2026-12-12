@@ -1,4 +1,4 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
 
 import type { AuthContextValue } from '@/auth/auth-context';
@@ -151,7 +151,14 @@ const PREDICTIONS: Prediction[] = [
   },
 ];
 
-const mockPeriodsState: PeriodsContextValue = {
+function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
+  return {
+    ...mockAuthState,
+    ...overrides,
+  };
+}
+
+const defaultPeriodsState: PeriodsContextValue = {
   periods: PERIODS,
   loading: false,
   error: null,
@@ -160,26 +167,30 @@ const mockPeriodsState: PeriodsContextValue = {
   updatePeriod: jest.fn(),
 };
 
-const mockPredictionsState: PredictionsContextValue = {
+const defaultPredictionsState: PredictionsContextValue = {
   predictions: PREDICTIONS,
   loading: false,
   error: null,
   refreshPredictions: jest.fn(async () => {}),
 };
 
+const currentAuthState = { current: makeAuthState() };
+const currentPeriodsState = { current: defaultPeriodsState };
+const currentPredictionsState = { current: defaultPredictionsState };
+
 jest.mock('@/auth/auth-context', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
-  useAuth: () => mockAuthState,
+  useAuth: () => currentAuthState.current,
 }));
 
 jest.mock('@/periods/periods-context', () => ({
   PeriodsProvider: ({ children }: { children: ReactNode }) => children,
-  usePeriods: () => mockPeriodsState,
+  usePeriods: () => currentPeriodsState.current,
 }));
 
 jest.mock('@/predictions/predictions-context', () => ({
   PredictionsProvider: ({ children }: { children: ReactNode }) => children,
-  usePredictions: () => mockPredictionsState,
+  usePredictions: () => currentPredictionsState.current,
 }));
 
 const APP = './src/app';
@@ -187,6 +198,9 @@ const APP = './src/app';
 describe('Home member cards and Settings cycle lengths', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    currentAuthState.current = makeAuthState();
+    currentPeriodsState.current = defaultPeriodsState;
+    currentPredictionsState.current = defaultPredictionsState;
     jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
   });
 
@@ -225,5 +239,82 @@ describe('Home member cards and Settings cycle lengths', () => {
     await fireEvent.press(screen.getByRole('button', { name: "Increase Dani's cycle length" }));
 
     expect(mockAuthState.updateMemberCycleLength).toHaveBeenCalledWith('m-dani', 29);
+  });
+
+  test('shows loading or unavailable status instead of No periods logged yet when periods or predictions are loading or missing', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+
+    currentPeriodsState.current = { ...defaultPeriodsState, periods: [], loading: true };
+    currentPredictionsState.current = { ...defaultPredictionsState, predictions: [], loading: true };
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByTestId('member-cards-phone')).toBeTruthy();
+    expect(screen.queryByText('No periods logged yet')).toBeNull();
+    expect(screen.getAllByText('Loading cycle status…').length).toBe(3);
+
+    currentPeriodsState.current = { ...defaultPeriodsState, periods: [PERIODS[1]], loading: false };
+    currentPredictionsState.current = {
+      ...defaultPredictionsState,
+      predictions: [],
+      loading: false,
+      error: 'Network error',
+    };
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByText('Estimate unavailable')).toBeTruthy();
+    expect(screen.getAllByText('No periods logged yet').length).toBe(2);
+  });
+
+  test('shows overdue days when today is past predicted_start even if server days_late is still 0', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-12');
+    currentPeriodsState.current = { ...defaultPeriodsState, periods: [PERIODS[1]] };
+    currentPredictionsState.current = { ...defaultPredictionsState, predictions: [PREDICTIONS[0]] };
+
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByText('About 2 days past the estimate')).toBeTruthy();
+    expect(screen.queryByText(/Next period may start today/)).toBeNull();
+  });
+
+  test('tracks Settings cycle length saves independently per member when two updates overlap', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    let resolveLyn!: () => void;
+    let resolveDani!: () => void;
+    const updateMemberCycleLength = jest.fn((memberId: string) => {
+      if (memberId === 'm-lyn') {
+        return new Promise<void>((resolve) => {
+          resolveLyn = resolve;
+        });
+      }
+      return new Promise<void>((resolve) => {
+        resolveDani = resolve;
+      });
+    });
+    currentAuthState.current = makeAuthState({ updateMemberCycleLength });
+
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    const lynInc = await screen.findByRole('button', { name: "Increase Lyn's cycle length" });
+    const daniInc = screen.getByRole('button', { name: "Increase Dani's cycle length" });
+
+    await fireEvent.press(lynInc);
+    expect(screen.getByRole('button', { name: "Increase Lyn's cycle length" }).props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: "Increase Dani's cycle length" }).props.accessibilityState?.disabled).toBe(false);
+
+    await fireEvent.press(daniInc);
+    expect(screen.getByRole('button', { name: "Increase Lyn's cycle length" }).props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByRole('button', { name: "Increase Dani's cycle length" }).props.accessibilityState?.disabled).toBe(true);
+
+    await act(async () => {
+      resolveLyn();
+    });
+    expect(screen.getByRole('button', { name: "Increase Lyn's cycle length" }).props.accessibilityState?.disabled).toBe(false);
+    expect(screen.getByRole('button', { name: "Increase Dani's cycle length" }).props.accessibilityState?.disabled).toBe(true);
+
+    await act(async () => {
+      resolveDani();
+    });
+    expect(screen.getByRole('button', { name: "Increase Dani's cycle length" }).props.accessibilityState?.disabled).toBe(false);
   });
 });
