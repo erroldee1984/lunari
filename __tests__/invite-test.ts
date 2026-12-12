@@ -3,6 +3,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import {
   completeAuthCallback,
+  completeAuthCallbackParams,
   extractAuthParamsFromUrl,
   startGoogleSignIn,
 } from '@/auth/google-auth';
@@ -114,5 +115,47 @@ describe('OAuth callback URL parsing and PKCE exchange', () => {
       ok: false,
       error: 'No browser available',
     });
+  });
+
+  test('deduplicates PKCE code exchange across startGoogleSignIn and AuthCallbackScreen, without caching failures', async () => {
+    let calls = 0;
+    const exchangeCodeForSession = jest.fn(async () => {
+      calls += 1;
+      if (calls === 1) return { error: { message: 'Temporary error' } };
+      return { error: null };
+    });
+    const client = {
+      auth: {
+        exchangeCodeForSession,
+        signInWithOAuth: jest.fn(async () => ({
+          data: { url: 'https://accounts.google.com/o/oauth2/v2/auth' },
+          error: null,
+        })),
+      },
+    } as unknown as SupabaseClient;
+
+    // First attempt fails and is not cached, allowing a retry.
+    await expect(completeAuthCallbackParams(client, { code: 'pkce-shared' })).resolves.toEqual({
+      ok: false,
+      error: 'Temporary error',
+    });
+
+    // Retry via startGoogleSignIn and concurrent/subsequent AuthCallbackScreen share one exchange.
+    (WebBrowser.openAuthSessionAsync as jest.Mock).mockResolvedValueOnce({
+      type: 'success',
+      url: 'lunari://auth/callback?code=pkce-shared',
+    });
+    const [signInResult, callbackResult] = await Promise.all([
+      startGoogleSignIn(client),
+      completeAuthCallbackParams(client, { code: 'pkce-shared' }),
+    ]);
+    expect(signInResult).toEqual({ ok: true });
+    expect(callbackResult).toEqual({ ok: true });
+
+    // A subsequent call after success also reuses the succeeded result without re-exchanging.
+    await expect(completeAuthCallback(client, 'lunari://auth/callback?code=pkce-shared')).resolves.toEqual({
+      ok: true,
+    });
+    expect(exchangeCodeForSession).toHaveBeenCalledTimes(2);
   });
 });

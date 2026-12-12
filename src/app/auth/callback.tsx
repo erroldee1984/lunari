@@ -1,12 +1,13 @@
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import {
   completeAuthCallback,
   completeAuthCallbackParams,
   extractAuthParamsFromUrl,
+  type AuthCallbackResult,
 } from '@/auth/google-auth';
 import { BrandSymbol } from '@/components/brand-logo';
 import { getSupabase } from '@/lib/supabase';
@@ -24,10 +25,6 @@ export default function AuthCallbackScreen() {
   }>();
   const linkingUrl = Linking.useURL();
   const [error, setError] = useState<string | null>(null);
-  const inFlightRef = useRef<{
-    key: string;
-    promise: Promise<{ ok: true } | { ok: false; error: string }>;
-  } | null>(null);
 
   const codeParam = pickParam(searchParams.code);
   const errorParam = pickParam(searchParams.error);
@@ -36,14 +33,7 @@ export default function AuthCallbackScreen() {
   useEffect(() => {
     let active = true;
 
-    async function runDeduplicated(
-      key: string,
-      execute: () => Promise<{ ok: true } | { ok: false; error: string }>,
-    ) {
-      if (inFlightRef.current?.key !== key) {
-        inFlightRef.current = { key, promise: execute() };
-      }
-      const result = await inFlightRef.current.promise;
+    function handleResult(result: AuthCallbackResult) {
       if (!active) return;
       if (!result.ok) {
         setError(result.error);
@@ -60,15 +50,13 @@ export default function AuthCallbackScreen() {
       }
 
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        const url = window.location.href;
-        await runDeduplicated(`url:${url}`, () => completeAuthCallback(client, url));
+        handleResult(await completeAuthCallback(client, window.location.href));
         return;
       }
 
       if (codeParam || errorParam) {
-        const key = `params:${codeParam ?? ''}:${errorParam ?? ''}:${errorDescriptionParam ?? ''}`;
-        await runDeduplicated(key, () =>
-          completeAuthCallbackParams(client, {
+        handleResult(
+          await completeAuthCallbackParams(client, {
             code: codeParam,
             error: errorParam,
             errorDescription: errorDescriptionParam,
@@ -87,7 +75,7 @@ export default function AuthCallbackScreen() {
         return;
       }
 
-      await runDeduplicated(`url:${candidateUrl}`, () => completeAuthCallback(client, candidateUrl));
+      handleResult(await completeAuthCallback(client, candidateUrl));
     }
 
     void finishSignIn().catch((err) => {

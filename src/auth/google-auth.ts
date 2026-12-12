@@ -9,6 +9,44 @@ export type AuthCallbackParams = {
   errorDescription?: string;
 };
 
+export type AuthCallbackResult = { ok: true } | { ok: false; error: string };
+
+const codeExchangeCache = new WeakMap<SupabaseClient, Map<string, Promise<AuthCallbackResult>>>();
+
+function exchangeCodeOnce(client: SupabaseClient, code: string): Promise<AuthCallbackResult> {
+  const existingCache = codeExchangeCache.get(client);
+  const clientCache = existingCache ?? new Map<string, Promise<AuthCallbackResult>>();
+  if (!existingCache) {
+    codeExchangeCache.set(client, clientCache);
+  }
+
+  const existing = clientCache.get(code);
+  if (existing) {
+    return existing;
+  }
+
+  const promise = (async (): Promise<AuthCallbackResult> => {
+    await Promise.resolve();
+    try {
+      const { error } = await client.auth.exchangeCodeForSession(code);
+      if (error) {
+        clientCache.delete(code);
+        return { ok: false, error: error.message };
+      }
+      return { ok: true };
+    } catch (err) {
+      clientCache.delete(code);
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Could not complete sign-in.',
+      };
+    }
+  })();
+
+  clientCache.set(code, promise);
+  return promise;
+}
+
 export function getAuthRedirectUrl(): string {
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin) {
     return `${window.location.origin}/auth/callback`;
@@ -36,7 +74,7 @@ export function extractAuthParamsFromUrl(url: string): AuthCallbackParams {
 export async function completeAuthCallbackParams(
   client: SupabaseClient,
   params: AuthCallbackParams,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<AuthCallbackResult> {
   if (params.error) {
     return {
       ok: false,
@@ -45,16 +83,7 @@ export async function completeAuthCallbackParams(
   }
 
   if (params.code) {
-    try {
-      const { error } = await client.auth.exchangeCodeForSession(params.code);
-      if (error) return { ok: false, error: error.message };
-      return { ok: true };
-    } catch (err) {
-      return {
-        ok: false,
-        error: err instanceof Error ? err.message : 'Could not complete sign-in.',
-      };
-    }
+    return exchangeCodeOnce(client, params.code);
   }
 
   return { ok: false, error: 'Missing sign-in callback credentials.' };
@@ -63,7 +92,7 @@ export async function completeAuthCallbackParams(
 export async function completeAuthCallback(
   client: SupabaseClient,
   url: string,
-): Promise<{ ok: true } | { ok: false; error: string }> {
+): Promise<AuthCallbackResult> {
   return completeAuthCallbackParams(client, extractAuthParamsFromUrl(url));
 }
 
