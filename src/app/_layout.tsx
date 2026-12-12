@@ -7,10 +7,15 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { BrandSymbol } from '@/components/brand-logo';
+import { PeriodsProvider } from '@/periods/periods-context';
 import { fontFiles } from '@/theme/fonts';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
+
+export const unstable_settings = {
+  anchor: '(tabs)',
+};
 
 function AppNavigator() {
   const { status, error, refreshHousehold, signOut } = useAuth();
@@ -98,7 +103,14 @@ function AppNavigator() {
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.warmIvory } }}>
       <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="log" options={{ presentation: 'modal' }} />
+      <Stack.Screen
+        name="log"
+        options={{
+          presentation: 'transparentModal',
+          animation: 'fade',
+          contentStyle: { backgroundColor: 'transparent' },
+        }}
+      />
       <Stack.Screen name="sign-in" />
       <Stack.Screen name="onboarding" />
       <Stack.Screen name="auth/callback" />
@@ -120,8 +132,10 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <StatusBar style="dark" />
-      <AppNavigator />
+      <PeriodsProvider>
+        <StatusBar style="dark" />
+        <AppNavigator />
+      </PeriodsProvider>
     </AuthProvider>
   );
 }

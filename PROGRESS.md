@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-13):** PR #16 (`chore/local-android-builds`) is merged into `main` (`53b90ff`). Work on **Issue #2** (Google sign-in, households, invite codes, RLS, and Settings › Members) is implemented on branch `issue-2-google-auth-households` with review hardening applied (session-load race guards, error/retry screen, warm native callback URL handling, and deduplicated PKCE code exchange). The owner has already pushed the new Supabase migration (`20261212000000_households_and_members.sql`) to Supabase and live-tested Google sign-in and invite-link joining with two Google accounts on web. Completing `/no-mistakes` validation for the Issue #2 PR.
+**Current state (2026-12-13):** PR #16 (`chore/local-android-builds`) and PR #17 (Issue #2: Google sign-in, households, invite codes, RLS, and Settings › Members) are merged into `main` (`2bc3e26`). Work on **Issue #3** (log a period for any household member + History screen) is implemented on branch `issue-3-log-period-history`. Ready to push the new `periods` migration (`npx supabase db push --remote`), live-test logging/editing periods, and run `/no-mistakes`.
 
 ## Completed
 
@@ -77,22 +77,25 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `npm run check` passed after these changes: typecheck, lint, 4 Jest suites / 22 tests.
 - The APK is ignored by Git and should not be committed.
 
+### Issue #2: Google sign-in, households, and invite codes (merged)
+- PR #17 merged into `main` (`2bc3e26`); issue #2 closed.
+- `supabase/migrations/20261212000000_households_and_members.sql` + `supabase/tests/rls_households_members.sql` (wired into CI).
+- Google OAuth PKCE for Android and web, create/join household with full-sharing disclosure, invite deep-link persistence across web OAuth redirects, and responsive Settings › Members + invite code/share link.
+
 ## In Progress
 
-- **Issue #2 (Google sign-in, create a household, join with an invite code):** implemented on branch `issue-2-google-auth-households`:
-  - `supabase/migrations/20261212000000_households_and_members.sql`: `households` and `members` tables (unique `auth_user_id` enforcing one household per member in v1), `private` schema helpers (`current_household_id`, `generate_invite_code`, `pick_default_member_color`), least-privilege grants, household-scoped RLS policies, and atomic security-definer RPCs (`create_household`, `preview_household_invite`, `join_household`).
-  - `supabase/tests/rls_households_members.sql` + `.github/workflows/ci.yml`: database-level RLS isolation and household RPC tests run in CI.
-  - `src/lib/supabase.ts`, `src/auth/google-auth.ts`, `src/auth/auth-context.tsx`: Supabase PKCE client, Google OAuth for Android (`expo-web-browser` + `lunari://auth/callback`) and web (`/auth/callback`), deduplicated PKCE code exchange, and race-guarded household session loading.
-  - `src/household/` (including `pending-invite-storage.ts`), `src/theme/member-colors.ts`: 8-colour palette, invite code/link normalization, share URL/message builders, typed RPC wrappers, and `localStorage`/`AsyncStorage` pending invite persistence across full-page web OAuth redirects.
-  - `src/app/_layout.tsx`, `src/app/sign-in.tsx`, `src/app/onboarding.tsx`, `src/app/auth/callback.tsx`, `src/app/join/[code].tsx`, `src/app/(tabs)/settings.tsx`: auth-gated routing with retryable error state, Google sign-in, create/join household with required full-sharing checkbox confirmation, invite deep-link handling, and responsive Settings › Members + invite code/share link.
-  - `app.json`, `.env.example`, `supabase/config.jsonc`: `expo-web-browser` plugin, Supabase env template, and `lunari://auth/callback` / `http://localhost:8081/**` redirect URLs.
-  - Owner verification completed: migration pushed to Supabase and Google sign-in + invite-link joining live-tested with two Google accounts on web. Remaining: finish `/no-mistakes` validation/PR for Issue #2 (and optionally smoke-test Android deep links on a local build).
-- Remaining core product features (period logging #3, Predictor v1 #4, calendar #5, member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
+- **Issue #3 (Log a period for any member, and the History screen):** implemented on branch `issue-3-log-period-history`:
+  - `supabase/migrations/20261213000000_periods.sql` + `supabase/tests/rls_periods.sql`: `public.periods` table with `end_date >= start_date` check, server-side trigger enforcing `logged_by_member_id` (immutable creator) and `updated_by_member_id` (last editor), household-scoped RLS policies, and Postgres RLS isolation tests.
+  - `src/periods/` (`types.ts`, `dates.ts`, `api.ts`, `periods-context.tsx`): ISO date validation/formatting/sorting helpers, typed Supabase CRUD wrappers, and request-sequence-guarded `PeriodsProvider`.
+  - `src/app/log.tsx` + `src/app/_layout.tsx`: responsive period log form (bottom sheet on phones, centred dialog on desktop) with member picker defaulting to the signed-in member, start date, "Still going" switch, optional end date, validation, and edit mode.
+  - `src/app/(tabs)/history.tsx`: newest-first household period list showing member colour/name, date range or ongoing, length pill, `Logged by` / `updated by` audit text, and `Log end` / `Edit` actions.
+  - Remaining before PR: push migration (`npx supabase db push --remote`), live-test logging/editing periods, and run `/no-mistakes`.
+- Remaining core product features (Predictor v1 #4, calendar #5, member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Finish `/no-mistakes` validation and open/merge the PR for `issue-2-google-auth-households` (Issue #2).
-2. After Issue #2 merges into `main`, start the next unblocked tickets (#3 period logging & History, #6 member colours, #12 day logs) on new feature branches from `main` (warn before switching if `main` has uncommitted changes).
+1. Push the Issue #3 migration (`npx supabase db push --remote`), live-test logging/editing periods, and finish `/no-mistakes` validation and PR merge for `issue-3-log-period-history` (Issue #3).
+2. After Issue #3 merges into `main`, start the next unblocked tickets (#4 cycle predictor v1, #6 member colours, #12 day logs) on new feature branches from `main` (warn before switching if `main` has uncommitted changes).
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI, tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
@@ -131,7 +134,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Core product features beyond auth and household onboarding (#3–#13: period logging, Predictor v1, shared calendar, member colour picker, holidays/planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
+- Core product features beyond auth, households, and period logging (#4–#13: Predictor v1, shared calendar, member colour picker, holidays/planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, vacation ranking, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.
