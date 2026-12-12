@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-13):** PR #16 (`chore/local-android-builds`) and PR #17 (Issue #2: Google sign-in, households, invite codes, RLS, and Settings › Members) are merged into `main` (`2bc3e26`). Work on **Issue #3** (log a period for any household member + History screen) is implemented on branch `issue-3-log-period-history`. Ready to push the new `periods` migration (`npx supabase db push --remote`), live-test logging/editing periods, and run `/no-mistakes`.
+**Current state (2026-12-13):** PR #16 (`chore/local-android-builds`), PR #17 (Issue #2: Google sign-in, households, invite codes, RLS, and Settings › Members), and PR #18 (Issue #3: period logging and History screen) are merged into `main` (`229055f`). Visual alignment of the Log a period modal (`src/app/log.tsx`), History screen (`src/app/(tabs)/history.tsx`), and Settings screen (`src/app/(tabs)/settings.tsx`) with `docs/lunari-visual.html` is implemented on `chore/match-visual-prototype` and verified live on web by the owner.
 
 ## Completed
 
@@ -82,20 +82,22 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `supabase/migrations/20261212000000_households_and_members.sql` + `supabase/tests/rls_households_members.sql` (wired into CI).
 - Google OAuth PKCE for Android and web, create/join household with full-sharing disclosure, invite deep-link persistence across web OAuth redirects, and responsive Settings › Members + invite code/share link.
 
+### Issue #3: period logging and History screen (merged)
+- PR #18 merged into `main` (`229055f`).
+- `supabase/migrations/20261213000000_periods.sql` + `supabase/tests/rls_periods.sql`: `public.periods` table with `end_date >= start_date` check, server-side trigger enforcing `logged_by_member_id` (immutable creator) and `updated_by_member_id` (last editor), household-scoped RLS policies, and Postgres RLS isolation tests.
+- `src/periods/` (`types.ts`, `dates.ts`, `api.ts`, `periods-context.tsx`): ISO date validation/formatting/sorting helpers, typed Supabase CRUD wrappers, and request-sequence-guarded `PeriodsProvider`.
+- `src/app/log.tsx` + `src/app/_layout.tsx`: responsive period log form (bottom sheet on phones, centred dialog on desktop) with member picker defaulting to the signed-in member, start/end dates, "Still going" switch, validation, and edit mode.
+- `src/app/(tabs)/history.tsx`: newest-first household period list showing member colour/name, date range, compact `still going / N days · logged by ...` audit line, and `Log end` / `Edit` actions.
+
 ## In Progress
 
-- **Issue #3 (Log a period for any member, and the History screen):** implemented on branch `issue-3-log-period-history`:
-  - `supabase/migrations/20261213000000_periods.sql` + `supabase/tests/rls_periods.sql`: `public.periods` table with `end_date >= start_date` check, server-side trigger enforcing `logged_by_member_id` (immutable creator) and `updated_by_member_id` (last editor), household-scoped RLS policies, and Postgres RLS isolation tests.
-  - `src/periods/` (`types.ts`, `dates.ts`, `api.ts`, `periods-context.tsx`): ISO date validation/formatting/sorting helpers, typed Supabase CRUD wrappers, and request-sequence-guarded `PeriodsProvider`.
-  - `src/app/log.tsx` + `src/app/_layout.tsx`: responsive period log form (bottom sheet on phones, centred dialog on desktop) with member picker defaulting to the signed-in member, start date, "Still going" switch, optional end date, validation, and edit mode.
-  - `src/app/(tabs)/history.tsx`: newest-first household period list showing member colour/name, date range or ongoing, length pill, `Logged by` / `updated by` audit text, and `Log end` / `Edit` actions.
-  - Remaining before PR: push migration (`npx supabase db push --remote`), live-test logging/editing periods, and run `/no-mistakes`.
+- **Visual prototype alignment (`chore/match-visual-prototype`):** aligned `src/app/log.tsx` (Warm Ivory surface, Dusty Rose phone handle, Berry-filled selected member chips + sharing hint, 2-column Started/Ended dates with native web date input and disabled Ended state when Still going is ON, inline switch, Save/Cancel order), `src/app/(tabs)/history.tsx` (compact white cards with top-row name + date range and single-line `still going / N days · logged by ...` metadata + pill actions), and `src/app/(tabs)/settings.tsx` (section headings above divider-row white cards, inline Berry invite code + copy button, Blush Share link pill, sharing disclosure row, and `Signed in with Google as <name>` subtitle) to `docs/lunari-visual.html`. Remaining: finish `/no-mistakes` validation.
 - Remaining core product features (Predictor v1 #4, calendar #5, member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Push the Issue #3 migration (`npx supabase db push --remote`), live-test logging/editing periods, and finish `/no-mistakes` validation and PR merge for `issue-3-log-period-history` (Issue #3).
-2. After Issue #3 merges into `main`, start the next unblocked tickets (#4 cycle predictor v1, #6 member colours, #12 day logs) on new feature branches from `main` (warn before switching if `main` has uncommitted changes).
+1. Finish `/no-mistakes` validation and PR merge for `chore/match-visual-prototype`.
+2. After merging into `main`, start the next unblocked tickets (#4 cycle predictor v1, #6 member colours, #12 day logs) on new feature branches from `main` (warn before switching if `main` has uncommitted changes).
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI, tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 

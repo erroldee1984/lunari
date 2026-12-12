@@ -31,7 +31,7 @@ export default function HistoryScreen() {
           }}
           style={styles.refreshButton}
         >
-          <Ionicons name="refresh-outline" size={16} color={colors.berry} />
+          <Ionicons name="refresh-outline" size={15} color={colors.berry} />
           <Text style={styles.refreshText}>{loading ? 'Refreshing…' : 'Refresh'}</Text>
         </Pressable>
       </View>
@@ -83,29 +83,23 @@ export default function HistoryScreen() {
             const loggedByName = loggedBy?.display_name ?? 'a member';
             const showUpdatedBy =
               updatedBy != null && period.updated_by_member_id !== period.logged_by_member_id;
+            const durationText = isOngoing
+              ? 'still going'
+              : `${lengthDays ?? 1} ${lengthDays === 1 ? 'day' : 'days'}`;
 
             return (
               <View key={period.id} style={styles.card}>
-                <View style={styles.cardTop}>
+                <View style={styles.topRow}>
                   <View style={styles.memberHeader}>
                     <View style={[styles.dot, { backgroundColor: dotColor }]} />
                     <Text style={styles.memberName}>{ownerName}</Text>
                   </View>
-
-                  <View style={[styles.lengthPill, isOngoing && styles.ongoingPill]}>
-                    <Text style={[styles.lengthText, isOngoing && styles.ongoingText]}>
-                      {isOngoing
-                        ? 'Ongoing'
-                        : `${lengthDays ?? 1} ${lengthDays === 1 ? 'day' : 'days'}`}
-                    </Text>
-                  </View>
+                  <Text style={styles.dateRange}>{dateRange}</Text>
                 </View>
 
-                <Text style={styles.dateRange}>{dateRange}</Text>
-
-                <View style={styles.cardFooter}>
-                  <Text style={styles.auditText}>
-                    Logged by {loggedByName}
+                <View style={styles.metaRow}>
+                  <Text style={styles.metaText}>
+                    {durationText} · logged by {loggedByName}
                     {showUpdatedBy ? ` · updated by ${updatedBy.display_name}` : ''}
                   </Text>
 
@@ -113,9 +107,12 @@ export default function HistoryScreen() {
                     accessibilityRole="button"
                     accessibilityLabel={isOngoing ? `Log end for ${ownerName}` : `Edit period for ${ownerName}`}
                     onPress={() => router.push({ pathname: '/log', params: { periodId: period.id } })}
-                    style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}
+                    style={({ pressed }) => [
+                      isOngoing ? styles.softButton : styles.secondaryButton,
+                      pressed && styles.pressed,
+                    ]}
                   >
-                    <Text style={styles.editButtonText}>{isOngoing ? 'Log end' : 'Edit'}</Text>
+                    <Text style={styles.actionButtonText}>{isOngoing ? 'Log end' : 'Edit'}</Text>
                   </Pressable>
                 </View>
               </View>
@@ -135,7 +132,7 @@ const styles = StyleSheet.create({
   },
   countText: {
     fontFamily: fonts.body.semiBold,
-    fontSize: 13,
+    fontSize: 12,
     color: colors.plumSoft,
   },
   refreshButton: {
@@ -173,7 +170,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     backgroundColor: colors.white,
     borderColor: colors.berry,
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   retryText: {
     fontFamily: fonts.body.semiBold,
@@ -185,17 +182,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   list: {
-    gap: spacing.sm,
+    gap: 8,
   },
   card: {
     backgroundColor: colors.white,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.line,
-    padding: spacing.md,
-    gap: spacing.xs,
+    padding: 12,
+    gap: 6,
+    shadowColor: colors.berry,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
   },
-  cardTop: {
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -204,69 +206,51 @@ const styles = StyleSheet.create({
   memberHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 7,
   },
   dot: {
-    width: 14,
-    height: 14,
+    width: 9,
+    height: 9,
     borderRadius: radius.pill,
   },
   memberName: {
-    fontFamily: fonts.display.bold,
-    fontSize: 16,
+    fontFamily: fonts.body.bold,
+    fontSize: 14,
     color: colors.mutedPlum,
   },
-  lengthPill: {
-    backgroundColor: colors.warmIvory,
-    borderColor: colors.line,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  ongoingPill: {
-    backgroundColor: colors.blush,
-    borderColor: colors.dustyRose,
-  },
-  lengthText: {
-    fontFamily: fonts.body.semiBold,
+  dateRange: {
+    fontFamily: fonts.body.regular,
     fontSize: 12,
     color: colors.mutedPlum,
   },
-  ongoingText: {
-    color: colors.berry,
-  },
-  dateRange: {
-    fontFamily: fonts.body.semiBold,
-    fontSize: 14,
-    color: colors.berry,
-    marginTop: 2,
-  },
-  cardFooter: {
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
-    marginTop: spacing.xs,
-    paddingTop: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: colors.line,
   },
-  auditText: {
+  metaText: {
     flex: 1,
     fontFamily: fonts.body.regular,
-    fontSize: 12,
+    fontSize: 11,
+    lineHeight: 16,
     color: colors.plumSoft,
   },
-  editButton: {
-    borderWidth: 1,
-    borderColor: colors.berry,
+  softButton: {
+    backgroundColor: colors.blush,
     borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 5,
+  },
+  secondaryButton: {
+    borderWidth: 1.5,
+    borderColor: colors.berry,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 4,
     backgroundColor: colors.white,
   },
-  editButtonText: {
+  actionButtonText: {
     fontFamily: fonts.body.semiBold,
     fontSize: 12,
     color: colors.berry,

@@ -187,11 +187,9 @@ describe('period logging and History screen', () => {
     await renderRouter(APP, { initialUrl: '/history' });
 
     expect(await screen.findByText('Dec 9, 2026 – ongoing')).toBeTruthy();
-    expect(screen.getByText('Ongoing')).toBeTruthy();
-    expect(screen.getByText('Logged by Errol')).toBeTruthy();
+    expect(screen.getByText('still going · logged by Errol')).toBeTruthy();
     expect(screen.getByText('Nov 12 – Nov 16, 2026')).toBeTruthy();
-    expect(screen.getByText('5 days')).toBeTruthy();
-    expect(screen.getByText('Logged by Errol · updated by Lyn')).toBeTruthy();
+    expect(screen.getByText('5 days · logged by Errol · updated by Lyn')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Log end for Lyn' }));
     expect(await screen.findByRole('header', { name: 'Edit period' })).toBeTruthy();
