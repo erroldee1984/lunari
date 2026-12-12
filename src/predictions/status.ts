@@ -101,9 +101,11 @@ export function getMemberCardStatus(params: {
   const nextPrediction = predictions.find((p) => p.is_active && p.cycle_index === 1) ?? null;
   const predictionMatchesLatest =
     nextPrediction !== null &&
-    (latestPeriod === null || nextPrediction.based_on_period_id === latestPeriod.id);
+    latestPeriod !== null &&
+    (nextPrediction.based_on_period_id === null ||
+      nextPrediction.based_on_period_id === latestPeriod.id);
 
-  if (nextPrediction && (!predictionsLoading || predictionMatchesLatest)) {
+  if (nextPrediction && predictionMatchesLatest) {
     const range = formatEstimateRange(nextPrediction.predicted_start, nextPrediction.predicted_end);
     const daysUntil = diffCalendarDays(today, nextPrediction.predicted_start);
     const effectiveDaysLate = nextPrediction.days_late + Math.max(0, -daysUntil);

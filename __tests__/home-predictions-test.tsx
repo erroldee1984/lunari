@@ -261,8 +261,46 @@ describe('Home member cards and Settings cycle lengths', () => {
     };
     await renderRouter(APP, { initialUrl: '/' });
 
+    expect(await screen.findAllByText('Estimate unavailable')).toHaveLength(3);
+    expect(screen.queryByText('No periods logged yet')).toBeNull();
+  });
+
+  test('ignores stale or orphaned predictions that do not match the latest logged period', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+
+    // Stale prediction for Lyn (based on p-older, while latest logged period is p-lyn)
+    // and orphaned prediction for Dani (Dani has no logged periods).
+    const staleLynPrediction: Prediction = {
+      ...PREDICTIONS[0],
+      based_on_period_id: 'p-older',
+    };
+    currentPeriodsState.current = { ...defaultPeriodsState, periods: [PERIODS[1]], loading: false };
+    currentPredictionsState.current = {
+      ...defaultPredictionsState,
+      predictions: [staleLynPrediction, PREDICTIONS[1]],
+      loading: false,
+      error: null,
+    };
+
+    await renderRouter(APP, { initialUrl: '/' });
+
     expect(await screen.findByText('Estimate unavailable')).toBeTruthy();
-    expect(screen.getAllByText('No periods logged yet').length).toBe(2);
+    expect(screen.queryByText(/Next period in about 5 days/)).toBeNull();
+    expect(screen.queryByText(/About 3 days past the estimate/)).toBeNull();
+    expect(screen.getAllByText('No periods logged yet')).toHaveLength(2);
+
+    // Even when a refresh fails and keeps prior predictions in state, stale estimates stay hidden.
+    currentPredictionsState.current = {
+      ...defaultPredictionsState,
+      predictions: [staleLynPrediction, PREDICTIONS[1]],
+      loading: false,
+      error: 'Network error',
+    };
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findAllByText('Estimate unavailable')).toHaveLength(3);
+    expect(screen.queryByText(/Next period in about 5 days/)).toBeNull();
+    expect(screen.queryByText(/About 3 days past the estimate/)).toBeNull();
   });
 
   test('shows overdue days when today is past predicted_start even if server days_late is still 0', async () => {
