@@ -17,14 +17,17 @@ A private app for one family to track menstrual periods together: a shared calen
 
 Requirements: Node 24 or later and npm.
 
+Copy `.env.example` to `.env` and fill in your Supabase URL and anon key (`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`) before starting the app.
+
 ```sh
 npm install
+cp .env.example .env
 npm run web        # desktop web build at http://localhost:8081
 npm run android    # Android (emulator or device)
 npm run check      # typecheck + lint + tests
 ```
 
-Code lives in `src/`: routes in `src/app/` (Expo Router), the navigation shell in `src/shell/`, shared UI in `src/components/`, brand tokens in `src/theme/`. Tests live in `__tests__/`.
+Code lives in `src/`: routes in `src/app/` (Expo Router), auth and household logic in `src/auth/`, `src/household/`, and `src/lib/`, the navigation shell in `src/shell/`, shared UI in `src/components/`, and brand tokens in `src/theme/`. Tests live in `__tests__/`.
 
 ## Database
 
@@ -36,7 +39,7 @@ npm run db:reset   # rebuild from scratch
 npm run db:lint    # schema lint
 ```
 
-CI starts a clean database and applies every migration on each push.
+CI starts a clean database, applies every migration, lints the schema, and runs the database RLS tests in `supabase/tests/` on each push.
 
 ## One-time setup (needs the project owner's accounts)
 
@@ -48,6 +51,7 @@ These steps need logins that can't live in the repository:
    npx supabase link --project-ref <your-project-ref>
    npx supabase db push --remote   # without --remote, CLI v3 targets a local database
    ```
+   Enable the **Google** provider in Supabase Auth and add `lunari://auth/callback` and your web `/auth/callback` URL (for example `http://localhost:8081/auth/callback`) to the allowed redirect URLs.
 2. **Expo account.** Log in once on the machine that builds (`npx eas-cli@latest login`). The project is already registered (`app.json` holds its id).
 
 ## Android builds (local for now)

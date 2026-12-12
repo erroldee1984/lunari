@@ -7,6 +7,10 @@ import * as pendingInviteStorage from '@/household/pending-invite-storage';
 import type { HouseholdState } from '@/household/types';
 import * as supabaseModule from '@/lib/supabase';
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 function makeSession(userId: string): Session {
   return {
     access_token: `at-${userId}`,
@@ -92,7 +96,7 @@ describe('AuthProvider state transitions and concurrency guards', () => {
       .mockRejectedValueOnce(new Error('Network timeout'))
       .mockResolvedValueOnce(makeHouseholdState('u-1', 'Dee Family'));
 
-    render(
+    await render(
       <AuthProvider>
         <Consumer />
       </AuthProvider>,
@@ -122,7 +126,7 @@ describe('AuthProvider state transitions and concurrency guards', () => {
       .mockResolvedValueOnce(makeHouseholdState('u-1', 'Dee Family'))
       .mockRejectedValueOnce(new Error('Temporary outage'));
 
-    render(
+    await render(
       <AuthProvider>
         <Consumer />
       </AuthProvider>,
@@ -166,14 +170,14 @@ describe('AuthProvider state transitions and concurrency guards', () => {
       });
     });
 
-    render(
+    await render(
       <AuthProvider>
         <Consumer />
       </AuthProvider>,
     );
 
     // INITIAL_SESSION arrives before readPendingInviteCode finishes; status stays loading.
-    act(() => {
+    await act(async () => {
       authListener?.('INITIAL_SESSION', null);
     });
     expect(latestAuth.status).toBe('loading');
@@ -190,13 +194,13 @@ describe('AuthProvider state transitions and concurrency guards', () => {
     expect(latestAuth.pendingInviteCode).toBe('3K3FWF');
 
     // Signing in transitions signed-out -> loading while fetching household state.
-    act(() => {
+    await act(async () => {
       authListener?.('SIGNED_IN', makeSession('u-1'));
     });
     expect(latestAuth.status).toBe('loading');
 
     // A newer session for u-2 supersedes u-1's in-flight request.
-    act(() => {
+    await act(async () => {
       authListener?.('SIGNED_IN', makeSession('u-2'));
     });
 

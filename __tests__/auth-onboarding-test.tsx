@@ -9,6 +9,10 @@ import type { AuthContextValue } from '@/auth/auth-context';
 import { FULL_SHARING_NOTICE } from '@/household/invite';
 import * as supabaseModule from '@/lib/supabase';
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 const mockAuthState: { current: AuthContextValue } = {
   current: makeAuthState(),
 };

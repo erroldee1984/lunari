@@ -18,6 +18,10 @@ jest.mock('expo-web-browser', () => ({
   openAuthSessionAsync: jest.fn(),
 }));
 
+jest.mock('expo-linking', () => ({
+  createURL: jest.fn((path: string) => `lunari://${path}`),
+}));
+
 describe('invite code helpers', () => {
   test('normalizes plain codes with whitespace and lowercase', () => {
     expect(normalizeInviteCode('  k7m2xp ')).toBe('K7M2XP');
