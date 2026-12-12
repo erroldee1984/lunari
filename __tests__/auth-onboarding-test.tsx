@@ -36,6 +36,7 @@ function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextVa
     createHousehold: jest.fn(async () => {}),
     previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Dee Family', member_count: 1 })),
     joinHousehold: jest.fn(async () => {}),
+    updateMemberCycleLength: jest.fn(async () => {}),
     ...overrides,
   };
 }
@@ -43,6 +44,28 @@ function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextVa
 jest.mock('@/auth/auth-context', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
   useAuth: () => mockAuthState.current,
+}));
+
+jest.mock('@/periods/periods-context', () => ({
+  PeriodsProvider: ({ children }: { children: ReactNode }) => children,
+  usePeriods: () => ({
+    periods: [],
+    loading: false,
+    error: null,
+    refreshPeriods: jest.fn(async () => {}),
+    createPeriod: jest.fn(),
+    updatePeriod: jest.fn(),
+  }),
+}));
+
+jest.mock('@/predictions/predictions-context', () => ({
+  PredictionsProvider: ({ children }: { children: ReactNode }) => children,
+  usePredictions: () => ({
+    predictions: [],
+    loading: false,
+    error: null,
+    refreshPredictions: jest.fn(async () => {}),
+  }),
 }));
 
 jest.mock('expo-clipboard', () => ({
@@ -168,8 +191,8 @@ describe('auth, onboarding, and settings flows', () => {
     await renderRouter(APP, { initialUrl: '/settings' });
 
     expect(await screen.findByText('K7M2XP')).toBeTruthy();
-    expect(screen.getByText('Errol')).toBeTruthy();
-    expect(screen.getByText('Lyn')).toBeTruthy();
+    expect(screen.getAllByText('Errol').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Lyn').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Members (2)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Share link' })).toBeTruthy();
   });

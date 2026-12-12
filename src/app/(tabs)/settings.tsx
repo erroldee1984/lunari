@@ -1,20 +1,28 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { Screen } from '@/components/screen';
+import { formatHouseholdError } from '@/household/api';
 import { buildInviteShareMessage, buildInviteShareUrl } from '@/household/invite';
+import { usePeriods } from '@/periods/periods-context';
+import { learnPeriodLength } from '@/predictor/fixed-cycle-v1';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex, getMemberColorLabel } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export default function SettingsScreen() {
-  const { household, member, members, user, error, refreshHousehold, signOut } = useAuth();
+  const { household, member, members, user, error, refreshHousehold, signOut, updateMemberCycleLength } =
+    useAuth();
+  const { periods } = usePeriods();
   const desktop = useShellLayout() === 'desktop';
   const [feedback, setFeedback] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [savingCycleIds, setSavingCycleIds] = useState<Record<string, boolean>>({});
+  const savingCycleIdsRef = useRef<Set<string>>(new Set());
+  const [cycleError, setCycleError] = useState<string | null>(null);
 
   const inviteCode = household?.invite_code ?? '';
   const shareUrl = inviteCode ? buildInviteShareUrl(inviteCode) : '';
@@ -60,6 +68,27 @@ export default function SettingsScreen() {
       await refreshHousehold();
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleAdjustCycle = async (targetMemberId: string, nextLength: number) => {
+    if (savingCycleIdsRef.current.has(targetMemberId)) return;
+    savingCycleIdsRef.current.add(targetMemberId);
+    const clamped = Math.min(45, Math.max(18, nextLength));
+    setSavingCycleIds((prev) => ({ ...prev, [targetMemberId]: true }));
+    setCycleError(null);
+    try {
+      await updateMemberCycleLength(targetMemberId, clamped);
+    } catch (err) {
+      setCycleError(formatHouseholdError(err));
+    } finally {
+      savingCycleIdsRef.current.delete(targetMemberId);
+      setSavingCycleIds((prev) => {
+        if (!prev[targetMemberId]) return prev;
+        const next = { ...prev };
+        delete next[targetMemberId];
+        return next;
+      });
     }
   };
 
@@ -187,6 +216,75 @@ export default function SettingsScreen() {
 
               <Text style={styles.hint}>
                 Each member&apos;s colour is the same on every device. Colour picking comes in the next update.
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Cycle lengths</Text>
+            <View style={styles.card}>
+              {cycleError ? (
+                <Text accessibilityRole="alert" style={styles.errorText}>
+                  {cycleError}
+                </Text>
+              ) : null}
+
+              {members.map((item, idx) => {
+                const dotColor = getMemberColorHex(item.color);
+                const memberPeriods = periods.filter((p) => p.member_id === item.id);
+                const usualLen = learnPeriodLength(memberPeriods, item.period_length_override);
+                const isLast = idx === members.length - 1;
+                const busy = Boolean(savingCycleIds[item.id]);
+
+                return (
+                  <View key={item.id} style={[styles.setRow, isLast && styles.setRowLast]}>
+                    <View style={styles.cycleLeft}>
+                      <View style={styles.memberLeft}>
+                        <View style={[styles.colorDot, { backgroundColor: dotColor }]} />
+                        <Text style={styles.memberName}>{item.display_name}</Text>
+                      </View>
+                      <Text style={styles.cycleSub}>period ~{usualLen} days (from history)</Text>
+                    </View>
+
+                    <View style={styles.stepper}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Decrease ${item.display_name}'s cycle length`}
+                        disabled={busy || item.cycle_length <= 18}
+                        onPress={() => {
+                          void handleAdjustCycle(item.id, item.cycle_length - 1);
+                        }}
+                        style={({ pressed }) => [
+                          styles.stepperBtn,
+                          (busy || item.cycle_length <= 18) && styles.stepperBtnDisabled,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text style={styles.stepperBtnText}>−</Text>
+                      </Pressable>
+                      <Text style={styles.stepperVal}>{item.cycle_length}</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Increase ${item.display_name}'s cycle length`}
+                        disabled={busy || item.cycle_length >= 45}
+                        onPress={() => {
+                          void handleAdjustCycle(item.id, item.cycle_length + 1);
+                        }}
+                        style={({ pressed }) => [
+                          styles.stepperBtn,
+                          (busy || item.cycle_length >= 45) && styles.stepperBtnDisabled,
+                          pressed && styles.pressed,
+                        ]}
+                      >
+                        <Text style={styles.stepperBtnText}>+</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                );
+              })}
+
+              <Text style={styles.hint}>
+                Default 26 days. Predictor: Fixed cycle v1. An AI predictor can replace it later without changing these screens.
               </Text>
             </View>
           </View>
@@ -366,5 +464,46 @@ const styles = StyleSheet.create({
     color: colors.plumSoft,
     paddingTop: 4,
     paddingBottom: 8,
+  },
+  cycleLeft: {
+    flex: 1,
+    gap: 2,
+  },
+  cycleSub: {
+    fontFamily: fonts.body.regular,
+    fontSize: 11,
+    color: colors.plumSoft,
+    paddingLeft: 15,
+  },
+  stepper: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  stepperBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.dustyRose,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBtnDisabled: {
+    opacity: 0.4,
+  },
+  stepperBtnText: {
+    fontFamily: fonts.body.bold,
+    fontSize: 15,
+    color: colors.berry,
+    lineHeight: 18,
+  },
+  stepperVal: {
+    fontFamily: fonts.display.bold,
+    fontSize: 14,
+    color: colors.mutedPlum,
+    minWidth: 22,
+    textAlign: 'center',
   },
 });

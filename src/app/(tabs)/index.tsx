@@ -1,13 +1,361 @@
+import { router } from 'expo-router';
+import { useMemo } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { useAuth } from '@/auth/auth-context';
 import { EmptyState, Screen } from '@/components/screen';
+import { getTodayIsoDate } from '@/periods/dates';
+import { usePeriods } from '@/periods/periods-context';
+import type { Period } from '@/periods/types';
+import { usePredictions } from '@/predictions/predictions-context';
+import { getMemberCardStatus } from '@/predictions/status';
+import type { Prediction } from '@/predictions/types';
+import { useShellLayout } from '@/shell/use-shell-layout';
+import { getMemberColorHex } from '@/theme/member-colors';
+import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export default function HomeScreen() {
+  const { household, member, members } = useAuth();
+  const { periods, loading: periodsLoading, error: periodsError, refreshPeriods } = usePeriods();
+  const { predictions, loading: predictionsLoading, error: predictionsError, refreshPredictions } =
+    usePredictions();
+  const desktop = useShellLayout() === 'desktop';
+  const today = getTodayIsoDate();
+
+  const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+
+  const periodsByMember = useMemo(() => {
+    const map = new Map<string, Period[]>();
+    for (const p of periods) {
+      const list = map.get(p.member_id);
+      if (list) list.push(p);
+      else map.set(p.member_id, [p]);
+    }
+    return map;
+  }, [periods]);
+
+  const predictionsByMember = useMemo(() => {
+    const map = new Map<string, Prediction[]>();
+    for (const p of predictions) {
+      const list = map.get(p.member_id);
+      if (list) list.push(p);
+      else map.set(p.member_id, [p]);
+    }
+    return map;
+  }, [predictions]);
+
+  const subtitle = household
+    ? `${household.name} · ${members.length} ${members.length === 1 ? 'member' : 'members'}`
+    : 'In sync with your natural rhythm.';
+
   return (
-    <Screen title="Home" subtitle="In sync with your natural rhythm.">
+    <Screen title="Home" subtitle={subtitle}>
       <EmptyState
         icon="calendar-outline"
-        title="Your family calendar will live here"
-        body="Once your household is set up, everyone's logged and estimated periods appear on a shared month calendar, with a card for each member below it."
+        title="Shared month calendar is up next"
+        body="Everyone's logged periods, estimates, buffer days and free days will appear here at the top of Home."
       />
+
+      <Text accessibilityRole="header" style={styles.sectionTitle}>
+        Everyone
+      </Text>
+
+      {periodsError || predictionsError ? (
+        <View style={styles.errorBanner}>
+          <Text accessibilityRole="alert" style={styles.errorText}>
+            {periodsError ?? predictionsError}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              if (periodsError) void refreshPeriods();
+              if (predictionsError) void refreshPredictions();
+            }}
+            style={styles.retryButton}
+          >
+            <Text style={styles.retryText}>Try again</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {(periodsLoading || predictionsLoading) && members.length === 0 ? (
+        <View style={styles.loadingWrap}>
+          <ActivityIndicator color={colors.berry} size="small" />
+        </View>
+      ) : (
+        <View
+          testID={desktop ? 'member-cards-desktop' : 'member-cards-phone'}
+          style={[styles.membersWrap, desktop && styles.membersWrapDesktop]}
+        >
+          {members.map((m) => {
+            const colorHex = getMemberColorHex(m.color);
+            const isYou = m.id === member?.id;
+            const status = getMemberCardStatus({
+              member: m,
+              periods: periodsByMember.get(m.id) ?? [],
+              predictions: predictionsByMember.get(m.id) ?? [],
+              today,
+              membersById,
+              periodsLoading,
+              predictionsLoading,
+              periodsError,
+              predictionsError,
+            });
+
+            const initial = (m.display_name.trim()[0] ?? '?').toUpperCase();
+            const isStartAction = status.action.kind === 'start';
+
+            const handleAction = () => {
+              if (status.action.kind === 'start') {
+                router.push({ pathname: '/log', params: { memberId: m.id } });
+              } else {
+                router.push({ pathname: '/log', params: { periodId: status.action.periodId } });
+              }
+            };
+
+            return (
+              <View
+                key={m.id}
+                style={[styles.card, desktop ? styles.cardDesktop : styles.cardPhone]}
+              >
+                <View style={[styles.ring, { borderColor: colorHex }]}>
+                  <Text style={[styles.ringLetter, { color: colorHex }]}>{initial}</Text>
+                </View>
+
+                <View style={styles.cardBody}>
+                  <View style={styles.nameRow}>
+                    <Text style={styles.memberName}>{m.display_name}</Text>
+                    {isYou ? <Text style={styles.youTag}>you</Text> : null}
+                  </View>
+
+                  <View style={styles.statusRow}>
+                    <Text style={styles.statusText}>
+                      {status.text}
+                      {status.isEstimate ? ' ' : ''}
+                    </Text>
+                    {status.isEstimate ? <Text style={styles.estTag}>estimate</Text> : null}
+                  </View>
+
+                  <Text style={styles.metaText}>
+                    Cycle {m.cycle_length} days · period ~{status.usualPeriodLength} days
+                    {status.lastLoggedByName ? ` · last logged by ${status.lastLoggedByName}` : ''}
+                  </Text>
+
+                  <View style={styles.actionWrap}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${status.action.label} for ${m.display_name}`}
+                      onPress={handleAction}
+                      style={({ pressed }) => [
+                        isStartAction ? styles.primaryButton : styles.secondaryButton,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text
+                        style={
+                          isStartAction ? styles.primaryButtonText : styles.secondaryButtonText
+                        }
+                      >
+                        {status.action.label}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      <Text style={styles.footerHint}>
+        Estimates from the Fixed cycle v1 predictor. Dates can shift; buffer days allow for that.
+      </Text>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  sectionTitle: {
+    fontFamily: fonts.display.extraBold,
+    fontSize: 16,
+    color: colors.mutedPlum,
+    marginTop: 4,
+  },
+  errorBanner: {
+    backgroundColor: colors.blush,
+    borderColor: colors.dustyRose,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    padding: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  errorText: {
+    flex: 1,
+    fontFamily: fonts.body.regular,
+    fontSize: 13,
+    color: '#B4234F',
+  },
+  retryButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radius.pill,
+    backgroundColor: colors.white,
+    borderColor: colors.berry,
+    borderWidth: 1.5,
+  },
+  retryText: {
+    fontFamily: fonts.body.semiBold,
+    fontSize: 12,
+    color: colors.berry,
+  },
+  loadingWrap: {
+    paddingVertical: spacing.lg,
+    alignItems: 'center',
+  },
+  membersWrap: {
+    flexDirection: 'column',
+    gap: 10,
+  },
+  membersWrapDesktop: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 14,
+  },
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    padding: 14,
+    gap: 12,
+    shadowColor: colors.berry,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  cardPhone: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  cardDesktop: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    width: '23.5%',
+    minWidth: 210,
+    flexGrow: 1,
+  },
+  ring: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.pill,
+    borderWidth: 3,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  ringLetter: {
+    fontFamily: fonts.display.extraBold,
+    fontSize: 16,
+  },
+  cardBody: {
+    flex: 1,
+    minWidth: 0,
+    gap: 3,
+  },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  memberName: {
+    fontFamily: fonts.display.bold,
+    fontSize: 15,
+    color: colors.mutedPlum,
+  },
+  youTag: {
+    fontFamily: fonts.body.bold,
+    fontSize: 10,
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+    color: colors.berry,
+    backgroundColor: colors.white,
+    borderColor: colors.dustyRose,
+    borderWidth: 1,
+    paddingHorizontal: 7,
+    paddingVertical: 1,
+    borderRadius: radius.pill,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 5,
+    marginTop: 1,
+  },
+  statusText: {
+    fontFamily: fonts.body.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.mutedPlum,
+  },
+  estTag: {
+    fontFamily: fonts.body.bold,
+    fontSize: 10,
+    letterSpacing: 0.3,
+    textTransform: 'uppercase',
+    color: colors.berry,
+    backgroundColor: colors.blush,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+  },
+  metaText: {
+    fontFamily: fonts.body.regular,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.plumSoft,
+    marginTop: 2,
+  },
+  actionWrap: {
+    marginTop: 8,
+    flexDirection: 'row',
+  },
+  primaryButton: {
+    backgroundColor: colors.berry,
+    borderRadius: radius.pill,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  primaryButtonText: {
+    fontFamily: fonts.body.semiBold,
+    fontSize: 12,
+    color: colors.white,
+  },
+  secondaryButton: {
+    backgroundColor: colors.white,
+    borderColor: colors.berry,
+    borderWidth: 1.5,
+    borderRadius: radius.pill,
+    paddingVertical: 5,
+    paddingHorizontal: 12,
+  },
+  secondaryButtonText: {
+    fontFamily: fonts.body.semiBold,
+    fontSize: 12,
+    color: colors.berry,
+  },
+  pressed: { opacity: 0.78 },
+  footerHint: {
+    fontFamily: fonts.body.regular,
+    fontSize: 11,
+    lineHeight: 16,
+    color: colors.plumSoft,
+    textAlign: 'center',
+    marginTop: 6,
+  },
+});

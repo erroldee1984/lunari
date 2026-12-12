@@ -8,6 +8,7 @@
 - Never create or edit `android/` or `ios/` by hand; configure native behaviour in `app.json` and config plugins.
 - Android builds are local only for now (`npm run build:android`, i.e. `eas build --local`). Never start a cloud Expo build (`eas build` without `--local`): the free plan has 15 a month and the owner is saving them for launch.
 - Brand values come from `src/theme/tokens.ts`, which must match `lunari_brand_pack/tokens/`.
+- Match the visual layout, styling, and interaction behaviour of `docs/lunari-visual.html` on every screen (phone and desktop).
 - Use the vocabulary in `docs/lunari-design.md` (Terms).
 
 ## Agent skills

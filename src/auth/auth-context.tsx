@@ -8,6 +8,7 @@ import {
   formatHouseholdError,
   joinHouseholdRpc,
   previewHouseholdInviteRpc,
+  updateMemberCycleLengthRow,
 } from '@/household/api';
 import { normalizeInviteCode } from '@/household/invite';
 import { readPendingInviteCode, writePendingInviteCode } from '@/household/pending-invite-storage';
@@ -32,6 +33,7 @@ export type AuthContextValue = {
   createHousehold: (input: { householdName: string; displayName: string }) => Promise<void>;
   previewInvite: (inviteCode: string) => Promise<InvitePreview>;
   joinHousehold: (input: { inviteCode: string; displayName: string }) => Promise<void>;
+  updateMemberCycleLength: (memberId: string, cycleLength: number) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -218,6 +220,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [loadForSession, session, setPendingInviteCode],
   );
 
+  const updateMemberCycleLength = useCallback(
+    async (memberId: string, cycleLength: number) => {
+      const client = getSupabase();
+      if (!client) throw new Error('Supabase is not configured.');
+      const updated = await updateMemberCycleLengthRow(client, memberId, cycleLength);
+      setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+      setMember((prev) => (prev?.id === updated.id ? updated : prev));
+    },
+    [],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -235,6 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       createHousehold,
       previewInvite,
       joinHousehold,
+      updateMemberCycleLength,
     }),
     [
       status,
@@ -251,6 +265,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       createHousehold,
       previewInvite,
       joinHousehold,
+      updateMemberCycleLength,
     ],
   );
 

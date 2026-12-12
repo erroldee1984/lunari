@@ -50,6 +50,17 @@ jest.mock('@/auth/auth-context', () => ({
     createHousehold: jest.fn(),
     previewInvite: jest.fn(),
     joinHousehold: jest.fn(),
+    updateMemberCycleLength: jest.fn(),
+  }),
+}));
+
+jest.mock('@/predictions/predictions-context', () => ({
+  PredictionsProvider: ({ children }: { children: ReactNode }) => children,
+  usePredictions: () => ({
+    predictions: [],
+    loading: false,
+    error: null,
+    refreshPredictions: jest.fn(),
   }),
 }));
 

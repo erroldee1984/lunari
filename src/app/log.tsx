@@ -32,7 +32,7 @@ function closeLogModal() {
 }
 
 export default function LogScreen() {
-  const { periodId } = useLocalSearchParams<{ periodId?: string }>();
+  const { periodId, memberId } = useLocalSearchParams<{ periodId?: string; memberId?: string }>();
   const { periods, loading, error, refreshPeriods } = usePeriods();
   const desktop = useShellLayout() === 'desktop';
   const insets = useSafeAreaInsets();
@@ -40,6 +40,8 @@ export default function LogScreen() {
 
   const normalizedPeriodId =
     typeof periodId === 'string' && periodId.trim().length > 0 ? periodId.trim() : undefined;
+  const normalizedMemberId =
+    typeof memberId === 'string' && memberId.trim().length > 0 ? memberId.trim() : undefined;
   const existingPeriod = normalizedPeriodId
     ? periods.find((p) => p.id === normalizedPeriodId) ?? null
     : null;
@@ -89,8 +91,9 @@ export default function LogScreen() {
           />
         ) : (
           <LogPeriodForm
-            key={existingPeriod?.id ?? 'new'}
+            key={existingPeriod?.id ?? `new-${normalizedMemberId ?? ''}`}
             existingPeriod={existingPeriod}
+            initialMemberId={normalizedMemberId}
             onDismiss={handleDismiss}
             onSubmittingChange={setSubmitting}
             submitting={submitting}
@@ -246,11 +249,13 @@ function DateField({
 
 function LogPeriodForm({
   existingPeriod,
+  initialMemberId,
   submitting,
   onSubmittingChange,
   onDismiss,
 }: {
   existingPeriod: ReturnType<typeof usePeriods>['periods'][number] | null;
+  initialMemberId?: string;
   submitting: boolean;
   onSubmittingChange: (next: boolean) => void;
   onDismiss: () => void;
@@ -260,7 +265,12 @@ function LogPeriodForm({
   const isEditing = existingPeriod !== null;
   const today = getTodayIsoDate();
 
-  const defaultMemberId = existingPeriod?.member_id ?? member?.id ?? members[0]?.id ?? '';
+  const defaultMemberId =
+    existingPeriod?.member_id ??
+    (initialMemberId && members.some((m) => m.id === initialMemberId) ? initialMemberId : null) ??
+    member?.id ??
+    members[0]?.id ??
+    '';
 
   const [selectedMemberId, setSelectedMemberId] = useState(defaultMemberId);
   const [startDate, setStartDate] = useState(existingPeriod?.start_date ?? today);

@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-13):** PR #16 (`chore/local-android-builds`), PR #17 (Issue #2: Google sign-in, households, invite codes, RLS, and Settings › Members), and PR #18 (Issue #3: period logging and History screen) are merged into `main` (`229055f`). Visual alignment of the Log a period modal (`src/app/log.tsx`), History screen (`src/app/(tabs)/history.tsx`), and Settings screen (`src/app/(tabs)/settings.tsx`) with `docs/lunari-visual.html` is implemented on `chore/match-visual-prototype` and verified live on web by the owner.
+**Current state (2026-12-13):** PRs #16 (`chore/local-android-builds`), #17 (Issue #2), #18 (Issue #3), and #19 (`chore/match-visual-prototype`) are merged into `main` (`fdced7c`). Work on **Issue #4** (Predictor v1, Home member cards, and Settings › Cycle lengths) is implemented on branch `issue-4-predictor-member-cards`. The owner pushed `20261213010000_predictions.sql` to Supabase and confirmed live testing went well on web; follow-up review hardening added `20261213020000_predictions_atomic_recompute.sql` (still to push via `npx supabase db push --remote`).
 
 ## Completed
 
@@ -89,16 +89,24 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `src/app/log.tsx` + `src/app/_layout.tsx`: responsive period log form (bottom sheet on phones, centred dialog on desktop) with member picker defaulting to the signed-in member, start/end dates, "Still going" switch, validation, and edit mode.
 - `src/app/(tabs)/history.tsx`: newest-first household period list showing member colour/name, date range, compact `still going / N days · logged by ...` audit line, and `Log end` / `Edit` actions.
 
+### Visual prototype alignment (merged)
+- PR #19 merged into `main` (`fdced7c`): aligned Log, History, and Settings layout and behaviour with `docs/lunari-visual.html`. Added standing rule in `CLAUDE.md` to match `docs/lunari-visual.html` on every screen.
+
 ## In Progress
 
-- **Visual prototype alignment (`chore/match-visual-prototype`):** aligned `src/app/log.tsx` (Warm Ivory surface, Dusty Rose phone handle, Berry-filled selected member chips + sharing hint, 2-column Started/Ended dates with native web date input and disabled Ended state when Still going is ON, inline switch, Save/Cancel order), `src/app/(tabs)/history.tsx` (compact white cards with top-row name + date range and single-line `still going / N days · logged by ...` metadata + pill actions), and `src/app/(tabs)/settings.tsx` (section headings above divider-row white cards, inline Berry invite code + copy button, Blush Share link pill, sharing disclosure row, and `Signed in with Google as <name>` subtitle) to `docs/lunari-visual.html`. Remaining: finish `/no-mistakes` validation.
-- Remaining core product features (Predictor v1 #4, calendar #5, member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
+- **Issue #4 (Predictor v1 and member cards):** implemented on branch `issue-4-predictor-member-cards`:
+  - `src/predictor/fixed-cycle-v1.ts` + `__tests__/predictor-v1-test.ts`: pure `predict(member, history, settings)` Fixed cycle v1 contract with hand-worked unit tests covering period-length learning, ongoing-period assumption, buffer days, and overdue rule.
+  - `supabase/migrations/20261213010000_predictions.sql` + `20261213020000_predictions_atomic_recompute.sql` + `supabase/tests/rls_predictions.sql`: `public.predictions` table (read-only household-scoped RLS), automatic recomputation triggers on `periods` insert/update/delete and `members` cycle-setting changes with per-member `FOR UPDATE` locking and atomic `ON CONFLICT DO UPDATE` upserts, nightly `pg_cron` schedule, and Postgres RLS/trigger tests.
+  - `supabase/functions/predictor/index.ts`: swappable Supabase Edge Function implementing the Predictor v1 seam with service-role / `PREDICTOR_WEBHOOK_SECRET` or household-scoped user JWT authorization and atomic upserts.
+  - `src/predictions/` (`types.ts`, `api.ts`, `status.ts`, `predictions-context.tsx`): read-only `public.predictions` context and pure card status formatter (UI never computes prediction dates).
+  - `src/app/(tabs)/index.tsx` + `src/app/(tabs)/settings.tsx`: Home member cards (phone column, desktop 4-column row matching `docs/lunari-visual.html`) with `Log start` / `Log end` / `Edit`, plus Settings › Cycle lengths steppers for all household members.
+- Remaining core product features (calendar #5, member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Finish `/no-mistakes` validation and PR merge for `chore/match-visual-prototype`.
-2. After merging into `main`, start the next unblocked tickets (#4 cycle predictor v1, #6 member colours, #12 day logs) on new feature branches from `main` (warn before switching if `main` has uncommitted changes).
-3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI, tests), following `docs/lunari-design.md` and the issue dependency graph.
+1. Push the follow-up migration `20261213020000_predictions_atomic_recompute.sql` (`npx supabase db push --remote`) (`20261213010000_predictions.sql` was pushed and live-tested on web).
+2. Run `/no-mistakes` on `issue-4-predictor-member-cards` to validate, push, and open the PR.
+3. After Issue #4 merges into `main`, start the next unblocked tickets (#5 month calendar, #6 member colours, #10 reminders, #12 day logs) on new feature branches from `main`.
 4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
 ## Key Decisions
@@ -136,7 +144,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Core product features beyond auth, households, and period logging (#4–#13: Predictor v1, shared calendar, member colour picker, holidays/planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
+- Core product features beyond auth, households, period logging, and Predictor v1/member cards (#5–#13: shared calendar, member colour picker, holidays/planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, vacation ranking, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.
