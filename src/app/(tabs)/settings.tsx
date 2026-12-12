@@ -11,7 +11,7 @@ import { getMemberColorHex, getMemberColorLabel } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export default function SettingsScreen() {
-  const { household, member, members, user, refreshHousehold, signOut } = useAuth();
+  const { household, member, members, user, error, refreshHousehold, signOut } = useAuth();
   const desktop = useShellLayout() === 'desktop';
   const [feedback, setFeedback] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -26,25 +26,31 @@ export default function SettingsScreen() {
     }, 2500);
   };
 
+  const copyWithFeedback = async (value: string, successMessage: string) => {
+    try {
+      const copied = await Clipboard.setStringAsync(value);
+      showTempFeedback(copied === false ? 'Could not copy to clipboard' : successMessage);
+    } catch {
+      showTempFeedback('Could not copy to clipboard');
+    }
+  };
+
   const handleCopyCode = async () => {
     if (!inviteCode) return;
-    await Clipboard.setStringAsync(inviteCode);
-    showTempFeedback('Invite code copied');
+    await copyWithFeedback(inviteCode, 'Invite code copied');
   };
 
   const handleShareLink = async () => {
     if (!household || !inviteCode) return;
     const message = buildInviteShareMessage(household.name, inviteCode, shareUrl);
     if (Platform.OS === 'web') {
-      await Clipboard.setStringAsync(shareUrl);
-      showTempFeedback('Invite link copied');
+      await copyWithFeedback(shareUrl, 'Invite link copied');
       return;
     }
     try {
       await Share.share({ message, url: shareUrl, title: `Join ${household.name} on Lunari` });
     } catch {
-      await Clipboard.setStringAsync(shareUrl);
-      showTempFeedback('Invite link copied');
+      await copyWithFeedback(shareUrl, 'Invite link copied');
     }
   };
 
@@ -137,6 +143,12 @@ export default function SettingsScreen() {
             <Text style={styles.cardBody}>
               Everyone in the household sees and can log periods for one another. Member colour picking comes next.
             </Text>
+
+            {error ? (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {error}
+              </Text>
+            ) : null}
 
             <View style={styles.memberList}>
               {members.map((item) => {
@@ -278,6 +290,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.berry,
     textAlign: 'center',
+  },
+  errorText: {
+    fontFamily: fonts.body.regular,
+    fontSize: 13,
+    color: '#B4234F',
   },
   refreshButton: {
     flexDirection: 'row',

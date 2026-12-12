@@ -19,6 +19,8 @@ export default function SignInScreen() {
       if (!result.ok && result.error) {
         setLocalError(result.error);
       }
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Could not sign in with Google.');
     } finally {
       setSubmitting(false);
     }

@@ -1,18 +1,56 @@
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { completeAuthCallback } from '@/auth/google-auth';
+import {
+  completeAuthCallback,
+  completeAuthCallbackParams,
+  extractAuthParamsFromUrl,
+} from '@/auth/google-auth';
 import { BrandSymbol } from '@/components/brand-logo';
 import { getSupabase } from '@/lib/supabase';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
+function pickParam(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 export default function AuthCallbackScreen() {
+  const searchParams = useLocalSearchParams<{
+    code?: string | string[];
+    error?: string | string[];
+    error_description?: string | string[];
+  }>();
+  const linkingUrl = Linking.useURL();
   const [error, setError] = useState<string | null>(null);
+  const inFlightRef = useRef<{
+    key: string;
+    promise: Promise<{ ok: true } | { ok: false; error: string }>;
+  } | null>(null);
+
+  const codeParam = pickParam(searchParams.code);
+  const errorParam = pickParam(searchParams.error);
+  const errorDescriptionParam = pickParam(searchParams.error_description);
 
   useEffect(() => {
     let active = true;
+
+    async function runDeduplicated(
+      key: string,
+      execute: () => Promise<{ ok: true } | { ok: false; error: string }>,
+    ) {
+      if (inFlightRef.current?.key !== key) {
+        inFlightRef.current = { key, promise: execute() };
+      }
+      const result = await inFlightRef.current.promise;
+      if (!active) return;
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      router.replace('/');
+    }
 
     async function finishSignIn() {
       const client = getSupabase();
@@ -21,32 +59,47 @@ export default function AuthCallbackScreen() {
         return;
       }
 
-      const url =
-        Platform.OS === 'web' && typeof window !== 'undefined'
-          ? window.location.href
-          : await Linking.getInitialURL();
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        const url = window.location.href;
+        await runDeduplicated(`url:${url}`, () => completeAuthCallback(client, url));
+        return;
+      }
 
-      if (!url) {
+      if (codeParam || errorParam) {
+        const key = `params:${codeParam ?? ''}:${errorParam ?? ''}:${errorDescriptionParam ?? ''}`;
+        await runDeduplicated(key, () =>
+          completeAuthCallbackParams(client, {
+            code: codeParam,
+            error: errorParam,
+            errorDescription: errorDescriptionParam,
+          }),
+        );
+        return;
+      }
+
+      const candidateUrl = linkingUrl ?? (await Linking.getInitialURL());
+      if (!active) return;
+
+      const parsed = candidateUrl ? extractAuthParamsFromUrl(candidateUrl) : {};
+      const hasAuthParams = Boolean(parsed.code || parsed.error);
+      if (!candidateUrl || (!hasAuthParams && !candidateUrl.includes('auth/callback'))) {
         router.replace('/');
         return;
       }
 
-      const result = await completeAuthCallback(client, url);
-      if (!active) return;
-
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-
-      router.replace('/');
+      await runDeduplicated(`url:${candidateUrl}`, () => completeAuthCallback(client, candidateUrl));
     }
 
-    void finishSignIn();
+    void finishSignIn().catch((err) => {
+      if (active) {
+        setError(err instanceof Error ? err.message : 'Sign-in could not finish.');
+      }
+    });
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [codeParam, errorDescriptionParam, errorParam, linkingUrl]);
 
   if (error) {
     return (

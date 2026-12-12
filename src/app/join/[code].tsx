@@ -29,7 +29,7 @@ export default function JoinInviteLinkScreen() {
     };
   }, [normalized, setPendingInviteCode, status]);
 
-  if (status === 'signed-out' || status === 'needs-household') {
+  if (status !== 'ready') {
     return (
       <View style={styles.container}>
         <BrandSymbol size={48} />

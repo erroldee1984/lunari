@@ -3,7 +3,7 @@ import { Redirect, Stack, useSegments } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { BrandSymbol } from '@/components/brand-logo';
@@ -13,7 +13,7 @@ import { colors, fonts, radius, spacing } from '@/theme/tokens';
 SplashScreen.preventAutoHideAsync();
 
 function AppNavigator() {
-  const { status } = useAuth();
+  const { status, error, refreshHousehold, signOut } = useAuth();
   const segments = useSegments();
   const topSegment = segments[0];
 
@@ -42,6 +42,42 @@ function AppNavigator() {
           <Text style={styles.body}>
             Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to your local .env file and restart Expo.
           </Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (status === 'error' && !isCallbackRoute) {
+    return (
+      <View style={styles.center}>
+        <View style={styles.card}>
+          <BrandSymbol size={48} />
+          <Text accessibilityRole="header" style={styles.title}>
+            Could not load your household
+          </Text>
+          <Text style={styles.body}>
+            {error ?? 'Something went wrong while checking your household. Please try again.'}
+          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Try again"
+            onPress={() => {
+              void refreshHousehold();
+            }}
+            style={styles.primaryButton}
+          >
+            <Text style={styles.primaryButtonText}>Try again</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+            onPress={() => {
+              void signOut();
+            }}
+            style={styles.secondaryLink}
+          >
+            <Text style={styles.secondaryLinkText}>Sign out</Text>
+          </Pressable>
         </View>
       </View>
     );
@@ -122,5 +158,28 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.plumSoft,
     textAlign: 'center',
+  },
+  primaryButton: {
+    width: '100%',
+    backgroundColor: colors.berry,
+    borderRadius: radius.pill,
+    paddingVertical: 12,
+    paddingHorizontal: spacing.lg,
+    alignItems: 'center',
+    marginTop: spacing.xs,
+  },
+  primaryButtonText: {
+    fontFamily: fonts.body.semiBold,
+    fontSize: 14,
+    color: colors.white,
+  },
+  secondaryLink: {
+    paddingVertical: spacing.xs,
+  },
+  secondaryLinkText: {
+    fontFamily: fonts.body.regular,
+    fontSize: 13,
+    color: colors.plumSoft,
+    textDecorationLine: 'underline',
   },
 });

@@ -1,8 +1,13 @@
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import * as Clipboard from 'expo-clipboard';
+import * as Linking from 'expo-linking';
+import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
+import { Share } from 'react-native';
 
 import type { AuthContextValue } from '@/auth/auth-context';
 import { FULL_SHARING_NOTICE } from '@/household/invite';
+import * as supabaseModule from '@/lib/supabase';
 
 const mockAuthState: { current: AuthContextValue } = {
   current: makeAuthState(),
@@ -163,5 +168,101 @@ describe('auth, onboarding, and settings flows', () => {
     expect(screen.getByText('Lyn')).toBeTruthy();
     expect(screen.getByText('Members (2)')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Share link' })).toBeTruthy();
+  });
+
+  test('renders error screen with retry and sign out when household fetch fails', async () => {
+    mockAuthState.current = makeAuthState({
+      status: 'error',
+      error: 'Network timeout',
+    });
+
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByRole('header', { name: 'Could not load your household' })).toBeTruthy();
+    expect(screen.getByText('Network timeout')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(mockAuthState.current.refreshHousehold).toHaveBeenCalledTimes(1);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+    expect(mockAuthState.current.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  test('displays error on sign-in screen when signInWithGoogle rejects', async () => {
+    mockAuthState.current = makeAuthState({
+      status: 'signed-out',
+      signInWithGoogle: jest.fn(async () => {
+        throw new Error('Browser launch failed');
+      }),
+    });
+
+    await renderRouter(APP, { initialUrl: '/sign-in' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Continue with Google' }));
+    expect(await screen.findByText('Browser launch failed')).toBeTruthy();
+  });
+
+  test('handles clipboard and share failures in Settings without unhandled rejections', async () => {
+    mockAuthState.current = makeAuthState({
+      status: 'ready',
+      user: {
+        id: 'u-1',
+        email: 'errol@example.test',
+        app_metadata: {},
+        aud: 'authenticated',
+        created_at: '2026-12-12T00:00:00Z',
+        user_metadata: { full_name: 'Errol' },
+      },
+      household: {
+        id: 'h-1',
+        name: 'Dee Family',
+        invite_code: 'K7M2XP',
+        holiday_country: 'PH',
+        created_at: '2026-12-12T00:00:00Z',
+      },
+      member: {
+        id: 'm-1',
+        household_id: 'h-1',
+        auth_user_id: 'u-1',
+        display_name: 'Errol',
+        color: 'berry',
+        cycle_length: 26,
+        period_length_override: null,
+        reminder_time: '08:00',
+        timezone: 'Asia/Manila',
+        created_at: '2026-12-12T00:00:00Z',
+      },
+      members: [],
+    });
+
+    (Clipboard.setStringAsync as jest.Mock).mockRejectedValue(new Error('Clipboard unavailable'));
+    const shareSpy = jest.spyOn(Share, 'share').mockRejectedValue(new Error('Share cancelled'));
+
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Copy code' }));
+    expect(await screen.findByText('Could not copy to clipboard')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Share link' }));
+    expect(await screen.findByText('Could not copy to clipboard')).toBeTruthy();
+
+    shareSpy.mockRestore();
+  });
+
+  test('native auth callback uses route search params even when getInitialURL points elsewhere', async () => {
+    const exchangeCodeForSession = jest.fn(async () => ({ error: null }));
+    const supabaseSpy = jest.spyOn(supabaseModule, 'getSupabase').mockReturnValue({
+      auth: { exchangeCodeForSession },
+    } as unknown as SupabaseClient);
+    const initialUrlSpy = jest.spyOn(Linking, 'getInitialURL').mockResolvedValue('lunari://join/K7M2XP');
+
+    await renderRouter(APP, { initialUrl: '/auth/callback?code=pkce-warm-999' });
+
+    await waitFor(() => {
+      expect(exchangeCodeForSession).toHaveBeenCalledWith('pkce-warm-999');
+    });
+
+    supabaseSpy.mockRestore();
+    initialUrlSpy.mockRestore();
   });
 });

@@ -1,10 +1,21 @@
-import { extractAuthParamsFromUrl } from '@/auth/google-auth';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import * as WebBrowser from 'expo-web-browser';
+
+import {
+  completeAuthCallback,
+  extractAuthParamsFromUrl,
+  startGoogleSignIn,
+} from '@/auth/google-auth';
 import {
   buildInviteShareMessage,
   buildInviteShareUrl,
   isValidInviteCode,
   normalizeInviteCode,
 } from '@/household/invite';
+
+jest.mock('expo-web-browser', () => ({
+  openAuthSessionAsync: jest.fn(),
+}));
 
 describe('invite code helpers', () => {
   test('normalizes plain codes with whitespace and lowercase', () => {
@@ -36,19 +47,15 @@ describe('invite code helpers', () => {
   });
 });
 
-describe('OAuth callback URL parsing', () => {
+describe('OAuth callback URL parsing and PKCE exchange', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
   test('extracts PKCE authorization code from query string', () => {
     const params = extractAuthParamsFromUrl('lunari://auth/callback?code=pkce-1234');
     expect(params.code).toBe('pkce-1234');
     expect(params.error).toBeUndefined();
-  });
-
-  test('extracts tokens from URL fragment when present', () => {
-    const params = extractAuthParamsFromUrl(
-      'https://localhost:8081/auth/callback#access_token=at-1&refresh_token=rt-2',
-    );
-    expect(params.accessToken).toBe('at-1');
-    expect(params.refreshToken).toBe('rt-2');
   });
 
   test('extracts OAuth error descriptions cleanly', () => {
@@ -61,5 +68,51 @@ describe('OAuth callback URL parsing', () => {
 
   test('returns empty params for malformed URLs without throwing', () => {
     expect(extractAuthParamsFromUrl('not a valid url')).toEqual({});
+  });
+
+  test('completeAuthCallback exchanges PKCE code and rejects implicit-flow fragments', async () => {
+    const exchangeCodeForSession = jest.fn(async () => ({ error: null }));
+    const setSession = jest.fn();
+    const client = {
+      auth: { exchangeCodeForSession, setSession },
+    } as unknown as SupabaseClient;
+
+    await expect(completeAuthCallback(client, 'lunari://auth/callback?code=pkce-1234')).resolves.toEqual({
+      ok: true,
+    });
+    expect(exchangeCodeForSession).toHaveBeenCalledWith('pkce-1234');
+
+    await expect(
+      completeAuthCallback(client, 'https://localhost:8081/auth/callback#access_token=at-1&refresh_token=rt-2'),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'Missing sign-in callback credentials.',
+    });
+    expect(setSession).not.toHaveBeenCalled();
+  });
+
+  test('completeAuthCallback and startGoogleSignIn catch thrown errors cleanly', async () => {
+    const client = {
+      auth: {
+        exchangeCodeForSession: jest.fn(async () => {
+          throw new Error('Network unreachable');
+        }),
+        signInWithOAuth: jest.fn(async () => ({
+          data: { url: 'https://accounts.google.com/o/oauth2/v2/auth' },
+          error: null,
+        })),
+      },
+    } as unknown as SupabaseClient;
+
+    await expect(completeAuthCallback(client, 'lunari://auth/callback?code=pkce-1234')).resolves.toEqual({
+      ok: false,
+      error: 'Network unreachable',
+    });
+
+    (WebBrowser.openAuthSessionAsync as jest.Mock).mockRejectedValueOnce(new Error('No browser available'));
+    await expect(startGoogleSignIn(client)).resolves.toEqual({
+      ok: false,
+      error: 'No browser available',
+    });
   });
 });

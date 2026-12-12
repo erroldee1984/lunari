@@ -1,5 +1,5 @@
 import type { Session, User } from '@supabase/supabase-js';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { startGoogleSignIn } from '@/auth/google-auth';
 import {
@@ -14,7 +14,7 @@ import { readPendingInviteCode, writePendingInviteCode } from '@/household/pendi
 import type { Household, InvitePreview, Member } from '@/household/types';
 import { getSupabase } from '@/lib/supabase';
 
-export type AuthStatus = 'loading' | 'unconfigured' | 'signed-out' | 'needs-household' | 'ready';
+export type AuthStatus = 'loading' | 'unconfigured' | 'signed-out' | 'needs-household' | 'error' | 'ready';
 
 export type AuthContextValue = {
   status: AuthStatus;
@@ -44,8 +44,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [members, setMembers] = useState<Member[]>([]);
   const [pendingInviteCode, setPendingInviteCodeState] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const requestIdRef = useRef(0);
+  const currentUserIdRef = useRef<string | null>(null);
+  const pendingInviteTouchedRef = useRef(false);
 
   const setPendingInviteCode = useCallback(async (code: string | null) => {
+    pendingInviteTouchedRef.current = true;
     const normalized = code ? normalizeInviteCode(code) : null;
     setPendingInviteCodeState(normalized);
     await writePendingInviteCode(normalized);
@@ -55,8 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const client = getSupabase();
     if (!client) return;
 
-    setSession(nextSession);
+    const requestId = ++requestIdRef.current;
+
     if (!nextSession?.user) {
+      currentUserIdRef.current = null;
+      setSession(null);
       setHousehold(null);
       setMember(null);
       setMembers([]);
@@ -65,8 +72,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const sameUser = currentUserIdRef.current === nextSession.user.id;
+    currentUserIdRef.current = nextSession.user.id;
+    setSession(nextSession);
+    if (!sameUser) {
+      setHousehold(null);
+      setMember(null);
+      setMembers([]);
+      setError(null);
+    }
+    setStatus((prev) => (prev === 'ready' && sameUser ? 'ready' : 'loading'));
+
     try {
       const state = await fetchHouseholdState(client, nextSession.user.id);
+      if (requestId !== requestIdRef.current) return;
+
       if (!state) {
         setHousehold(null);
         setMember(null);
@@ -82,8 +102,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setError(null);
       setStatus('ready');
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(formatHouseholdError(err));
-      setStatus('needs-household');
+      setStatus((prev) => (prev === 'ready' && sameUser ? 'ready' : 'error'));
     }
   }, []);
 
@@ -92,45 +113,79 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!client) return;
 
     let active = true;
-
-    Promise.all([client.auth.getSession(), readPendingInviteCode()]).then(([{ data }, savedCode]) => {
-      if (!active) return;
-      if (savedCode) setPendingInviteCodeState(savedCode);
-      void loadForSession(data.session ?? null);
-    });
+    let initDone = false;
+    let hasAuthEvent = false;
+    let bufferedSession: Session | null = null;
 
     const { data: subscription } = client.auth.onAuthStateChange((_event, nextSession) => {
-      if (active) void loadForSession(nextSession);
+      if (!active) return;
+      if (!initDone) {
+        hasAuthEvent = true;
+        bufferedSession = nextSession;
+        return;
+      }
+      void loadForSession(nextSession);
     });
+
+    Promise.all([client.auth.getSession(), readPendingInviteCode()])
+      .then(([{ data }, savedCode]) => {
+        if (!active) return;
+        if (!pendingInviteTouchedRef.current && savedCode) {
+          setPendingInviteCodeState(savedCode);
+        }
+        initDone = true;
+        const initialSession = hasAuthEvent ? bufferedSession : (data.session ?? null);
+        void loadForSession(initialSession);
+      })
+      .catch(() => {
+        if (!active) return;
+        initDone = true;
+        void loadForSession(hasAuthEvent ? bufferedSession : null);
+      });
 
     return () => {
       active = false;
+      requestIdRef.current += 1;
       subscription.subscription.unsubscribe();
     };
   }, [loadForSession]);
 
   const refreshHousehold = useCallback(async () => {
-    if (!session) return;
-    await loadForSession(session);
+    const client = getSupabase();
+    if (!client) return;
+    const activeSession = session ?? (await client.auth.getSession()).data.session;
+    if (!activeSession) return;
+    await loadForSession(activeSession);
   }, [loadForSession, session]);
 
   const signInWithGoogle = useCallback(async () => {
     const client = getSupabase();
     if (!client) return { ok: false, error: 'Supabase is not configured.' };
     setError(null);
-    const result = await startGoogleSignIn(client);
-    if (!result.ok) {
-      setError(result.error);
-      return { ok: false, error: result.error };
+    try {
+      const result = await startGoogleSignIn(client);
+      if (!result.ok) {
+        setError(result.error);
+        return { ok: false, error: result.error };
+      }
+      return { ok: true };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not start Google sign-in.';
+      setError(message);
+      return { ok: false, error: message };
     }
-    return { ok: true };
   }, []);
 
   const signOut = useCallback(async () => {
     const client = getSupabase();
     if (!client) return;
-    await client.auth.signOut();
-    await setPendingInviteCode(null);
+    try {
+      await client.auth.signOut();
+    } catch (err) {
+      setError(formatHouseholdError(err));
+    } finally {
+      await setPendingInviteCode(null);
+    }
   }, [setPendingInviteCode]);
 
   const createHousehold = useCallback(
@@ -139,7 +194,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!client) throw new Error('Supabase is not configured.');
       await createHouseholdRpc(client, input);
       await setPendingInviteCode(null);
-      await loadForSession(session);
+      const activeSession = session ?? (await client.auth.getSession()).data.session;
+      await loadForSession(activeSession);
     },
     [loadForSession, session, setPendingInviteCode],
   );
@@ -156,7 +212,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!client) throw new Error('Supabase is not configured.');
       await joinHouseholdRpc(client, input);
       await setPendingInviteCode(null);
-      await loadForSession(session);
+      const activeSession = session ?? (await client.auth.getSession()).data.session;
+      await loadForSession(activeSession);
     },
     [loadForSession, session, setPendingInviteCode],
   );
