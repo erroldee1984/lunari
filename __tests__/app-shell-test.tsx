@@ -1,5 +1,57 @@
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import type { ReactNode } from 'react';
 import * as layoutHook from '@/shell/use-shell-layout';
+
+jest.mock('@/auth/auth-context', () => ({
+  AuthProvider: ({ children }: { children: ReactNode }) => children,
+  useAuth: () => ({
+    status: 'ready',
+    session: null,
+    user: { id: 'u-1', email: 'errol@example.test' },
+    household: {
+      id: 'h-1',
+      name: 'Dee Family',
+      invite_code: 'K7M2XP',
+      holiday_country: 'PH',
+      created_at: '2026-12-12T00:00:00Z',
+    },
+    member: {
+      id: 'm-1',
+      household_id: 'h-1',
+      auth_user_id: 'u-1',
+      display_name: 'Errol',
+      color: 'berry',
+      cycle_length: 26,
+      period_length_override: null,
+      reminder_time: '08:00',
+      timezone: 'Asia/Manila',
+      created_at: '2026-12-12T00:00:00Z',
+    },
+    members: [
+      {
+        id: 'm-1',
+        household_id: 'h-1',
+        auth_user_id: 'u-1',
+        display_name: 'Errol',
+        color: 'berry',
+        cycle_length: 26,
+        period_length_override: null,
+        reminder_time: '08:00',
+        timezone: 'Asia/Manila',
+        created_at: '2026-12-12T00:00:00Z',
+      },
+    ],
+    pendingInviteCode: null,
+    error: null,
+    setPendingInviteCode: jest.fn(),
+    signInWithGoogle: jest.fn(),
+    signOut: jest.fn(),
+    refreshHousehold: jest.fn(),
+    createHousehold: jest.fn(),
+    previewInvite: jest.fn(),
+    joinHousehold: jest.fn(),
+  }),
+}));
 
 // Drive the real route tree in src/app.
 const APP = './src/app';

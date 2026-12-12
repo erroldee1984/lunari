@@ -30,7 +30,8 @@
           "backgroundColor": "#FFF9FA"
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-web-browser"
     ],
     "scheme": "lunari",
     "experiments": {

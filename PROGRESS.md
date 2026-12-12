@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-12):** on branch `chore/local-android-builds` with commit `a06dd9b` plus `HANDOFF.md` and `PROGRESS.md` committed for inclusion in the PR. The owner has completed the local APK smoke test. `main` is clean and aligned with `origin/main` (`1654bba`). Running `/no-mistakes` now to validate, push, and open the PR; Issue #2 starts after this PR is merged.
+**Current state (2026-12-12):** PR #16 (`chore/local-android-builds`) is merged into `main` (`53b90ff`). Work on **Issue #2** (Google sign-in, households, invite codes, RLS, and Settings › Members) is implemented on branch `issue-2-google-auth-households` with `npm run check` passing (typecheck, lint, 6 Jest suites / 33 tests) and web export verified. Ready to push the new Supabase migration (`npx supabase db push --remote`), smoke-test live Google sign-in + household creation/joining with two accounts, and run `/no-mistakes`.
 
 ## Completed
 
@@ -79,9 +79,14 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- **Review local Android build workflow:** branch `chore/local-android-builds` (including `HANDOFF.md` and `PROGRESS.md`). Running `/no-mistakes` to validate, push, and open the PR.
-- **Feature implementation:** issue #2 (Google sign-in, households, invite codes) is the next planned feature and will start on a new feature branch once the local-build PR is merged. Google OAuth client configuration in Google Cloud Console and Supabase is an owner-dependent prerequisite.
-- The core product features (period logging, household membership/sign-in, predictions, reminders, planner, export/deletion and backups) are not yet implemented.
+- **Issue #2 (Google sign-in, create a household, join with an invite code):** implemented on branch `issue-2-google-auth-households`:
+  - `supabase/migrations/20261212000000_households_and_members.sql`: `households` and `members` tables, `private` schema helpers (`current_household_id`, `generate_invite_code`, `pick_default_member_color`), least-privilege grants, household-scoped RLS policies, and atomic RPCs (`create_household`, `preview_household_invite`, `join_household`).
+  - `supabase/tests/rls_households_members.sql` + `.github/workflows/ci.yml`: database-level RLS isolation and household RPC tests run in CI.
+  - `src/lib/supabase.ts`, `src/auth/google-auth.ts`, `src/auth/auth-context.tsx`: Supabase PKCE client and Google OAuth for Android (`expo-web-browser` + `lunari://auth/callback`) and web (`/auth/callback`).
+  - `src/household/`, `src/theme/member-colors.ts`: 8-colour palette, invite code/link normalization, share URL/message builders, and typed RPC wrappers.
+  - `src/app/sign-in.tsx`, `src/app/onboarding.tsx`, `src/app/auth/callback.tsx`, `src/app/join/[code].tsx`, `src/app/(tabs)/settings.tsx`: Google sign-in, create/join household with plain full-sharing confirmation before joining, invite deep-link handling, and responsive Settings › Members + invite code/share link.
+  - Remaining before PR: push migration to remote Supabase (`npx supabase db push --remote`), live-test Google sign-in and two-account household joining on web/Android, and run `/no-mistakes`.
+- Remaining core product features (period logging #3, Predictor v1 #4, calendar #5, member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
