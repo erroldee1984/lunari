@@ -3,17 +3,15 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
-import { buildDaysOffIndex } from '@/calendar/days-off';
 import { MonthCalendar } from '@/calendar/month-calendar';
 import { monthOf, shiftMonth } from '@/calendar/month';
 import { Screen } from '@/components/screen';
-import { useDaysOff } from '@/days-off/days-off-context';
+import { useDaysOffIndex } from '@/days-off/use-days-off-index';
+import { groupByMember } from '@/household/group-by-member';
 import { getTodayIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
-import type { Period } from '@/periods/types';
 import { usePredictions } from '@/predictions/predictions-context';
 import { getMemberCardStatus } from '@/predictions/status';
-import type { Prediction } from '@/predictions/types';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
@@ -28,34 +26,12 @@ export default function HomeScreen() {
   const [visibleMonth, setVisibleMonth] = useState(() => monthOf(today));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  const { holidays, customDaysOff } = useDaysOff();
-
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 
-  const daysOff = useMemo(
-    () => buildDaysOffIndex(holidays, customDaysOff, new Map(members.map((m) => [m.id, m.display_name]))),
-    [holidays, customDaysOff, members],
-  );
+  const daysOff = useDaysOffIndex();
 
-  const periodsByMember = useMemo(() => {
-    const map = new Map<string, Period[]>();
-    for (const p of periods) {
-      const list = map.get(p.member_id);
-      if (list) list.push(p);
-      else map.set(p.member_id, [p]);
-    }
-    return map;
-  }, [periods]);
-
-  const predictionsByMember = useMemo(() => {
-    const map = new Map<string, Prediction[]>();
-    for (const p of predictions) {
-      const list = map.get(p.member_id);
-      if (list) list.push(p);
-      else map.set(p.member_id, [p]);
-    }
-    return map;
-  }, [predictions]);
+  const periodsByMember = useMemo(() => groupByMember(periods), [periods]);
+  const predictionsByMember = useMemo(() => groupByMember(predictions), [predictions]);
 
   const subtitle = household
     ? `${household.name} · ${members.length} ${members.length === 1 ? 'member' : 'members'}`

@@ -6,7 +6,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '@/auth/auth-context';
 import { CalendarDot } from '@/calendar/month-calendar';
 import { buildDaysOffIndex, getOffDay, isFreeDay } from '@/calendar/days-off';
-import { describeMemberDayStatus, formatDayTitle, getMemberDayStatus } from '@/calendar/month';
+import {
+  describeMemberDayStatus,
+  formatDayTitle,
+  getMemberDayStatus,
+  householdCoverageEnd,
+} from '@/calendar/month';
+import { groupByMember } from '@/household/group-by-member';
 import { holidayCountryName } from '@/days-off/country';
 import { useDaysOff } from '@/days-off/days-off-context';
 import { getTodayIsoDate, isValidIsoDate } from '@/periods/dates';
@@ -54,7 +60,9 @@ export default function DayScreen() {
       new Map(members.map((m) => [m.id, m.display_name])),
     ),
   );
-  const free = isFreeDay(
+  const coverageEnd = householdCoverageEnd(members, groupByMember(periods), groupByMember(predictions));
+  const beyondEstimates = coverageEnd !== null && day > coverageEnd;
+  const free = !beyondEstimates && isFreeDay(
     offDay,
     statuses.map((s) => s.status),
   );
@@ -122,6 +130,8 @@ export default function DayScreen() {
                 <>
                   <Text style={styles.freeTextBold}>Free day for everyone.</Text> Good for a swim.
                 </>
+              ) : beyondEstimates ? (
+                'Too far ahead to tell: estimates cover the next 4 cycles.'
               ) : (
                 'This day off has a period or buffer for someone.'
               )}

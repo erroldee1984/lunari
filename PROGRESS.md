@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-17):** Issues #1–#5 and #7 are merged into `main` and closed on GitHub. #7 merged via PR #22 (`29822e0`), and its local branch was deleted. All 6 migrations are pushed to production Supabase. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. Ready to start the next unblocked ticket (#8 Planner: free days, #6 Member colours, #10 Reminders, or #12 Day logs) on a new feature branch from `main`.
+**Current state (2026-12-17):** Issues #1–#5 and #7 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. Issue #8 (Planner: free days for a Plan) is implemented and committed on the local branch `issue-8-planner-free-days` (not pushed; awaiting the owner's `/no-mistakes` run). It needs no migration. `npm run check` passes (15 suites / 125 tests).
 
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
@@ -136,15 +136,29 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `DateField` moved from `src/app/log.tsx` to `src/components/date-field.tsx`.
 - Local DB verification: no Docker or Postgres here, so the migrations and all `supabase/tests/*.sql` were run in PGlite (WASM Postgres) with auth/http/cron stubs (scratchpad harness, not committed). CI's real database job is the authoritative check.
 
+### Issue #8: Planner free days (committed locally, not yet merged)
+- Branch `issue-8-planner-free-days`.
+- `src/planner/free-days.ts` + `__tests__/planner-free-days-test.ts`: pure `findFreeDays` returns the next 8 free days from today for the included members, built on #7's `getOffDay` / `isFreeDay`. Each result has a short label (Weekend / holiday name / custom label) and a "next day free too" flag.
+  - It looks 120 days ahead, but never past the end of any included member's stored estimates (`householdCoverageEnd` in `src/calendar/month.ts`).
+- `src/app/(tabs)/planner.tsx`:
+  - Plan name input with Swimming / Beach day / Hiking / Vacation quick picks; nothing is saved (saved Plans are optional in the design).
+  - Member checkbox chips, everyone by default.
+  - Free-day rows: month/day box, bold weekday · label, "Everyone free" or names, "next day free too".
+  - Empty states for nobody selected and for no free day; "Based on estimates" hint.
+  - Free days / Vacation finder switch as in the prototype; the Vacation finder tab says it is coming (#9).
+  - Desktop: 360px Plan column on the left, results on the right.
+- Calendar and day panel now use the same coverage rule. Days past the household's stored estimates are never shaded free; the panel says "Too far ahead to tell: estimates cover the next 4 cycles."
+- Shared helpers: `src/household/group-by-member.ts` and `src/days-off/use-days-off-index.ts` (Home uses both). `dayParts` is in `src/calendar/month.ts`.
+
 ## In Progress
 
-- None currently active on a feature branch (`main` has Issues #1–#5 and #7 merged; all migrations applied to production).
+- Issue #8 is complete on local branch `issue-8-planner-free-days`. The owner runs `/no-mistakes`. After merge: switch to `main`, pull, delete the branch, and close #8 if the merge doesn't.
 - Remaining core product features (member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
 1. Owner smoke-tests the Home calendar, day panel and Settings › Days off on web and Android.
-2. Start the next unblocked ticket (**#8 Planner: free days for a Plan**, now unblocked; **#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
+2. Start the next unblocked ticket (**#9 Planner: vacation finder**, unblocked once #8 merges; **#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
@@ -166,6 +180,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Dashboard/calendar:** shared month calendar first, member cards below. Per-member dots: solid for logged days, hollow for predicted days, dashed for buffer days; free days shaded; today outlined. Holiday names wrap to two lines so calendar cell dimensions stay fixed.
 - **Calendar marks for an ongoing period (Issue #5):** an ongoing period shows filled (logged) dots up to today only; later days up to the member's usual period length show hollow estimate dots, because those days are not logged yet. This is the same usual-length assumption the Predictor and member cards make. It deliberately differs from the prototype, which fills the whole assumed length. Stale, inactive or orphaned prediction rows are hidden (same `isPredictionCurrent` rule as member cards).
 - **Holidays import runs inside Postgres (Issue #7):** the `http` extension makes the Nager.Date call from a SECURITY DEFINER function, scheduled yearly by `pg_cron` and refreshable from Settings (10-minute cooldown). This avoids deploying an Edge Function or storing secrets. One custom day off per date per household.
+- **Estimate coverage (Issue #8):** the Predictor stores 4 cycles, about 3–4 months. No day is called free past the end of an included member's stored estimates (last estimate + buffer), in the Planner or on the calendar. A member with no logged periods never limits it. A member with logged periods but no current estimate blocks everything until the server recomputes.
 - **Calendar cell names (Issue #7):** when a holiday and a custom day off share a date, the cell shows the holiday name, as the prototype does. The day panel shows both.
 - **Member colours:** eight brand-compatible colours (Berry, Plum, Lavender, Teal, Coral, Gold, Sky, Sage); unique within a household; a member colour is consistent across devices. Anyone in the household can change anyone's colour.
 - **Authentication:** Google sign-in plus a six-character household invite code/link.
@@ -188,7 +203,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 ## Known Issues
 
 - Code-review follow-up (not done): `src/app/day.tsx` copies the sheet/dialog shell styles and close helper from `src/app/log.tsx`; consider extracting a shared modal-panel component when a third panel arrives (e.g. member colour picker in #6).
-- Core product features beyond auth, households, period logging, Predictor v1/member cards, the month calendar, and holidays/free days (#6, #8–#13: member colour picker, planner, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
+- Core product features beyond auth, households, period logging, Predictor v1/member cards, the month calendar, holidays/free days and Planner free days (#6, #9–#13: member colour picker, vacation finder, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, vacation ranking, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.
