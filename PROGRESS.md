@@ -118,7 +118,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - Installs the `http` and `pg_cron` extensions. The `http` functions are revoked from `public`, `anon` and `authenticated`.
   - `public.holidays(country, date, name, source, imported_at)` is readable by any signed-in member and has no client writes.
   - `private.import_holidays_payload` upserts one year idempotently, removes holidays Nager.Date no longer lists for that country and year, and raises on an empty payload without changing anything.
-  - `private.import_holidays` fetches `date.nager.at/api/v3/PublicHolidays/{year}/{country}`. `import_holidays_for_country` covers the current and next year (Asia/Manila calendar). `import_holidays_all` covers every household country plus PH, isolating per-country failures.
+  - `private.import_holidays` fetches `date.nager.at/api/v3/PublicHolidays/{year}/{country}`. `import_holidays_for_country` covers the current and next year (Asia/Manila calendar), importing each year in its own subtransaction and raising only if both fail. `import_holidays_all` covers every household country plus PH, isolating per-country failures.
   - `public.refresh_holidays()` RPC: callable by members, with a 10-minute cooldown.
   - `public.custom_days_off`: household-scoped RLS (select, insert, delete; no update), one day off per date per household, trimmed 1–60 character label, and `household_id` / `added_by_member_id` set by a trigger.
   - pg_cron jobs: `lunari-yearly-holidays` runs Jan 1 00:05 Manila; `lunari-nightly-predictor-v1` runs 00:00 Manila.
