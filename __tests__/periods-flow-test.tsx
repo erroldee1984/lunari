@@ -77,6 +77,7 @@ function makePeriodsState(overrides: Partial<PeriodsContextValue> = {}): Periods
     loading: false,
     error: null,
     refreshPeriods: jest.fn(async () => {}),
+    deleteMyPeriodData: jest.fn(async () => {}),
     createPeriod: jest.fn(async (input) => ({
       id: 'p-new',
       member_id: input.memberId,

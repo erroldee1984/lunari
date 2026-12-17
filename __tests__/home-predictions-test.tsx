@@ -196,12 +196,15 @@ function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextVa
   };
 }
 
+jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
+
 const defaultPeriodsState: PeriodsContextValue = {
   periods: PERIODS,
   loading: false,
   error: null,
   refreshPeriods: jest.fn(async () => {}),
   createPeriod: jest.fn(),
+  deleteMyPeriodData: jest.fn(),
   updatePeriod: jest.fn(),
 };
 

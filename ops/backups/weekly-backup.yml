@@ -1,0 +1,80 @@
+# Copy into .github/workflows/ in the owner's private backup repository.
+name: Lunari weekly backup
+
+on:
+  schedule:
+    - cron: '17 19 * * 6' # Sunday, 03:17 Asia/Manila
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lunari-weekly-backup
+  cancel-in-progress: false
+
+jobs:
+  private-repository:
+    if: github.event.repository.private == true
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check repository visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .visibility)" = private
+
+  backup:
+    needs: private-repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container: postgres:18-bookworm
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install encryption and storage clients
+        run: |
+          apt-get update -qq
+          apt-get install -y --no-install-recommends age awscli
+
+      - name: Encrypt and upload the archive
+        id: upload
+        env:
+          PGDATABASE: ${{ secrets.LUNARI_BACKUP_DATABASE_URL }}
+          PGCONNECT_TIMEOUT: '15'
+          PGSSLMODE: verify-full
+          PGSSLROOTCERT: system
+          BACKUP_AGE_RECIPIENT: ${{ vars.LUNARI_BACKUP_AGE_RECIPIENT }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.LUNARI_BACKUP_AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.LUNARI_BACKUP_AWS_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: ${{ vars.LUNARI_BACKUP_AWS_REGION }}
+          BACKUP_BUCKET: ${{ vars.LUNARI_BACKUP_BUCKET }}
+        run: |
+          : "${BACKUP_BUCKET:?Set the private backup bucket}"
+          export AWS_PAGER=''
+          private_bucket=$(aws s3api get-public-access-block --bucket "$BACKUP_BUCKET" --output text \
+            --query 'PublicAccessBlockConfiguration.BlockPublicAcls && PublicAccessBlockConfiguration.IgnorePublicAcls && PublicAccessBlockConfiguration.BlockPublicPolicy && PublicAccessBlockConfiguration.RestrictPublicBuckets')
+          if [[ "$private_bucket" != True ]]; then
+            echo 'Enable all four S3 Block Public Access settings.' >&2
+            exit 1
+          fi
+          archive="lunari-$(date -u +%F)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.dump.age"
+          bash ops/backups/dump.sh "$RUNNER_TEMP/$archive"
+          aws s3 cp --only-show-errors "$RUNNER_TEMP/$archive" "s3://$BACKUP_BUCKET/lunari/$archive"
+
+      - name: Record backup status in Lunari
+        if: always()
+        env:
+          PGDATABASE: ${{ secrets.LUNARI_BACKUP_DATABASE_URL }}
+          PGCONNECT_TIMEOUT: '15'
+          PGSSLMODE: verify-full
+          PGSSLROOTCERT: system
+          UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
+        run: |
+          : "${PGDATABASE:?Set the backup database secret}"
+          if [[ "$UPLOAD_OUTCOME" = success ]]; then
+            psql -Xq --no-password -v ON_ERROR_STOP=1 -c 'select private.record_backup_result(true)'
+          else
+            psql -Xq --no-password -v ON_ERROR_STOP=1 -c 'select private.record_backup_result(false)'
+          fi

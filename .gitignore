@@ -27,6 +27,9 @@ expo-env.d.ts
 *.key
 *.mobileprovision
 *.pem
+*.dump
+*.dump.age
+*.agekey
 .metro-health-check*
 npm-debug.*
 *.tsbuildinfo

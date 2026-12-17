@@ -1,6 +1,13 @@
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
+import { savePeriodCsv } from '@/data-rights/save-csv';
 import * as layoutHook from '@/shell/use-shell-layout';
+
+const mockRpc = jest.fn(async (_name: string): Promise<{ data: unknown; error: null }> => ({ data: null, error: null }));
+const mockDeleteMyPeriodData = jest.fn(async () => {});
+
+jest.mock('@/lib/supabase', () => ({ getSupabase: () => ({ rpc: mockRpc }) }));
+jest.mock('@/data-rights/save-csv', () => ({ savePeriodCsv: jest.fn(async () => 'saved') }));
 
 jest.mock('@/auth/auth-context', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
@@ -89,6 +96,7 @@ jest.mock('@/periods/periods-context', () => ({
     refreshPeriods: jest.fn(),
     createPeriod: jest.fn(),
     updatePeriod: jest.fn(),
+    deleteMyPeriodData: mockDeleteMyPeriodData,
   }),
 }));
 
@@ -96,7 +104,45 @@ jest.mock('@/periods/periods-context', () => ({
 const APP = './src/app';
 
 describe('app shell', () => {
+  beforeEach(() => jest.clearAllMocks());
   afterEach(() => jest.restoreAllMocks());
+
+  test('Settings exposes backup failures, downloads a CSV, and confirms deletion', async () => {
+    mockRpc.mockImplementationOnce(async () => ({
+      data: { last_attempt_succeeded: false, last_success_at: '2026-12-13T12:00:00Z' },
+      error: null,
+    })).mockImplementationOnce(async () => ({
+      data: [{
+        id: 'period-1', start_date: '2026-12-10', end_date: null,
+        period_days: [{ date: '2026-12-10', flow: 'heavy' }],
+        period_symptoms: [{ tag: 'Cramps' }, { tag: 'Tired' }], note: '=1+1, "test"',
+      }, {
+        id: 'period-2', start_date: '2026-11-15', end_date: '2026-11-18',
+        period_days: [], period_symptoms: [], note: null,
+      }],
+      error: null,
+    }));
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    expect(await screen.findByText('The latest backup failed.')).toBeTruthy();
+    expect(screen.getByText(/Last backup Dec/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Export my data (CSV)' }));
+    expect(mockRpc).toHaveBeenCalledWith('export_my_period_data');
+    expect(savePeriodCsv).toHaveBeenCalledWith(
+      'period_id,start_date,end_date,flow_date,flow,symptoms,note\r\n' +
+      'period-1,2026-12-10,,2026-12-10,heavy,Cramps; Tired,"\'=1+1, ""test"""\r\n' +
+      'period-2,2026-11-15,2026-11-18,,,,\r\n',
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete my data' }));
+    expect(mockDeleteMyPeriodData).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(mockDeleteMyPeriodData).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete my data' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirm deletion' }));
+    expect(mockDeleteMyPeriodData).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Your period data was deleted.')).toBeTruthy();
+  });
 
   test('opens on Home and navigates to each section from the phone tab bar', async () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
