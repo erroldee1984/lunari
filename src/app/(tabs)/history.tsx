@@ -5,8 +5,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { useAuth } from '@/auth/auth-context';
 import { EmptyState, Screen } from '@/components/screen';
-import { computePeriodLengthDays, formatPeriodDateRange } from '@/periods/dates';
+import { computePeriodLengthDays, formatPeriodDateRange, formatShortDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
+import { FLOW_LABELS, PERIOD_SYMPTOMS } from '@/periods/types';
 import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
@@ -86,6 +87,12 @@ export default function HistoryScreen() {
             const durationText = isOngoing
               ? 'still going'
               : `${lengthDays ?? 1} ${lengthDays === 1 ? 'day' : 'days'}`;
+            const flows = [...(period.period_days ?? [])]
+              .sort((a, b) => a.date.localeCompare(b.date))
+              .map(({ date, flow }) => `${formatShortDate(date, false)} ${FLOW_LABELS[flow]}`);
+            const symptoms = PERIOD_SYMPTOMS.filter((tag) =>
+              period.period_symptoms?.some((symptom) => symptom.tag === tag),
+            );
 
             return (
               <View key={period.id} style={styles.card}>
@@ -115,6 +122,9 @@ export default function HistoryScreen() {
                     <Text style={styles.actionButtonText}>{isOngoing ? 'Log end' : 'Edit'}</Text>
                   </Pressable>
                 </View>
+                {flows.length > 0 ? <Text style={styles.metaText}>Flow: {flows.join(', ')}</Text> : null}
+                {symptoms.length > 0 ? <Text style={styles.metaText}>{symptoms.join(', ')}</Text> : null}
+                {period.note ? <Text style={styles.dateRange}>“{period.note}”</Text> : null}
               </View>
             );
           })}

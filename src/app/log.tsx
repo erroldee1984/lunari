@@ -16,7 +16,9 @@ import { DateField } from '@/components/date-field';
 import { closeModalPanel, ModalPanel } from '@/components/modal-panel';
 import { formatPeriodError } from '@/periods/api';
 import { getTodayIsoDate, isValidIsoDate, validatePeriodForm } from '@/periods/dates';
+import { DayLogFields } from '@/periods/day-log-fields';
 import { usePeriods } from '@/periods/periods-context';
+import type { PeriodFlow, PeriodInput } from '@/periods/types';
 import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
@@ -165,6 +167,20 @@ function LogPeriodForm({
   const [endDate, setEndDate] = useState(
     existingPeriod?.end_date ?? (initialStartDate && initialStartDate > today ? initialStartDate : today),
   );
+  const [initialDetails] = useState(() => {
+    const savedDays = existingPeriod?.period_days ?? [];
+    const flows: Partial<Record<string, PeriodFlow>> = Object.fromEntries(
+      savedDays.map(({ date, flow }) => [date, flow]),
+    );
+    return {
+      flows,
+      symptoms: existingPeriod?.period_symptoms?.map(({ tag }) => tag) ?? [],
+      note: existingPeriod?.note?.trim() ?? '',
+    };
+  });
+  const [flows, setFlows] = useState(initialDetails.flows);
+  const [symptoms, setSymptoms] = useState(initialDetails.symptoms);
+  const [note, setNote] = useState(initialDetails.note);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => () => onSubmittingChange(false), [onSubmittingChange]);
@@ -172,6 +188,10 @@ function LogPeriodForm({
   const selectedMember = members.find((m) => m.id === selectedMemberId);
   const loggingForOther =
     selectedMember != null && member != null && selectedMember.id !== member.id;
+  const lastRecordedFlowDate = Object.keys(initialDetails.flows).sort().at(-1) ?? today;
+  const lastFlowDate = stillGoing
+    ? (lastRecordedFlowDate > today ? lastRecordedFlowDate : today)
+    : endDate.trim();
 
   const handleToggleStillGoing = (next: boolean) => {
     setStillGoing(next);
@@ -198,10 +218,32 @@ function LogPeriodForm({
     onSubmittingChange(true);
     setError(null);
     try {
+      const { startDate: savedStart, endDate: savedEnd } = validated.value;
+      const datesInRange = Object.keys(flows).sort().filter((date) =>
+        date >= savedStart && (savedEnd === null || date <= savedEnd),
+      );
+      const details: NonNullable<PeriodInput['details']> = {};
+      if (datesInRange.some((date) => flows[date] !== initialDetails.flows[date])) {
+        details.flows = datesInRange.flatMap((date) => {
+          const flow = flows[date];
+          return flow ? [{ date, flow }] : [];
+        });
+      }
+      if (
+        symptoms.length !== initialDetails.symptoms.length ||
+        symptoms.some((tag) => !initialDetails.symptoms.includes(tag))
+      ) {
+        details.symptoms = symptoms;
+      }
+      const trimmedNote = note.trim();
+      if (trimmedNote !== initialDetails.note) details.note = trimmedNote;
+      const input = Object.keys(details).length
+        ? { ...validated.value, details }
+        : validated.value;
       if (isEditing && existingPeriod) {
-        await updatePeriod(existingPeriod.id, validated.value);
+        await updatePeriod(existingPeriod.id, input);
       } else {
-        await createPeriod(validated.value);
+        await createPeriod(input);
       }
       closeModalPanel();
     } catch (err) {
@@ -306,6 +348,24 @@ function LogPeriodForm({
             Still going (end date filled in later)
           </Text>
         </View>
+
+        <DayLogFields
+          key={startDate.trim()}
+          startDate={startDate.trim()}
+          lastFlowDate={lastFlowDate}
+          flows={flows}
+          symptoms={symptoms}
+          note={note}
+          disabled={submitting}
+          onToggleFlow={(date, flow) => setFlows((current) => ({
+            ...current,
+            [date]: current[date] === flow ? undefined : flow,
+          }))}
+          onToggleSymptom={(tag) => setSymptoms((current) => current.includes(tag)
+            ? current.filter((item) => item !== tag)
+            : [...current, tag])}
+          onNoteChange={setNote}
+        />
 
         {error ? (
           <Text accessibilityRole="alert" style={styles.errorText}>

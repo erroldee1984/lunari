@@ -191,7 +191,12 @@ describe('period logging and History screen', () => {
         member_id: 'm-2',
         start_date: '2026-12-09',
         end_date: null,
-        note: null,
+        note: 'Busy month at work',
+        period_days: [
+          { date: '2026-12-09', flow: 'heavy' },
+          { date: '2026-12-12', flow: 'light' },
+        ],
+        period_symptoms: [{ tag: 'Cramps' }, { tag: 'Tired' }],
         logged_by_member_id: 'm-1',
         updated_by_member_id: 'm-1',
         created_at: '2026-12-09T08:00:00Z',
@@ -215,6 +220,9 @@ describe('period logging and History screen', () => {
 
     expect(await screen.findByText('Dec 9, 2026 – ongoing')).toBeTruthy();
     expect(screen.getByText('still going · logged by Errol')).toBeTruthy();
+    expect(screen.getByText('Flow: Dec 9 Heavy, Dec 12 Light')).toBeTruthy();
+    expect(screen.getByText('Cramps, Tired')).toBeTruthy();
+    expect(screen.getByText('“Busy month at work”')).toBeTruthy();
     expect(screen.getByText('Nov 12 – Nov 16, 2026')).toBeTruthy();
     expect(screen.getByText('5 days · logged by Errol · updated by Lyn')).toBeTruthy();
 
@@ -222,13 +230,57 @@ describe('period logging and History screen', () => {
     expect(await screen.findByRole('header', { name: 'Edit period' })).toBeTruthy();
 
     await fireEvent(screen.getByLabelText('Still going'), 'valueChange', false);
-    await fireEvent.changeText(screen.getByLabelText('End date'), '2026-12-13');
+    await fireEvent.changeText(screen.getByLabelText('End date'), '2026-12-10');
+    expect(screen.getByText('Visible to everyone in the household, like the dates.')).toBeTruthy();
+    const heavy = { name: 'Heavy flow on Wed, Dec 9' };
+    expect(screen.getByRole('button', { ...heavy, selected: true })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', heavy));
+    expect(screen.getByRole('button', { ...heavy, selected: false })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Medium flow on Thu, Dec 10' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Cramps', checked: true }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Bloating', checked: false }));
+    await fireEvent.changeText(screen.getByLabelText('Note (optional)'), '');
     await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
 
     expect(mockPeriodsState.current.updatePeriod).toHaveBeenCalledWith('p-ongoing', {
       memberId: 'm-2',
       startDate: '2026-12-09',
-      endDate: '2026-12-13',
+      endDate: '2026-12-10',
+      details: {
+        flows: [{ date: '2026-12-10', flow: 'medium' }],
+        symptoms: ['Tired', 'Bloating'],
+        note: '',
+      },
+    });
+  });
+
+  test('reopening a period keeps recorded flow editable and saves only changed details', async () => {
+    const period: Period = {
+      id: 'p-future',
+      member_id: 'm-2',
+      start_date: '2099-12-08',
+      end_date: '2099-12-09',
+      note: null,
+      period_days: [{ date: '2099-12-09', flow: 'heavy' }],
+      period_symptoms: [{ tag: 'Tired' }],
+      logged_by_member_id: 'm-1',
+      updated_by_member_id: 'm-1',
+      created_at: '2099-12-09T08:00:00Z',
+      updated_at: '2099-12-09T08:00:00Z',
+    };
+    mockPeriodsState.current = makePeriodsState({ periods: [period] });
+
+    await renderRouter(APP, { initialUrl: '/log?periodId=p-future' });
+    await fireEvent(screen.getByLabelText('Still going'), 'valueChange', true);
+    expect(screen.getByRole('button', { name: /Heavy flow on .* Dec 9/, selected: true })).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Note (optional)'), 'Updated note');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(mockPeriodsState.current.updatePeriod).toHaveBeenCalledWith('p-future', {
+      memberId: 'm-2',
+      startDate: '2099-12-08',
+      endDate: null,
+      details: { note: 'Updated note' },
     });
   });
 

@@ -30,7 +30,7 @@ export function shiftIsoDate(iso: string, deltaDays: number): string {
   if (!isValidIsoDate(iso)) return getTodayIsoDate();
   const [y, m, d] = iso.split('-').map(Number);
   const utc = new Date(Date.UTC(y, m - 1, d + deltaDays));
-  const year = utc.getUTCFullYear();
+  const year = String(utc.getUTCFullYear()).padStart(4, '0');
   const month = String(utc.getUTCMonth() + 1).padStart(2, '0');
   const day = String(utc.getUTCDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
