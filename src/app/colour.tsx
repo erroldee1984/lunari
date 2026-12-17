@@ -76,8 +76,7 @@ const styles = StyleSheet.create({
   closeIcon: { padding: 4 },
   hint: { fontFamily: fonts.body.regular, fontSize: 11, lineHeight: 15, color: colors.plumSoft, marginBottom: 14 },
   message: { fontFamily: fonts.body.semiBold, fontSize: 12, color: colors.berry, marginTop: 10 },
-  // Same error red as Settings.
-  error: { fontFamily: fonts.body.regular, fontSize: 13, color: '#B4234F', marginTop: 10 },
+  error: { fontFamily: fonts.body.regular, fontSize: 13, color: colors.error, marginTop: 10 },
   actions: { flexDirection: 'row', marginTop: 18 },
   secondaryButton: {
     flex: 1,

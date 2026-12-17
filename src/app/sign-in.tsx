@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontFamily: fonts.body.regular,
     fontSize: 13,
-    color: '#B4234F',
+    color: colors.error,
     textAlign: 'center',
   },
   primaryButton: {

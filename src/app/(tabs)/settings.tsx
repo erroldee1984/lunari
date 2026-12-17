@@ -438,7 +438,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontFamily: fonts.body.regular,
     fontSize: 13,
-    color: '#B4234F',
+    color: colors.error,
     paddingVertical: 6,
   },
   refreshButton: {

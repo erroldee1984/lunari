@@ -4,7 +4,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/auth-context';
 import { formatHouseholdError } from '@/household/api';
 import type { Member } from '@/household/types';
-import { getColorOptions, getMemberColorLabel, type MemberColorKey } from '@/theme/member-colors';
+import { getColorOptions } from '@/household/member-color-options';
+import { getMemberColorLabel, type MemberColorKey } from '@/theme/member-colors';
 import { colors, fonts } from '@/theme/tokens';
 
 /**
@@ -74,11 +75,15 @@ export function MemberColorSwatches({
             accessibilityState={{ checked: option.selected, disabled: taken || disabled }}
             disabled={taken || disabled}
             onPress={() => onPick(option.key)}
-            style={[styles.ring, option.selected && { borderColor: option.hex }, taken && styles.taken]}
+            style={[
+              styles.swatch,
+              { backgroundColor: option.hex },
+              // Prototype: a white gap, then a ring in the member's colour; takes no space.
+              option.selected && { boxShadow: `0 0 0 2px ${colors.white}, 0 0 0 4px ${option.hex}` },
+              taken && styles.taken,
+            ]}
           >
-            <View style={[styles.swatch, { backgroundColor: option.hex }]}>
-              {option.selected ? <Text style={styles.tick}>✓</Text> : null}
-            </View>
+            {option.selected ? <Text style={styles.tick}>✓</Text> : null}
           </Pressable>
         );
       })}
@@ -87,17 +92,8 @@ export function MemberColorSwatches({
 }
 
 const styles = StyleSheet.create({
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 3 },
-  // A 2px ring with a 2px gap around the selected 26px swatch, as in the prototype.
-  ring: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  // Padding keeps the selected ring (4px outside the swatch) clear of the row's edges.
+  swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, padding: 4 },
   swatch: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   tick: { fontFamily: fonts.body.bold, fontSize: 13, lineHeight: 16, color: colors.white },
   taken: { opacity: 0.22 },

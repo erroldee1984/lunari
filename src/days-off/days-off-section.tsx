@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   secondaryButtonText: { fontFamily: fonts.body.semiBold, fontSize: 12, color: colors.berry },
   pressed: { opacity: 0.78 },
   feedbackText: { fontFamily: fonts.body.semiBold, fontSize: 12, color: colors.berry, paddingTop: 8 },
-  errorText: { fontFamily: fonts.body.regular, fontSize: 13, color: '#B4234F', paddingTop: 8 },
+  errorText: { fontFamily: fonts.body.regular, fontSize: 13, color: colors.error, paddingTop: 8 },
   hint: {
     fontFamily: fonts.body.regular,
     fontSize: 11,

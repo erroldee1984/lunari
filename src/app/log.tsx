@@ -443,7 +443,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontFamily: fonts.body.regular,
     fontSize: 12,
-    color: '#B4234F',
+    color: colors.error,
   },
   actions: {
     flexDirection: 'row',

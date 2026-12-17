@@ -16,6 +16,8 @@ export const colors = {
   white: '#FFFFFF',
   line: '#F3D3DE',
   plumSoft: 'rgba(112, 82, 96, 0.7)',
+  // Error messages
+  error: '#B4234F',
   // Planner badges (docs/lunari-visual.html .badge.good / .badge.warn)
   goodSoft: '#E6F2EF',
   good: '#2F6F6B',

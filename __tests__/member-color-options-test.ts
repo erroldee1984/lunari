@@ -1,4 +1,4 @@
-import { getColorOptions } from '@/theme/member-colors';
+import { getColorOptions } from '@/household/member-color-options';
 
 const members = [
   { id: 'm-lyn', display_name: 'Lyn', color: 'berry' },
