@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-17 (Asia/Manila; exact time not recorded)
+Last updated: 2026-12-18 (Asia/Manila; exact time not recorded)
 
 ## Goal
 
@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-17):** Issues #1–#5 and #7–#9 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. #9 (Planner: vacation finder) merged via PR #24 (`59358b6`); it needed no migration, and its branches (local and remote) were deleted. Issue #6 (Member colours) is implemented and committed on the local branch `issue-6-member-colours` (not pushed; awaiting the owner's `/no-mistakes` run). It needs no migration (the schema already enforced it); a new SQL test proves it. `npm run check` passes (17 suites / 148 tests).
+**Current state (2026-12-18):** Issues #1–#9 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. #9 (Planner: vacation finder) merged via PR #24 (`59358b6`); it needed no migration, and its branches (local and remote) were deleted. #6 (Member colours) merged via PR #25 (`6ac28fe`); it needed no migration (the schema already enforced it; a new SQL test proves it), and its branches (local and remote) were deleted. `npm run check` passes (17 suites / 148 tests).
 
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
@@ -158,8 +158,9 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `getMembersDayStatuses` in `src/calendar/month.ts` is shared by Free days and the Vacation finder.
 - Badge colours `goodSoft`/`good`/`warnSoft`/`warn` were added to the UI shades in `src/theme/tokens.ts`, taken from the prototype's `.badge.good` / `.badge.warn`.
 
-### Issue #6: Member colours (committed locally, not yet merged)
-- Branch `issue-6-member-colours`. No migration: `members.color` already had the 8-key check, `unique (household_id, color)`, a household-wide update policy, and `private.pick_default_member_color` on join.
+### Issue #6: Member colours (merged)
+- PR #25 merged into `main` (`6ac28fe`); issue #6 closed. The no-mistakes Test step tested 6 of 7 scenarios live in the running app; the 7th (DB rules in `supabase/tests/member_colours.sql`) was an owner-approved exception because the pipeline has no Postgres (it passed locally in PGlite and failed when the uniqueness constraint was dropped).
+- No migration: `members.color` already had the 8-key check, `unique (household_id, color)`, a household-wide update policy, and `private.pick_default_member_color` on join.
 - `supabase/tests/member_colours.sql`: any member can change another's colour; a taken colour fails with `unique_violation`; a non-palette colour fails the check; no cross-household updates; uniqueness is per household; a joiner gets the first free colour. A mutation run (dropping the unique constraint) makes it fail.
 - `src/household/member-color-options.ts` (`getColorOptions`, with tests): the 8 options for one member, marking the current colour and who uses each taken colour.
 - `src/household/member-color-swatches.tsx`: `MemberColorSwatches` (round 26px swatches, 7px apart; the current one has a tick and a white-gap ring drawn with `boxShadow`; taken ones are faded and disabled, labelled "Gold, used by Carla") and `useMemberColorChange` (saves, "Lyn is now Teal.", errors).
@@ -170,12 +171,11 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- Issue #6 is complete on local branch `issue-6-member-colours`. The owner runs `/no-mistakes`. After merge: switch to `main`, pull, delete the branch, and close #6 if the merge doesn't.
-- Remaining core product features (reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
+- No feature branch is currently active. Remaining core product features (reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Owner smoke-tests the Home calendar, day panel, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
+1. Owner smoke-tests the Home calendar, day panel, member colour picker, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
 2. Start the next unblocked ticket (**#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
