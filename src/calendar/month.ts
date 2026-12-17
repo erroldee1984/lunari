@@ -1,3 +1,4 @@
+import type { Member } from '@/household/types';
 import { diffCalendarDays, shiftIsoDate } from '@/periods/dates';
 import type { Period } from '@/periods/types';
 import { formatEstimateRange, isPredictionCurrent } from '@/predictions/status';
@@ -137,6 +138,26 @@ export function getMemberDayStatus(params: {
     }
   }
   return null;
+}
+
+/** Each member's status on one day, in the order given (for a Plan's included members). */
+export function getMembersDayStatuses(params: {
+  members: readonly Pick<Member, 'id' | 'period_length_override'>[];
+  periodsByMember: ReadonlyMap<string, readonly Period[]>;
+  predictionsByMember: ReadonlyMap<string, readonly Prediction[]>;
+  date: string;
+  today: string;
+}): MemberDayStatus[] {
+  const { members, periodsByMember, predictionsByMember, date, today } = params;
+  return members.map((m) =>
+    getMemberDayStatus({
+      periods: periodsByMember.get(m.id) ?? [],
+      predictions: predictionsByMember.get(m.id) ?? [],
+      periodLengthOverride: m.period_length_override,
+      date,
+      today,
+    }),
+  );
 }
 
 /**

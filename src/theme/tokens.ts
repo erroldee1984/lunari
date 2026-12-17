@@ -16,6 +16,11 @@ export const colors = {
   white: '#FFFFFF',
   line: '#F3D3DE',
   plumSoft: 'rgba(112, 82, 96, 0.7)',
+  // Planner badges (docs/lunari-visual.html .badge.good / .badge.warn)
+  goodSoft: '#E6F2EF',
+  good: '#2F6F6B',
+  warnSoft: '#FBE9DE',
+  warn: '#9A5A2E',
 } as const;
 
 export const radius = { sm: 12, md: 18, lg: 28, pill: 999 } as const;
