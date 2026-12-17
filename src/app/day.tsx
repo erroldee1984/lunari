@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/auth-context';
 import { CalendarDot } from '@/calendar/month-calendar';
 import { buildDaysOffIndex, getOffDay, isFreeDay } from '@/calendar/days-off';
 import { describeMemberDayStatus, formatDayTitle, getMemberDayStatus } from '@/calendar/month';
+import { holidayCountryName } from '@/days-off/country';
 import { useDaysOff } from '@/days-off/days-off-context';
 import { getTodayIsoDate, isValidIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
@@ -14,12 +15,6 @@ import { usePredictions } from '@/predictions/predictions-context';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
-
-const COUNTRY_NAMES: Record<string, string> = { PH: 'Philippines' };
-
-function holidayKind(code: string | null): string {
-  return code ? `${COUNTRY_NAMES[code] ?? code} public holiday` : 'Public holiday';
-}
 
 function closeDayPanel() {
   if (router.canGoBack()) {
@@ -64,7 +59,7 @@ export default function DayScreen() {
     statuses.map((s) => s.status),
   );
   const hint = offDay
-    ? `${offDay.label}${offDay.holidays.length > 0 ? ` · ${holidayKind(country)}` : ''}`
+    ? `${offDay.label}${offDay.holidays.length > 0 ? ` · ${holidayCountryName(country)} public holiday` : ''}`
     : 'Weekday';
 
   return (

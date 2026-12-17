@@ -5,12 +5,12 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useAuth } from '@/auth/auth-context';
 import { formatShortDayTitle } from '@/calendar/month';
 import { DateField } from '@/components/date-field';
+import { holidayCountryName } from '@/days-off/country';
 import { useDaysOff } from '@/days-off/days-off-context';
 import type { Holiday } from '@/days-off/types';
 import { getTodayIsoDate, isValidIsoDate } from '@/periods/dates';
 import { colors, fonts, radius } from '@/theme/tokens';
 
-const COUNTRY_NAMES: Record<string, string> = { PH: 'Philippines' };
 const LABEL_MAX = 60;
 
 function importedYears(holidays: readonly Holiday[]): string {
@@ -35,7 +35,7 @@ export function DaysOffSection() {
   const [removingId, setRemovingId] = useState<string | null>(null);
 
   const membersById = new Map(members.map((m) => [m.id, m.display_name]));
-  const countryLabel = country ? (COUNTRY_NAMES[country] ?? country) : 'Philippines';
+  const countryLabel = holidayCountryName(country);
 
   const handleRefresh = async () => {
     if (refreshing) return;

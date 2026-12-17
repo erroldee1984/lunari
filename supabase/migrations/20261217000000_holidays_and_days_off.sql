@@ -13,6 +13,23 @@
 create extension if not exists http with schema extensions;
 create extension if not exists pg_cron with schema pg_catalog;
 
+-- Only SECURITY DEFINER import functions below may make outbound requests:
+-- revoke the http extension's functions from client roles (no SSRF via the Data API).
+do $$
+declare
+  v_fn regprocedure;
+begin
+  for v_fn in
+    select p.oid::regprocedure
+    from pg_proc p
+    join pg_depend d on d.objid = p.oid and d.deptype = 'e'
+    join pg_extension e on e.oid = d.refobjid and e.extname = 'http'
+  loop
+    execute format('revoke all on function %s from public, anon, authenticated', v_fn);
+  end loop;
+end;
+$$;
+
 -- ---------------------------------------------------------------------------
 -- Holidays: shared reference data, readable by every signed-in member.
 
@@ -156,7 +173,13 @@ begin
     union
     select 'PH'
   loop
-    perform private.import_holidays_for_country(v_country);
+    begin
+      perform private.import_holidays_for_country(v_country);
+    exception when others then
+      -- One country's failed fetch must not undo the others. Next year was already
+      -- imported a year ago, and anyone can retry from Settings › Days off.
+      raise warning 'holiday import failed for %: %', v_country, sqlerrm;
+    end;
   end loop;
 end;
 $$;
@@ -181,13 +204,32 @@ begin
     raise exception 'not_in_household' using errcode = '42501';
   end if;
 
+  -- Cooldown: a refresh within the last 10 minutes reuses that import instead of
+  -- calling Nager.Date again, so repeated taps cannot hammer the API or the database.
+  if exists (
+    select 1 from public.holidays h
+    where h.country = v_country
+      and h.source = 'nager.date'
+      and h.imported_at > now() - interval '10 minutes'
+  ) then
+    select count(*) into v_count
+    from public.holidays h
+    where h.country = v_country
+      and h.date >= make_date(v_year, 1, 1)
+      and h.date < make_date(v_year + 2, 1, 1);
+    return jsonb_build_object(
+      'country', v_country, 'from_year', v_year, 'to_year', v_year + 1, 'imported', v_count, 'cached', true
+    );
+  end if;
+
   v_count := private.import_holidays_for_country(v_country);
 
   return jsonb_build_object(
     'country', v_country,
     'from_year', v_year,
     'to_year', v_year + 1,
-    'imported', v_count
+    'imported', v_count,
+    'cached', false
   );
 end;
 $$;
@@ -274,3 +316,14 @@ create policy custom_days_off_delete_household
 
 select cron.schedule('lunari-yearly-holidays', '5 16 31 12 *', 'select private.import_holidays_all();');
 select cron.schedule('lunari-nightly-predictor-v1', '0 16 * * *', 'select private.recompute_all_predictions();');
+
+-- First import when this migration is applied, so holidays show straight away rather
+-- than after the Jan 1 job. Best effort: without network access (some CI or local
+-- databases) it is skipped, and Settings › Days off › Refresh imports later.
+do $$
+begin
+  perform private.import_holidays_all();
+exception when others then
+  raise notice 'initial holiday import skipped: %', sqlerrm;
+end;
+$$;

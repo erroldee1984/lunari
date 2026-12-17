@@ -18,6 +18,7 @@ import {
   formatDaysOffError,
   insertCustomDayOff,
 } from '@/days-off/api';
+import { DEFAULT_HOLIDAY_COUNTRY } from '@/days-off/country';
 import type { CustomDayOff, Holiday } from '@/days-off/types';
 import { getSupabase } from '@/lib/supabase';
 
@@ -44,7 +45,7 @@ function sortByDate(days: CustomDayOff[]): CustomDayOff[] {
 export function DaysOffProvider({ children }: { children: ReactNode }) {
   const { status, household } = useAuth();
   const householdId = status === 'ready' ? (household?.id ?? null) : null;
-  const country = householdId ? (household?.holiday_country ?? 'PH').trim().toUpperCase() : null;
+  const country = householdId ? (household?.holiday_country ?? DEFAULT_HOLIDAY_COUNTRY).trim().toUpperCase() : null;
   const scopeKey = householdId && country ? `${householdId}|${country}` : null;
 
   const [state, setState] = useState<{

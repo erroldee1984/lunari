@@ -11,7 +11,7 @@ export type OffDay = {
   weekend: boolean;
   holidays: string[];
   customDays: { label: string; addedBy: string | null }[];
-  /** Holiday names, then custom-day labels: what a desktop cell shows. */
+  /** What a desktop cell shows: holiday names, or custom-day labels when there is no holiday. */
   names: string[];
   /** One-line description for the day panel, e.g. "Rizal Day" or "School break (added by Lyn)". */
   label: string;
@@ -47,13 +47,15 @@ export function getOffDay(date: string, index: DaysOffIndex): OffDay | null {
   const customDays = entry?.customDays ?? [];
   if (!weekend && holidays.length === 0 && customDays.length === 0) return null;
 
-  const names = [...holidays, ...customDays.map((c) => c.label)];
+  const customLabels = customDays.map((c) => c.label);
+  const names = holidays.length > 0 ? holidays : customLabels;
   let label: string;
   if (holidays.length === 0 && customDays.length === 1) {
     const only = customDays[0];
     label = only.addedBy ? `${only.label} (added by ${only.addedBy})` : only.label;
   } else {
-    label = names.length > 0 ? names.join(' · ') : 'Weekend';
+    const all = [...holidays, ...customLabels];
+    label = all.length > 0 ? all.join(' · ') : 'Weekend';
   }
   return { weekend, holidays, customDays, names, label };
 }

@@ -68,10 +68,10 @@ describe('getOffDay', () => {
     });
   });
 
-  test('a holiday on a weekend keeps its name, and holidays come before custom labels', () => {
+  test('a holiday on a weekend keeps its name; a cell shows the holiday over a custom label', () => {
     expect(getOffDay('2026-12-26', INDEX)).toMatchObject({ weekend: true, label: 'Weekend holiday' });
     expect(getOffDay('2026-12-25', INDEX)).toMatchObject({
-      names: ['Christmas Day', 'Family day'],
+      names: ['Christmas Day'],
       label: 'Christmas Day · Family day',
     });
   });

@@ -20,6 +20,8 @@ declare
   v_day public.custom_days_off;
   v_count integer;
   v_affected integer;
+  v_refresh jsonb;
+  v_http_fn regprocedure;
 begin
   -- 1. Importing a year inserts distinct holidays for that year only.
   v_count := private.import_holidays_payload('PH', 2031, '[
@@ -110,6 +112,26 @@ begin
     raise exception 'Expected not_in_household for refresh_holidays without a household';
   exception when insufficient_privilege then null;
   end;
+
+  -- 5b. A member's refresh right after an import reuses it (cooldown, no network call).
+  perform set_config('request.jwt.claim.sub', v_user_a1::text, true);
+  v_refresh := public.refresh_holidays();
+  if (v_refresh->>'cached')::boolean is distinct from true or v_refresh->>'country' <> 'PH' then
+    raise exception 'Expected a cached PH refresh during the cooldown, got %', v_refresh;
+  end if;
+
+  -- 5c. Client roles cannot call the http extension directly (only the importer can).
+  for v_http_fn in
+    select p.oid::regprocedure
+    from pg_proc p
+    join pg_depend d on d.objid = p.oid and d.deptype = 'e'
+    join pg_extension e on e.oid = d.refobjid and e.extname = 'http'
+  loop
+    if has_function_privilege('authenticated', v_http_fn, 'execute')
+       or has_function_privilege('anon', v_http_fn, 'execute') then
+      raise exception 'Expected % to be revoked from client roles', v_http_fn;
+    end if;
+  end loop;
 
   -- 6. A member adds a custom day off; household and added_by are set server-side.
   perform set_config('request.jwt.claim.sub', v_user_a1::text, true);
