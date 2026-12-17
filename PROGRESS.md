@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-17):** Issues #1–#5 are merged into `main` and closed on GitHub. Issue #7 (Holidays, custom days off, and free days) is implemented and committed on the local branch `issue-7-holidays-free-days` (not pushed; awaiting the owner's `/no-mistakes` run). It adds migration `20261217000000_holidays_and_days_off.sql`, which still has to be pushed to production (`npx supabase db push --remote`) after the merge. `npm run check` passes (14 suites / 110 tests).
+**Current state (2026-12-17):** Issues #1–#5 and #7 are merged into `main` and closed on GitHub. #7 merged via PR #22 (`29822e0`), and its local branch was deleted. **Migration `20261217000000_holidays_and_days_off.sql` is not yet pushed to production Supabase.** Ready to start the next unblocked ticket (#8 Planner: free days, #6 Member colours, #10 Reminders, or #12 Day logs) on a new feature branch from `main`.
 
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
@@ -112,8 +112,9 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `src/predictions/status.ts`: `isPredictionCurrent` and `formatEstimateRange` are now shared with the calendar; `diffCalendarDays` moved to `src/periods/dates.ts`.
 - Home calendar UI tests are in `__tests__/home-predictions-test.tsx` (`Home month calendar and day details`).
 
-### Issue #7: Holidays, custom days off, and free days (committed locally, not yet merged)
-- Branch `issue-7-holidays-free-days`.
+### Issue #7: Holidays, custom days off, and free days (merged)
+- PR #22 merged into `main` (`29822e0`); issue #7 closed.
+- No-mistakes fixes during validation: each holiday year now imports independently (one failing year keeps the other), and the `http` extension now lives in the `private` schema. The original plan to revoke its functions from client roles did not work in a real Postgres, because the migration role does not own them; CI's database test caught this.
 - `supabase/migrations/20261217000000_holidays_and_days_off.sql`:
   - Installs the `http` and `pg_cron` extensions. `http` is installed in the `private` schema, which client roles cannot use.
   - `public.holidays(country, date, name, source, imported_at)` is readable by any signed-in member and has no client writes.
@@ -137,13 +138,13 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- Issue #7 is complete on local branch `issue-7-holidays-free-days`. The owner runs `/no-mistakes`. After merge: switch to `main`, pull, delete the branch, close #7 if the merge doesn't, then push the migration with `npx supabase db push --remote` and check that holidays imported (Settings › Days off) and the two cron jobs exist.
+- None currently active on a feature branch (`main` is at `29822e0` with Issues #1–#5 and #7 merged). Pending: push the #7 migration with `npx supabase db push --remote`, then confirm holidays imported (Settings › Days off shows Philippines · 2026–2027) and that `cron.job` has `lunari-yearly-holidays` and `lunari-nightly-predictor-v1`.
 - Remaining core product features (member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Owner: smoke-test the Home month calendar, day panel and Settings › Days off on web and Android; run `/no-mistakes` on `issue-7-holidays-free-days`.
-2. Start the next unblocked ticket (**#8 Planner: free days for a Plan**, unblocked once #7 merges; **#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
+1. Push the #7 migration to production and verify holidays and cron jobs; owner smoke-tests the Home calendar, day panel and Settings › Days off on web and Android.
+2. Start the next unblocked ticket (**#8 Planner: free days for a Plan**, now unblocked; **#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
