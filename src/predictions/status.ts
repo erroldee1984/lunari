@@ -6,13 +6,13 @@ import { learnPeriodLength } from '@/predictor/fixed-cycle-v1';
 
 const DAY_MS = 86_400_000;
 
-function diffCalendarDays(fromIso: string, toIso: string): number {
+export function diffCalendarDays(fromIso: string, toIso: string): number {
   const [fy, fm, fd] = fromIso.split('-').map(Number);
   const [ty, tm, td] = toIso.split('-').map(Number);
   return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / DAY_MS);
 }
 
-function formatEstimateRange(startIso: string, endIso: string): string {
+export function formatEstimateRange(startIso: string, endIso: string): string {
   const sameMonth = startIso.slice(0, 7) === endIso.slice(0, 7);
   if (sameMonth) {
     const startLabel = formatShortDate(startIso, false);
@@ -20,6 +20,19 @@ function formatEstimateRange(startIso: string, endIso: string): string {
     return `${startLabel}–${endDay}`;
   }
   return `${formatShortDate(startIso, false)}–${formatShortDate(endIso, false)}`;
+}
+
+/**
+ * A prediction is only shown when it is active and was computed from the member's
+ * latest logged period (or predates `based_on_period_id`). Stale rows can linger
+ * briefly after a period is logged or edited, until the server recomputes.
+ */
+export function isPredictionCurrent(prediction: Prediction, latestPeriod: Period | null): boolean {
+  return (
+    prediction.is_active &&
+    latestPeriod !== null &&
+    (prediction.based_on_period_id === null || prediction.based_on_period_id === latestPeriod.id)
+  );
 }
 
 export type MemberCardAction =
@@ -98,14 +111,10 @@ export function getMemberCardStatus(params: {
     }
   }
 
-  const nextPrediction = predictions.find((p) => p.is_active && p.cycle_index === 1) ?? null;
-  const predictionMatchesLatest =
-    nextPrediction !== null &&
-    latestPeriod !== null &&
-    (nextPrediction.based_on_period_id === null ||
-      nextPrediction.based_on_period_id === latestPeriod.id);
+  const nextPrediction =
+    predictions.find((p) => p.cycle_index === 1 && isPredictionCurrent(p, latestPeriod)) ?? null;
 
-  if (nextPrediction && predictionMatchesLatest) {
+  if (nextPrediction) {
     const range = formatEstimateRange(nextPrediction.predicted_start, nextPrediction.predicted_end);
     const daysUntil = diffCalendarDays(today, nextPrediction.predicted_start);
     const effectiveDaysLate = nextPrediction.days_late + Math.max(0, -daysUntil);

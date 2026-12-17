@@ -17,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-context';
 import { formatPeriodError } from '@/periods/api';
-import { getTodayIsoDate, shiftIsoDate, validatePeriodForm } from '@/periods/dates';
+import { getTodayIsoDate, isValidIsoDate, shiftIsoDate, validatePeriodForm } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex } from '@/theme/member-colors';
@@ -32,7 +32,11 @@ function closeLogModal() {
 }
 
 export default function LogScreen() {
-  const { periodId, memberId } = useLocalSearchParams<{ periodId?: string; memberId?: string }>();
+  const { periodId, memberId, startDate } = useLocalSearchParams<{
+    periodId?: string;
+    memberId?: string;
+    startDate?: string;
+  }>();
   const { periods, loading, error, refreshPeriods } = usePeriods();
   const desktop = useShellLayout() === 'desktop';
   const insets = useSafeAreaInsets();
@@ -42,6 +46,8 @@ export default function LogScreen() {
     typeof periodId === 'string' && periodId.trim().length > 0 ? periodId.trim() : undefined;
   const normalizedMemberId =
     typeof memberId === 'string' && memberId.trim().length > 0 ? memberId.trim() : undefined;
+  const normalizedStartDate =
+    typeof startDate === 'string' && isValidIsoDate(startDate) ? startDate : undefined;
   const existingPeriod = normalizedPeriodId
     ? periods.find((p) => p.id === normalizedPeriodId) ?? null
     : null;
@@ -91,9 +97,10 @@ export default function LogScreen() {
           />
         ) : (
           <LogPeriodForm
-            key={existingPeriod?.id ?? `new-${normalizedMemberId ?? ''}`}
+            key={existingPeriod?.id ?? `new-${normalizedMemberId ?? ''}-${normalizedStartDate ?? ''}`}
             existingPeriod={existingPeriod}
             initialMemberId={normalizedMemberId}
+            initialStartDate={normalizedStartDate}
             onDismiss={handleDismiss}
             onSubmittingChange={setSubmitting}
             submitting={submitting}
@@ -250,12 +257,14 @@ function DateField({
 function LogPeriodForm({
   existingPeriod,
   initialMemberId,
+  initialStartDate,
   submitting,
   onSubmittingChange,
   onDismiss,
 }: {
   existingPeriod: ReturnType<typeof usePeriods>['periods'][number] | null;
   initialMemberId?: string;
+  initialStartDate?: string;
   submitting: boolean;
   onSubmittingChange: (next: boolean) => void;
   onDismiss: () => void;
@@ -273,9 +282,11 @@ function LogPeriodForm({
     '';
 
   const [selectedMemberId, setSelectedMemberId] = useState(defaultMemberId);
-  const [startDate, setStartDate] = useState(existingPeriod?.start_date ?? today);
+  const [startDate, setStartDate] = useState(existingPeriod?.start_date ?? initialStartDate ?? today);
   const [stillGoing, setStillGoing] = useState(existingPeriod ? existingPeriod.end_date === null : true);
-  const [endDate, setEndDate] = useState(existingPeriod?.end_date ?? today);
+  const [endDate, setEndDate] = useState(
+    existingPeriod?.end_date ?? (initialStartDate && initialStartDate > today ? initialStartDate : today),
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => () => onSubmittingChange(false), [onSubmittingChange]);
