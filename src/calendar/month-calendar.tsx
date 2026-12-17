@@ -8,6 +8,7 @@ import {
   formatDayTitle,
   formatMonthTitle,
   getMemberDayStatus,
+  householdCoverageEnd,
   type MemberDayStatus,
   type YearMonth,
 } from '@/calendar/month';
@@ -92,6 +93,7 @@ export function MonthCalendar({
   desktop: boolean;
 }) {
   const weeks = useMemo(() => {
+    const coverageEnd = householdCoverageEnd(members, periodsByMember, predictionsByMember);
     const days = buildMonthGrid(month).map((day) => {
       const statuses = members.map((m) =>
         getMemberDayStatus({
@@ -106,7 +108,8 @@ export function MonthCalendar({
       return {
         ...day,
         offDay,
-        free: isFreeDay(offDay, statuses),
+        // Past the household's stored estimates a period may be due, so nothing is called free.
+        free: isFreeDay(offDay, statuses) && (coverageEnd === null || day.date <= coverageEnd),
         marks: members.flatMap((m, i) => {
           const status = statuses[i];
           return status ? [{ member: m, kind: status.kind }] : [];

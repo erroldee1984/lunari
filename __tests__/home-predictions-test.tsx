@@ -153,6 +153,41 @@ const PREDICTIONS: Prediction[] = [
   },
 ];
 
+// The Predictor stores 4 cycles per member. Fixtures above hold cycle 1 for Lyn and Dani;
+// these add Carla's cycle 1 (from her ongoing Dec 3 period) and cycles 2–4 for everyone.
+function laterCycles(first: Prediction, cycleLength: number, count: number, fromIndex: number): Prediction[] {
+  return Array.from({ length: count }, (_, k) => {
+    const shift = (k + fromIndex - first.cycle_index) * cycleLength;
+    return {
+      ...first,
+      id: `${first.id.replace(/-\d+$/, '')}-${k + fromIndex}`,
+      cycle_index: k + fromIndex,
+      predicted_start: periodDates.shiftIsoDate(first.predicted_start, shift),
+      predicted_end: periodDates.shiftIsoDate(first.predicted_end, shift),
+      days_late: 0,
+    };
+  });
+}
+
+const CARLA_CYCLE_1: Prediction = {
+  ...PREDICTIONS[0],
+  id: 'pred-carla-1',
+  member_id: 'm-carla',
+  predicted_start: '2026-12-29',
+  predicted_end: '2027-01-02',
+  based_on_period_id: 'p-carla',
+};
+
+// Lyn: Dec 10–14, Jan 5–9, Jan 31–Feb 4, Feb 26–Mar 2. Dani (28-day): Dec 5–8, Jan 2–5,
+// Jan 30–Feb 2, Feb 27–Mar 2. Carla: Dec 29–Jan 2, Jan 24–28, Feb 19–23, Mar 17–21.
+const ALL_PREDICTIONS: Prediction[] = [
+  ...PREDICTIONS,
+  ...laterCycles(PREDICTIONS[0], 26, 3, 2),
+  ...laterCycles(PREDICTIONS[1], 28, 3, 2),
+  CARLA_CYCLE_1,
+  ...laterCycles(CARLA_CYCLE_1, 26, 3, 2),
+];
+
 function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {
     ...mockAuthState,
@@ -170,7 +205,7 @@ const defaultPeriodsState: PeriodsContextValue = {
 };
 
 const defaultPredictionsState: PredictionsContextValue = {
-  predictions: PREDICTIONS,
+  predictions: ALL_PREDICTIONS,
   loading: false,
   error: null,
   refreshPredictions: jest.fn(async () => {}),
@@ -539,6 +574,21 @@ describe('Holidays, custom days off and free days on the calendar', () => {
     );
   });
 
+  test('does not call days free past the end of stored estimates', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/' });
+    await screen.findByTestId('month-calendar-phone');
+    await fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Next month' }));
+    expect(screen.getByText('February 2027')).toBeTruthy();
+    // Lyn's and Dani's 4th stored estimates end Mar 2 with a buffer to Mar 3.
+    expect(cellStyle('2027-02-13').backgroundColor).toBe(BLUSH);
+    expect(cellStyle('2027-03-06').backgroundColor).toBeUndefined();
+
+    await renderRouter(APP, { initialUrl: '/day?date=2027-03-06' });
+    expect(await screen.findByText('Too far ahead to tell: estimates cover the next 4 cycles.')).toBeTruthy();
+  });
+
   test('underlines holidays and custom days off, but not plain weekends', async () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
     await renderRouter(APP, { initialUrl: '/' });
@@ -711,7 +761,8 @@ describe('Planner › Free days', () => {
       expect((await screen.findByRole('checkbox', { name })).props.accessibilityState?.checked).toBe(true);
     }
     const list = screen.getByTestId('planner-free-days');
-    // Worked from the fixtures: Dec 5–8 and 12–13 are blocked by someone's period, estimate or buffer.
+    // Worked by hand from the fixtures: Dec 5–8 and 12–13 are blocked by someone's period,
+    // estimate or buffer.
     expect(within(list).getAllByTestId(/^planner-free-day-/).map((row) => row.props.testID)).toEqual([
       'planner-free-day-2026-12-19',
       'planner-free-day-2026-12-20',
@@ -719,8 +770,9 @@ describe('Planner › Free days', () => {
       'planner-free-day-2026-12-25',
       'planner-free-day-2026-12-26',
       'planner-free-day-2026-12-27',
-      'planner-free-day-2027-01-02',
-      'planner-free-day-2027-01-03',
+      // Jan 2/3 are Carla's and Dani's estimates or buffers; Jan 9/10 are Lyn's.
+      'planner-free-day-2027-01-16',
+      'planner-free-day-2027-01-17',
     ]);
 
     const first = within(screen.getByTestId('planner-free-day-2026-12-19'));
@@ -728,7 +780,7 @@ describe('Planner › Free days', () => {
     expect(first.getByText('19')).toBeTruthy();
     expect(first.getByText('Saturday · Weekend')).toBeTruthy();
     expect(first.getByText('Everyone free · next day free too')).toBeTruthy();
-    expect(within(screen.getByTestId('planner-free-day-2026-12-22')).getByText('Tuesday · School break (added by Lyn)')).toBeTruthy();
+    expect(within(screen.getByTestId('planner-free-day-2026-12-22')).getByText('Tuesday · School break')).toBeTruthy();
     expect(within(screen.getByTestId('planner-free-day-2026-12-25')).getByText('Friday · Christmas Day')).toBeTruthy();
     expect(screen.getByText(/Based on estimates\./)).toBeTruthy();
   });

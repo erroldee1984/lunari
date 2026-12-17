@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
-import { formatDayTitle } from '@/calendar/month';
+import { dayParts } from '@/calendar/month';
 import { Screen } from '@/components/screen';
 import { useDaysOffIndex } from '@/days-off/use-days-off-index';
 import { groupByMember } from '@/household/group-by-member';
@@ -15,7 +15,6 @@ import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 const QUICK_PICKS = ['Swimming', 'Beach day', 'Hiking', 'Vacation'] as const;
-const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 type Mode = 'free' | 'vacation';
 
@@ -146,17 +145,16 @@ export default function PlannerScreen() {
               <Text style={styles.empty}>No free weekend or holiday days in the next 4 months.</Text>
             ) : (
               freeDays.map((day) => {
-                const [, month, dayOfMonth] = day.date.split('-').map(Number);
-                const weekday = formatDayTitle(day.date).split(',')[0];
+                const parts = dayParts(day.date);
                 return (
                   <View key={day.date} testID={`planner-free-day-${day.date}`} style={[styles.card, styles.freeDay]}>
                     <View style={styles.dateBox}>
-                      <Text style={styles.dateMonth}>{MONTHS_SHORT[month - 1]}</Text>
-                      <Text style={styles.dateDay}>{dayOfMonth}</Text>
+                      <Text style={styles.dateMonth}>{parts.month}</Text>
+                      <Text style={styles.dateDay}>{parts.day}</Text>
                     </View>
                     <View style={styles.what}>
                       <Text style={styles.whatTitle}>
-                        {weekday} · {day.offDay.label}
+                        <Text style={styles.whatWeekday}>{parts.weekday}</Text> · {day.label}
                       </Text>
                       <Text style={styles.whatSub}>
                         {whoFree} free{day.nextDayFreeToo ? ' · next day free too' : ''}
@@ -255,7 +253,8 @@ const styles = StyleSheet.create({
   dateMonth: { fontFamily: fonts.body.bold, fontSize: 10, textTransform: 'uppercase', color: colors.mutedPlum },
   dateDay: { fontFamily: fonts.display.extraBold, fontSize: 19, color: colors.berry },
   what: { flex: 1, minWidth: 0 },
-  whatTitle: { fontFamily: fonts.body.semiBold, fontSize: 13, color: colors.mutedPlum },
+  whatTitle: { fontFamily: fonts.body.regular, fontSize: 13, color: colors.mutedPlum },
+  whatWeekday: { fontFamily: fonts.body.bold },
   whatSub: { fontFamily: fonts.body.regular, fontSize: 11, color: colors.plumSoft, marginTop: 2 },
   empty: { fontFamily: fonts.body.regular, fontSize: 12, color: colors.plumSoft, paddingVertical: 6 },
 });

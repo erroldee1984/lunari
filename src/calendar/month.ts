@@ -139,6 +139,44 @@ export function getMemberDayStatus(params: {
   return null;
 }
 
+/**
+ * The last day a member's marks are known for: their last stored estimate plus its
+ * buffer (the Predictor stores 4 cycles). `null` means no limit: the member has no
+ * logged period, so nothing is ever predicted for them. A member with logged periods but
+ * no current estimate yet (stale or still recomputing) has no coverage at all.
+ */
+export function estimateCoverageEnd(periods: readonly Period[], predictions: readonly Prediction[]): string | null {
+  const latest = periods[0] ?? null;
+  if (latest === null) return null;
+  let end = '0000-01-01';
+  for (const p of predictions) {
+    if (!isPredictionCurrent(p, latest)) continue;
+    const bufferEnd = shiftIsoDate(p.predicted_end, p.buffer_after_days);
+    if (bufferEnd > end) end = bufferEnd;
+  }
+  return end;
+}
+
+/** The earliest coverage end across members; `null` when none of them limits it. */
+export function householdCoverageEnd(
+  members: readonly { id: string }[],
+  periodsByMember: ReadonlyMap<string, readonly Period[]>,
+  predictionsByMember: ReadonlyMap<string, readonly Prediction[]>,
+): string | null {
+  let limit: string | null = null;
+  for (const m of members) {
+    const end = estimateCoverageEnd(periodsByMember.get(m.id) ?? [], predictionsByMember.get(m.id) ?? []);
+    if (end !== null && (limit === null || end < limit)) limit = end;
+  }
+  return limit;
+}
+
+/** Short weekday and month names, e.g. { weekday: "Saturday", month: "Dec", day: 19 }. */
+export function dayParts(iso: string): { weekday: string; month: string; day: number } {
+  const [, m, d] = iso.split('-').map(Number);
+  return { weekday: WEEKDAY_NAMES[weekdayOf(iso)], month: MONTH_NAMES[m - 1].slice(0, 3), day: d };
+}
+
 export function describeMemberDayStatus(status: MemberDayStatus): string {
   if (status === null) return 'No period';
   switch (status.kind) {

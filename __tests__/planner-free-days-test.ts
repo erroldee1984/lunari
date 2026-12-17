@@ -67,12 +67,25 @@ const DAYS_OFF = buildDaysOffIndex(
   new Map(),
 );
 
-function run(included: Member[], overrides: Partial<Parameters<typeof findFreeDays>[0]> = {}) {
+// Four stored cycles, as the Predictor writes: estimates start Dec 19, Jan 14, Feb 9, Mar 7.
+const LYN_CYCLES: Prediction[] = [0, 1, 2, 3].map((k) => ({
+  ...LYN_PREDICTION,
+  id: `pred-lyn-${k + 1}`,
+  cycle_index: k + 1,
+  predicted_start: ['2026-12-19', '2027-01-14', '2027-02-09', '2027-03-07'][k],
+  predicted_end: ['2026-12-23', '2027-01-18', '2027-02-13', '2027-03-11'][k],
+}));
+
+function run(
+  included: Member[],
+  overrides: Partial<Parameters<typeof findFreeDays>[0]> = {},
+  lynPredictions: Prediction[] = LYN_CYCLES,
+) {
   return findFreeDays({
     today: '2026-12-17', // Thursday
     includedMembers: included,
     periodsByMember: new Map([['m-lyn', [LYN_PERIOD]]]),
-    predictionsByMember: new Map([['m-lyn', [LYN_PREDICTION]]]),
+    predictionsByMember: new Map([['m-lyn', lynPredictions]]),
     daysOff: DAYS_OFF,
     ...overrides,
   });
@@ -91,16 +104,16 @@ describe('findFreeDays', () => {
       '2027-01-03',
       '2027-01-09',
       '2027-01-10',
-      '2027-01-16',
+      '2027-01-23', // Jan 16/17 fall in Lyn's second estimate (Jan 14–18)
     ]);
-    expect(result[0].offDay.label).toBe('Christmas Day');
-    expect(result[1].offDay.label).toBe('Weekend');
+    expect(result[0].label).toBe('Christmas Day');
+    expect(result[1].label).toBe('Weekend');
   });
 
   test('only the selected members count', () => {
     const result = run([DANI]);
     expect(result.slice(0, 4).map((r) => r.date)).toEqual(['2026-12-19', '2026-12-20', '2026-12-22', '2026-12-25']);
-    expect(result[2].offDay.label).toBe('School break');
+    expect(result[2].label).toBe('School break');
   });
 
   test('flags when the next day is free too', () => {
@@ -134,5 +147,30 @@ describe('findFreeDays', () => {
 
   test('returns nothing when no member is selected', () => {
     expect(run([])).toEqual([]);
+  });
+});
+
+describe('estimate coverage', () => {
+  test('never lists a day past the end of an included member’s stored estimates', () => {
+    // Only one stored cycle for Lyn: estimate Dec 19–23, buffer to Dec 24. Past that,
+    // Lyn's next period is unknown, so no day can be called free for her.
+    const result = run([LYN, DANI], {}, [LYN_PREDICTION]);
+    expect(result.map((r) => r.date)).toEqual([]);
+    // Dani alone has no logged history, so nothing limits her.
+    expect(run([DANI], {}, [LYN_PREDICTION]).length).toBe(8);
+  });
+
+  test('stops after the last stored cycle plus its buffer', () => {
+    // Lyn's last stored estimate is Mar 7–11 with a buffer to Mar 12 (Friday), so the
+    // search ends there: Mar 13/14 are past her coverage even though they are a weekend.
+    // Feb 14 is her buffer day and Mar 6 the buffer before her Mar 7 estimate.
+    const result = findFreeDays({
+      today: '2027-02-20',
+      includedMembers: [LYN],
+      periodsByMember: new Map([['m-lyn', [LYN_PERIOD]]]),
+      predictionsByMember: new Map([['m-lyn', LYN_CYCLES]]),
+      daysOff: DAYS_OFF,
+    });
+    expect(result.map((r) => r.date)).toEqual(['2027-02-20', '2027-02-21', '2027-02-27', '2027-02-28']);
   });
 });
