@@ -56,6 +56,7 @@ jest.mock('@/periods/periods-context', () => ({
     refreshPeriods: jest.fn(async () => {}),
     createPeriod: jest.fn(),
     updatePeriod: jest.fn(),
+    deleteMyPeriodData: jest.fn(),
   }),
 }));
 
@@ -93,8 +94,10 @@ const APP = './src/app';
 describe('auth, onboarding, and settings flows', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(supabaseModule, 'getSupabase').mockReturnValue(null);
     mockAuthState.current = makeAuthState();
   });
+  afterEach(() => jest.restoreAllMocks());
 
   test('redirects signed-out users to Sign in with Google', async () => {
     await renderRouter(APP, { initialUrl: '/' });

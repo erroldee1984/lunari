@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { useAuth } from '@/auth/auth-context';
+import { deleteMyPeriods } from '@/data-rights/api';
 import { getSupabase } from '@/lib/supabase';
 import { createPeriodRow, fetchHouseholdPeriods, formatPeriodError, updatePeriodRow } from '@/periods/api';
 import { sortPeriodsNewestFirst } from '@/periods/dates';
@@ -22,12 +23,13 @@ export type PeriodsContextValue = {
   refreshPeriods: () => Promise<void>;
   createPeriod: (input: PeriodInput) => Promise<Period>;
   updatePeriod: (periodId: string, input: PeriodInput) => Promise<Period>;
+  deleteMyPeriodData: () => Promise<void>;
 };
 
 const PeriodsContext = createContext<PeriodsContextValue | null>(null);
 
 export function PeriodsProvider({ children }: { children: ReactNode }) {
-  const { status, household } = useAuth();
+  const { status, household, member } = useAuth();
   const householdId = status === 'ready' ? (household?.id ?? null) : null;
 
   const [state, setState] = useState<{
@@ -149,6 +151,24 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
     [mutatePeriod],
   );
 
+  const deleteMyPeriodData = useCallback(async () => {
+    const client = getSupabase();
+    if (!client || !householdId || !member || activeHouseholdIdRef.current !== householdId) {
+      throw new Error('No active household member.');
+    }
+    await deleteMyPeriods(client);
+    if (activeHouseholdIdRef.current !== householdId) return;
+
+    requestSeqRef.current += 1;
+    inFlightLoadSeqRef.current = null;
+    setState((prev) => prev.householdId === householdId ? {
+      ...prev,
+      periods: prev.periods.filter((period) => period.member_id !== member.id),
+      loading: false,
+    } : prev);
+    void loadPeriods(householdId);
+  }, [householdId, loadPeriods, member]);
+
   const value = useMemo<PeriodsContextValue>(() => {
     const active = householdId !== null && state.householdId === householdId;
     const awaitingInitialLoad =
@@ -160,8 +180,9 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
       refreshPeriods,
       createPeriod,
       updatePeriod,
+      deleteMyPeriodData,
     };
-  }, [householdId, state, refreshPeriods, createPeriod, updatePeriod]);
+  }, [householdId, state, refreshPeriods, createPeriod, updatePeriod, deleteMyPeriodData]);
 
   return <PeriodsContext.Provider value={value}>{children}</PeriodsContext.Provider>;
 }

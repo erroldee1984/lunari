@@ -181,14 +181,20 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- No active feature branch. Reminders (#10–#11) and data rights and backups (#13) are still pending.
+### Issue #13: Data rights and backups (implemented locally)
+
+- Branch `issue-13-data-rights-and-backups`. Settings › Your data provides member-scoped CSV export and deletion with confirmation. Web starts a CSV download. Android saves through the device's folder picker. Backup status shows the last success and flags a failure or overdue backup.
+- `supabase/migrations/20261218010000_data_rights_and_backups.sql` derives the caller from the session for export and deletion, and exposes backup timestamps to signed-in household members. The backup runner records results using the database connection.
+- `ops/backups/weekly-backup.yml` is a private-repository workflow template. It encrypts the `pg_dump` stream with age before uploading to a private S3 bucket. `docs/data-backups.md` describes activation, expiry and scratch recovery. The encrypted round trip passed on local PostgreSQL 17.12 with PostgreSQL 18.7 tools and synthetic data.
+- `npm run check` passed (17 suites / 150 tests). The Expo web export and all seven SQL suites passed. The workflow passed `actionlint`.
+- Both migrations (#12 and #13), private-repository and S3 setup, the first hosted backup/restore, and signed-in web/Android smoke tests are pending. Reminders (#10–#11) are also pending.
 
 ## Next Steps
 
 1. Owner smoke-tests the Home calendar, day panel, member colour picker, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
-2. Deploy the #12 migration with `npx supabase db push --remote`, then smoke-test day logs on web and Android. The next unblocked tickets are **#10 Reminder push notifications** and **#13 Data rights and backups**.
-3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
-4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
+2. Review #13 on `issue-13-data-rights-and-backups`. Deploy the pending migrations when authorized, then test day logs, export and deletion with a test household on web and Android. Activate and verify the private backup workflow using `docs/data-backups.md`.
+3. The next unstarted ticket is **#10 Reminder push notifications**, which unblocks #11.
+4. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
 ## Key Decisions
@@ -231,10 +237,10 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Reminders (#10–#11), export/deletion and weekly backups (#13) remain outstanding. Day logs (#12) are merged and await deployment and live verification.
+- Reminders (#10–#11) remain outstanding. Day logs (#12) are merged and await deployment and live verification. Data rights and backup workflow implementation (#13) awaits release and private-infrastructure setup.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
-- The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, data export/deletion, or weekly backups are implemented.
-- Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.
+- Production reminder scheduling/push delivery and AI prediction are still pending.
+- Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. The weekly backup workflow is ready to configure in the owner's private repository. The public source repository holds only the template and documentation.
 - Philippine special non-working holidays may be announced at short notice; custom days off are intended to cover these.
 - The brand pack's privacy recommendation conflicts with the user's full-sharing choice. This is a deliberate risk that should be visible in onboarding and revisited only with the owner's direction.
 - The GitHub repository was recorded as public. Do not commit secrets, OAuth credentials, Supabase connection strings, private backups, or generated APKs.

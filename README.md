@@ -27,7 +27,7 @@ npm run android    # Android (emulator or device)
 npm run check      # typecheck + lint + tests
 ```
 
-Code lives in `src/`: routes in `src/app/` (Expo Router), auth, household, period, prediction, predictor, calendar and days-off logic in `src/auth/`, `src/household/`, `src/periods/`, `src/predictions/`, `src/predictor/`, `src/calendar/`, `src/days-off/`, and `src/lib/`, the navigation shell in `src/shell/`, shared UI in `src/components/`, and brand tokens in `src/theme/`. Tests live in `__tests__/`.
+Code lives in `src/`: routes in `src/app/` (Expo Router), auth, household, period, prediction, predictor, calendar, days-off and data-rights logic in `src/auth/`, `src/household/`, `src/periods/`, `src/predictions/`, `src/predictor/`, `src/calendar/`, `src/days-off/`, `src/data-rights/`, and `src/lib/`, the navigation shell in `src/shell/`, shared UI in `src/components/`, and brand tokens in `src/theme/`. Tests live in `__tests__/`.
 
 ## Database
 
@@ -54,7 +54,8 @@ These steps need logins that can't live in the repository:
    The migrations enable the `http` and `pg_cron` extensions and schedule two jobs: a nightly predictions recompute and a yearly import of public holidays from `date.nager.at`. After the first push, import holidays once with **Settings › Days off › Refresh** (or `select private.import_holidays_all();` in the SQL editor).
 
    Enable the **Google** provider in Supabase Auth and add `lunari://auth/callback` and your web `/auth/callback` URL (for example `http://localhost:8081/auth/callback`) to the allowed redirect URLs.
-2. **Expo account.** Log in once on the machine that builds (`npx eas-cli@latest login`). The project is already registered (`app.json` holds its id).
+2. **Weekly backups.** Follow [docs/data-backups.md](docs/data-backups.md) to run the encrypted backup workflow from a private repository.
+3. **Expo account.** Log in once on the machine that builds (`npx eas-cli@latest login`). The project is already registered (`app.json` holds its id).
 
 ## Android builds (local for now)
 
