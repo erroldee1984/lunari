@@ -1,6 +1,6 @@
-import { shiftIsoDate } from '@/periods/dates';
+import { diffCalendarDays, shiftIsoDate } from '@/periods/dates';
 import type { Period } from '@/periods/types';
-import { diffCalendarDays, formatEstimateRange, isPredictionCurrent } from '@/predictions/status';
+import { formatEstimateRange, isPredictionCurrent } from '@/predictions/status';
 import type { Prediction } from '@/predictions/types';
 import { learnPeriodLength } from '@/predictor/fixed-cycle-v1';
 

@@ -24,6 +24,7 @@ export default function HomeScreen() {
   const desktop = useShellLayout() === 'desktop';
   const today = getTodayIsoDate();
   const [visibleMonth, setVisibleMonth] = useState(() => monthOf(today));
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 
@@ -58,7 +59,11 @@ export default function HomeScreen() {
         members={members}
         month={visibleMonth}
         onChangeMonth={(delta) => setVisibleMonth((current) => shiftMonth(current, delta))}
-        onSelectDay={(date) => router.push({ pathname: '/day', params: { date } })}
+        onSelectDay={(date) => {
+          setSelectedDate(date);
+          router.push({ pathname: '/day', params: { date } });
+        }}
+        selectedDate={selectedDate}
         periodsByMember={periodsByMember}
         predictionsByMember={predictionsByMember}
         today={today}

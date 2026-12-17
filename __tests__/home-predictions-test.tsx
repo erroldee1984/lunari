@@ -1,5 +1,6 @@
 import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
 import type { AuthContextValue } from '@/auth/auth-context';
 import * as periodDates from '@/periods/dates';
@@ -444,12 +445,25 @@ describe('Home month calendar and day details', () => {
     expect(await screen.findByTestId('month-calendar-desktop')).toBeTruthy();
   });
 
+  test('keeps the tapped day highlighted after the panel closes', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/' });
+
+    await fireEvent.press(await screen.findByTestId('calendar-day-2026-12-12'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
+
+    const cell = await screen.findByTestId('calendar-day-2026-12-12');
+    expect(StyleSheet.flatten(cell.props.style)).toEqual(
+      expect.objectContaining({ borderColor: '#C65F86', borderWidth: 2 }),
+    );
+  });
+
   test('uses larger cells on desktop', async () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
     await renderRouter(APP, { initialUrl: '/' });
 
     expect(await screen.findByTestId('month-calendar-desktop')).toBeTruthy();
     const cell = screen.getByTestId('calendar-day-2026-12-05');
-    expect(cell.props.style).toEqual(expect.objectContaining({ height: 84 }));
+    expect(StyleSheet.flatten(cell.props.style)).toEqual(expect.objectContaining({ height: 84 }));
   });
 });

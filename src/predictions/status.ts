@@ -1,16 +1,8 @@
 import type { Member } from '@/household/types';
-import { formatShortDate, shiftIsoDate } from '@/periods/dates';
+import { diffCalendarDays, formatShortDate, shiftIsoDate } from '@/periods/dates';
 import type { Period } from '@/periods/types';
 import type { Prediction } from '@/predictions/types';
 import { learnPeriodLength } from '@/predictor/fixed-cycle-v1';
-
-const DAY_MS = 86_400_000;
-
-export function diffCalendarDays(fromIso: string, toIso: string): number {
-  const [fy, fm, fd] = fromIso.split('-').map(Number);
-  const [ty, tm, td] = toIso.split('-').map(Number);
-  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / DAY_MS);
-}
 
 export function formatEstimateRange(startIso: string, endIso: string): string {
   const sameMonth = startIso.slice(0, 7) === endIso.slice(0, 7);

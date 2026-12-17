@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, type PressableStateCallbackType, StyleSheet, Text, View } from 'react-native';
 
 import {
   buildMonthGrid,
@@ -56,6 +56,7 @@ export function MonthCalendar({
   month,
   onChangeMonth,
   onSelectDay,
+  selectedDate,
   members,
   periodsByMember,
   predictionsByMember,
@@ -65,6 +66,7 @@ export function MonthCalendar({
   month: YearMonth;
   onChangeMonth: (delta: number) => void;
   onSelectDay: (date: string) => void;
+  selectedDate: string | null;
   members: readonly Member[];
   periodsByMember: ReadonlyMap<string, readonly Period[]>;
   predictionsByMember: ReadonlyMap<string, readonly Prediction[]>;
@@ -144,13 +146,16 @@ export function MonthCalendar({
                   accessibilityRole="button"
                   onPress={() => onSelectDay(day.date)}
                   testID={`calendar-day-${day.date}`}
-                  style={StyleSheet.flatten([
+                  // react-native-web adds `hovered` to the state on desktop web.
+                  style={(state: PressableStateCallbackType & { hovered?: boolean }) => [
                     styles.cell,
                     styles.day,
                     desktop ? styles.dayDesktop : styles.dayPhone,
                     !day.inMonth && styles.dayOutside,
+                    state.hovered && styles.dayHovered,
                     isToday && styles.dayToday,
-                  ])}
+                    day.date === selectedDate && styles.daySelected,
+                  ]}
                 >
                   <Text style={[styles.dayNumber, desktop && styles.dayNumberDesktop]}>{dayNumber}</Text>
                   <View style={[styles.dots, desktop ? styles.dotsDesktop : styles.dotsPhone]}>
@@ -261,7 +266,9 @@ const styles = StyleSheet.create({
   dayPhone: { height: 48, alignItems: 'center', paddingTop: 5 },
   dayDesktop: { height: 84, alignItems: 'flex-start', paddingVertical: 6, paddingHorizontal: 8 },
   dayOutside: { opacity: 0.3 },
+  dayHovered: { borderColor: colors.dustyRose },
   dayToday: { borderColor: colors.berry },
+  daySelected: { borderColor: colors.berry, borderWidth: 2 },
   dayNumber: { fontFamily: fonts.body.semiBold, fontSize: 13, color: colors.mutedPlum },
   dayNumberDesktop: { fontSize: 14 },
   dots: { flexDirection: 'row', flexWrap: 'wrap' },
