@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-17):** Issues #1–#4 are merged and closed on GitHub (#2–#4 were closed manually on 2026-12-17 because their PR merges had not closed them). Issue #5 (Month calendar with member dots and day details) is implemented and committed on the local branch `issue-5-month-calendar` (not pushed; awaiting the owner's `/no-mistakes` run). `npm run check` passes (13 suites / 90 tests). No new Supabase migrations were needed.
+**Current state (2026-12-17):** Issues #1–#5 are merged into `main` and closed on GitHub. #2–#5 were closed by hand because their PR merges did not close them. Issue #5 (month calendar) merged via PR #21 (`4a446d3`), and its local branch was deleted. No Supabase migrations were added for #5. Ready to start the next unblocked ticket (#7 Holidays/free days, #6 Member colours, #10 Reminders, or #12 Day logs) on a new feature branch from `main`.
 
 ## Completed
 
@@ -101,8 +101,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `src/predictions/` (`types.ts`, `api.ts`, `status.ts`, `predictions-context.tsx`): read-only `public.predictions` context and pure card status formatter (UI never computes prediction dates).
 - `src/app/(tabs)/index.tsx` + `src/app/(tabs)/settings.tsx`: Home member cards (phone column, desktop 4-column row matching `docs/lunari-visual.html`) with `Log start` / `Log end` / `Edit`, plus Settings › Cycle lengths steppers for all household members.
 
-### Issue #5: Month calendar and day details (committed locally, not yet merged)
-- Branch `issue-5-month-calendar` (commits `dbf94a4` + review fixes).
+### Issue #5: Month calendar and day details (merged)
+- PR #21 merged into `main` (`4a446d3`); issue #5 closed. The no-mistakes Test step was an owner-approved exception: Jest passed, but the calendar has not been run in a live signed-in app, so it still needs an owner smoke test on web and Android.
 - `src/calendar/month.ts` + `__tests__/calendar-month-test.ts`: pure Sunday-first month grid, month navigation/titles, and per-member day status (`logged` / `predicted` / `buffer` / none) from logged periods and active, current `predictions` rows (buffers from `buffer_before_days` / `buffer_after_days`); logged wins over estimates, estimates over buffers.
 - `src/calendar/month-calendar.tsx`: calendar card at the top of Home: fixed equal-width columns (`flexBasis: 0`, `minWidth: 0`), fixed cell heights (48px phone / 84px desktop), filled / hollow / dashed member-colour dots, Berry today outline, Dusty Rose hover border (web), Berry selected-day outline, month navigation, and Logged / Estimate / Buffer day legend plus member colour key.
 - `src/app/day.tsx` (registered as a transparent modal in `_layout.tsx`): day detail panel (bottom sheet on phone, centred dialog on desktop) with Weekend/Weekday, each member's status in prototype wording, *Log period on this day* (replaces the panel with `/log?startDate=…`) and Close.
@@ -112,12 +112,12 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- Issue #5 is complete on local branch `issue-5-month-calendar`; the owner runs `/no-mistakes` to validate, push and open the PR. After merge: switch to `main`, pull, delete the branch, and close #5 if the merge does not.
+- None currently active on a feature branch (`main` is at `4a446d3` with Issues #1–#5 merged).
 - Remaining core product features (member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Owner: run `/no-mistakes` on `issue-5-month-calendar` and smoke-test the calendar on web and Android.
+1. Owner: smoke-test the Home month calendar and day panel on web and Android.
 2. Start the next unblocked ticket (**#7 Holidays, custom days off, and free days on the calendar**, now unblocked by #5; **#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
