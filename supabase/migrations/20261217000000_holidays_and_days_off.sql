@@ -10,25 +10,11 @@
 --   * Custom days off belong to one household; any member can add (date + label) or
 --     remove them, and each records who added it.
 
-create extension if not exists http with schema extensions;
+-- The http extension lives in the `private` schema, which anon/authenticated cannot
+-- use, so client roles can never reach its functions (no SSRF via the Data API); only
+-- the SECURITY DEFINER import functions below make outbound requests.
+create extension if not exists http with schema private;
 create extension if not exists pg_cron with schema pg_catalog;
-
--- Only SECURITY DEFINER import functions below may make outbound requests:
--- revoke the http extension's functions from client roles (no SSRF via the Data API).
-do $$
-declare
-  v_fn regprocedure;
-begin
-  for v_fn in
-    select p.oid::regprocedure
-    from pg_proc p
-    join pg_depend d on d.objid = p.oid and d.deptype = 'e'
-    join pg_extension e on e.oid = d.refobjid and e.extname = 'http'
-  loop
-    execute format('revoke all on function %s from public, anon, authenticated', v_fn);
-  end loop;
-end;
-$$;
 
 -- ---------------------------------------------------------------------------
 -- Holidays: shared reference data, readable by every signed-in member.
@@ -123,13 +109,13 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_response extensions.http_response;
+  v_response private.http_response;
 begin
   if p_country !~ '^[A-Z]{2}$' or p_year < 2000 or p_year > 2100 then
     raise exception 'holiday_import_invalid: % %', p_country, p_year using errcode = '22023';
   end if;
 
-  v_response := extensions.http_get(
+  v_response := private.http_get(
     format('https://date.nager.at/api/v3/PublicHolidays/%s/%s', p_year, p_country)
   );
 

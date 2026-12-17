@@ -127,9 +127,10 @@ begin
     join pg_depend d on d.objid = p.oid and d.deptype = 'e'
     join pg_extension e on e.oid = d.refobjid and e.extname = 'http'
   loop
-    if has_function_privilege('authenticated', v_http_fn, 'execute')
-       or has_function_privilege('anon', v_http_fn, 'execute') then
-      raise exception 'Expected % to be revoked from client roles', v_http_fn;
+    if has_schema_privilege('authenticated', 'private', 'usage')
+       or has_schema_privilege('anon', 'private', 'usage')
+       or (select pronamespace::regnamespace::text from pg_proc where oid = v_http_fn) <> 'private' then
+      raise exception 'Expected % to be unreachable by client roles', v_http_fn;
     end if;
   end loop;
 

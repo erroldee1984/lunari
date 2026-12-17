@@ -115,7 +115,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 ### Issue #7: Holidays, custom days off, and free days (committed locally, not yet merged)
 - Branch `issue-7-holidays-free-days`.
 - `supabase/migrations/20261217000000_holidays_and_days_off.sql`:
-  - Installs the `http` and `pg_cron` extensions. The `http` functions are revoked from `public`, `anon` and `authenticated`.
+  - Installs the `http` and `pg_cron` extensions. `http` is installed in the `private` schema, which client roles cannot use.
   - `public.holidays(country, date, name, source, imported_at)` is readable by any signed-in member and has no client writes.
   - `private.import_holidays_payload` upserts one year idempotently, removes holidays Nager.Date no longer lists for that country and year, and raises on an empty payload without changing anything.
   - `private.import_holidays` fetches `date.nager.at/api/v3/PublicHolidays/{year}/{country}`. `import_holidays_for_country` covers the current and next year (Asia/Manila calendar), importing each year in its own subtransaction and raising only if both fail. `import_holidays_all` covers every household country plus PH, isolating per-country failures.
