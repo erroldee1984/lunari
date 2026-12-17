@@ -3,9 +3,11 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { buildDaysOffIndex } from '@/calendar/days-off';
 import { MonthCalendar } from '@/calendar/month-calendar';
 import { monthOf, shiftMonth } from '@/calendar/month';
 import { Screen } from '@/components/screen';
+import { useDaysOff } from '@/days-off/days-off-context';
 import { getTodayIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import type { Period } from '@/periods/types';
@@ -26,7 +28,14 @@ export default function HomeScreen() {
   const [visibleMonth, setVisibleMonth] = useState(() => monthOf(today));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
+  const { holidays, customDaysOff } = useDaysOff();
+
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
+
+  const daysOff = useMemo(
+    () => buildDaysOffIndex(holidays, customDaysOff, new Map(members.map((m) => [m.id, m.display_name]))),
+    [holidays, customDaysOff, members],
+  );
 
   const periodsByMember = useMemo(() => {
     const map = new Map<string, Period[]>();
@@ -64,6 +73,7 @@ export default function HomeScreen() {
           router.push({ pathname: '/day', params: { date } });
         }}
         selectedDate={selectedDate}
+        daysOff={daysOff}
         periodsByMember={periodsByMember}
         predictionsByMember={predictionsByMember}
         today={today}

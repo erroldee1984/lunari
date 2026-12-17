@@ -58,6 +58,21 @@ jest.mock('@/periods/periods-context', () => ({
   }),
 }));
 
+jest.mock('@/days-off/days-off-context', () => ({
+  DaysOffProvider: ({ children }: { children: ReactNode }) => children,
+  useDaysOff: () => ({
+    country: 'PH',
+    holidays: [],
+    customDaysOff: [],
+    loading: false,
+    error: null,
+    reloadDaysOff: jest.fn(),
+    refreshHolidays: jest.fn(),
+    addCustomDayOff: jest.fn(),
+    removeCustomDayOff: jest.fn(),
+  }),
+}));
+
 jest.mock('@/predictions/predictions-context', () => ({
   PredictionsProvider: ({ children }: { children: ReactNode }) => children,
   usePredictions: () => ({

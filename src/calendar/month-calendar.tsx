@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
-import { Pressable, type PressableStateCallbackType, StyleSheet, Text, View } from 'react-native';
+import { createElement, useMemo } from 'react';
+import { Platform, Pressable, type PressableStateCallbackType, StyleSheet, Text, View } from 'react-native';
+
+import { getOffDay, isFreeDay, type DaysOffIndex } from '@/calendar/days-off';
 
 import {
   buildMonthGrid,
@@ -49,6 +51,20 @@ export function CalendarDot({
 }
 
 /**
+ * Holiday or day-off name inside a desktop cell: at most two lines, trimmed after that,
+ * with the full name on hover (web `title`), so the cell never grows.
+ */
+function DayName({ name }: { name: string }) {
+  const text = (
+    <Text numberOfLines={2} style={styles.dayName}>
+      {name}
+    </Text>
+  );
+  if (Platform.OS !== 'web') return text;
+  return createElement('div', { title: name, style: { width: '100%', minWidth: 0 } }, text);
+}
+
+/**
  * Shared household month calendar (docs/lunari-design.md Q19). Columns are fixed and
  * equal width, and cells have a fixed height, so content never resizes the calendar.
  */
@@ -60,6 +76,7 @@ export function MonthCalendar({
   members,
   periodsByMember,
   predictionsByMember,
+  daysOff,
   today,
   desktop,
 }: {
@@ -70,27 +87,36 @@ export function MonthCalendar({
   members: readonly Member[];
   periodsByMember: ReadonlyMap<string, readonly Period[]>;
   predictionsByMember: ReadonlyMap<string, readonly Prediction[]>;
+  daysOff: DaysOffIndex;
   today: string;
   desktop: boolean;
 }) {
   const weeks = useMemo(() => {
-    const days = buildMonthGrid(month).map((day) => ({
-      ...day,
-      marks: members.flatMap((m) => {
-        const status = getMemberDayStatus({
+    const days = buildMonthGrid(month).map((day) => {
+      const statuses = members.map((m) =>
+        getMemberDayStatus({
           periods: periodsByMember.get(m.id) ?? [],
           predictions: predictionsByMember.get(m.id) ?? [],
           periodLengthOverride: m.period_length_override,
           date: day.date,
           today,
-        });
-        return status ? [{ member: m, kind: status.kind }] : [];
-      }),
-    }));
+        }),
+      );
+      const offDay = getOffDay(day.date, daysOff);
+      return {
+        ...day,
+        offDay,
+        free: isFreeDay(offDay, statuses),
+        marks: members.flatMap((m, i) => {
+          const status = statuses[i];
+          return status ? [{ member: m, kind: status.kind }] : [];
+        }),
+      };
+    });
     const rows: (typeof days)[] = [];
     for (let i = 0; i < days.length; i += 7) rows.push(days.slice(i, i + 7));
     return rows;
-  }, [month, members, periodsByMember, predictionsByMember, today]);
+  }, [month, members, periodsByMember, predictionsByMember, daysOff, today]);
 
   const dotSize = desktop ? 10 : 8;
 
@@ -132,9 +158,13 @@ export function MonthCalendar({
             {week.map((day) => {
               const isToday = day.date === today;
               const dayNumber = Number(day.date.slice(8, 10));
+              const named = (day.offDay?.names.length ?? 0) > 0;
+              const cellName = day.offDay?.names.join(' · ') ?? '';
               const label = [
                 formatDayTitle(day.date),
                 isToday ? 'today' : null,
+                named ? cellName : null,
+                day.free ? 'free day for everyone' : null,
                 ...day.marks.map((mark) => `${mark.member.display_name}: ${KIND_LABEL[mark.kind]}`),
               ]
                 .filter(Boolean)
@@ -152,12 +182,23 @@ export function MonthCalendar({
                     styles.day,
                     desktop ? styles.dayDesktop : styles.dayPhone,
                     !day.inMonth && styles.dayOutside,
+                    day.free && styles.dayFree,
                     state.hovered && styles.dayHovered,
                     isToday && styles.dayToday,
                     day.date === selectedDate && styles.daySelected,
                   ]}
                 >
-                  <Text style={[styles.dayNumber, desktop && styles.dayNumberDesktop]}>{dayNumber}</Text>
+                  <Text
+                    style={[
+                      styles.dayNumber,
+                      desktop && styles.dayNumberDesktop,
+                      day.free && styles.dayNumberFree,
+                      named && styles.dayNumberOff,
+                    ]}
+                  >
+                    {dayNumber}
+                  </Text>
+                  {desktop && named ? <DayName name={cellName} /> : null}
                   <View style={[styles.dots, desktop ? styles.dotsDesktop : styles.dotsPhone]}>
                     {day.marks.map((mark) => (
                       <CalendarDot
@@ -189,6 +230,10 @@ export function MonthCalendar({
           <View style={styles.legendItem}>
             <CalendarDot color={colors.mutedPlum} kind="buffer" />
             <Text style={styles.legendText}>Buffer day</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={styles.freeSwatch} />
+            <Text style={styles.legendText}>Free day for everyone</Text>
           </View>
         </View>
         <View style={styles.who}>
@@ -266,11 +311,33 @@ const styles = StyleSheet.create({
   dayPhone: { height: 48, alignItems: 'center', paddingTop: 5 },
   dayDesktop: { height: 84, alignItems: 'flex-start', paddingVertical: 6, paddingHorizontal: 8 },
   dayOutside: { opacity: 0.3 },
+  dayFree: { backgroundColor: colors.blush },
   dayHovered: { borderColor: colors.dustyRose },
   dayToday: { borderColor: colors.berry },
   daySelected: { borderColor: colors.berry, borderWidth: 2 },
   dayNumber: { fontFamily: fonts.body.semiBold, fontSize: 13, color: colors.mutedPlum },
   dayNumberDesktop: { fontSize: 14 },
+  dayNumberFree: { color: colors.berry },
+  dayNumberOff: {
+    textDecorationLine: 'underline',
+    textDecorationColor: colors.dustyRose,
+  },
+  dayName: {
+    width: '100%',
+    marginTop: 3,
+    fontFamily: fonts.body.regular,
+    fontSize: 10,
+    lineHeight: 12.5,
+    color: colors.berry,
+  },
+  freeSwatch: {
+    width: 14,
+    height: 14,
+    borderRadius: 4,
+    backgroundColor: colors.blush,
+    borderWidth: 1,
+    borderColor: colors.dustyRose,
+  },
   dots: { flexDirection: 'row', flexWrap: 'wrap' },
   dotsPhone: { gap: 2, marginTop: 5, justifyContent: 'center', maxWidth: 36 },
   dotsDesktop: { gap: 4, marginTop: 'auto', marginBottom: 4, justifyContent: 'flex-start' },
