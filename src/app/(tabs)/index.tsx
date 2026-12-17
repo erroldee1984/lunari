@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
-import { EmptyState, Screen } from '@/components/screen';
+import { MonthCalendar } from '@/calendar/month-calendar';
+import { monthOf, shiftMonth } from '@/calendar/month';
+import { Screen } from '@/components/screen';
 import { getTodayIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import type { Period } from '@/periods/types';
@@ -21,6 +23,8 @@ export default function HomeScreen() {
     usePredictions();
   const desktop = useShellLayout() === 'desktop';
   const today = getTodayIsoDate();
+  const [visibleMonth, setVisibleMonth] = useState(() => monthOf(today));
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 
@@ -50,10 +54,19 @@ export default function HomeScreen() {
 
   return (
     <Screen title="Home" subtitle={subtitle}>
-      <EmptyState
-        icon="calendar-outline"
-        title="Shared month calendar is up next"
-        body="Everyone's logged periods, estimates, buffer days and free days will appear here at the top of Home."
+      <MonthCalendar
+        desktop={desktop}
+        members={members}
+        month={visibleMonth}
+        onChangeMonth={(delta) => setVisibleMonth((current) => shiftMonth(current, delta))}
+        onSelectDay={(date) => {
+          setSelectedDate(date);
+          router.push({ pathname: '/day', params: { date } });
+        }}
+        selectedDate={selectedDate}
+        periodsByMember={periodsByMember}
+        predictionsByMember={predictionsByMember}
+        today={today}
       />
 
       <Text accessibilityRole="header" style={styles.sectionTitle}>

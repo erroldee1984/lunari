@@ -1,5 +1,6 @@
-import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
+import { StyleSheet } from 'react-native';
 
 import type { AuthContextValue } from '@/auth/auth-context';
 import * as periodDates from '@/periods/dates';
@@ -354,5 +355,115 @@ describe('Home member cards and Settings cycle lengths', () => {
       resolveDani();
     });
     expect(screen.getByRole('button', { name: "Increase Dani's cycle length" }).props.accessibilityState?.disabled).toBe(false);
+  });
+});
+
+describe('Home month calendar and day details', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCurrentAuthState.current = makeAuthState();
+    mockCurrentPeriodsState.current = defaultPeriodsState;
+    mockCurrentPredictionsState.current = defaultPredictionsState;
+    jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('renders the current month above the member cards with a dot per member and a legend', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/' });
+
+    const calendar = await screen.findByTestId('month-calendar-phone');
+    expect(within(calendar).getByText('December 2026')).toBeTruthy();
+
+    // Calendar comes first on Home, member cards below.
+    const json = JSON.stringify(screen.toJSON());
+    expect(json.indexOf('month-calendar-phone')).toBeLessThan(json.indexOf('member-cards-phone'));
+
+    const today = screen.getByTestId('calendar-day-2026-12-05');
+    expect(today.props.accessibilityLabel).toMatch(/^Saturday, December 5, today/);
+    // Carla: ongoing logged; Dani: overdue estimate held at today.
+    expect(within(today).getByTestId('calendar-dot-m-carla-logged')).toBeTruthy();
+    expect(within(today).getByTestId('calendar-dot-m-dani-predicted')).toBeTruthy();
+    expect(within(today).queryByTestId(/calendar-dot-m-lyn/)).toBeNull();
+
+    const dec9 = screen.getByTestId('calendar-day-2026-12-09');
+    expect(within(dec9).getByTestId('calendar-dot-m-lyn-buffer')).toBeTruthy();
+    expect(within(dec9).getByTestId('calendar-dot-m-dani-buffer')).toBeTruthy();
+    expect(within(screen.getByTestId('calendar-day-2026-12-12')).getByTestId('calendar-dot-m-lyn-predicted')).toBeTruthy();
+
+    const legend = screen.getByTestId('calendar-legend');
+    for (const label of ['Logged', 'Estimate', 'Buffer day', 'Lyn', 'Carla', 'Dani']) {
+      expect(within(legend).getByText(label)).toBeTruthy();
+    }
+  });
+
+  test('navigates between months', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Next month' }));
+    expect(screen.getByText('January 2027')).toBeTruthy();
+    expect(screen.queryByTestId('calendar-day-2027-01-15')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous month' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous month' }));
+    expect(screen.getByText('November 2026')).toBeTruthy();
+    expect(within(screen.getByTestId('calendar-day-2026-11-15')).getByTestId('calendar-dot-m-lyn-logged')).toBeTruthy();
+  });
+
+  test('tapping a day lists every member status and logs a period starting that day', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/' });
+
+    await fireEvent.press(await screen.findByTestId('calendar-day-2026-12-12'));
+
+    expect(await screen.findByRole('header', { name: 'Saturday, December 12' })).toBeTruthy();
+    expect(screen.getByTestId('day-bottom-sheet')).toBeTruthy();
+    expect(screen.getByText('Weekend')).toBeTruthy();
+    expect(within(screen.getByTestId('day-status-m-lyn')).getByText('Estimated period (Dec 10–14)')).toBeTruthy();
+    expect(within(screen.getByTestId('day-status-m-carla')).getByText('No period')).toBeTruthy();
+    expect(within(screen.getByTestId('day-status-m-dani')).getByText('No period')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Log period on this day' }));
+    expect(await screen.findByRole('header', { name: 'Log a period' })).toBeTruthy();
+    expect(screen.getByLabelText('Start date').props.value).toBe('2026-12-12');
+  });
+
+  test('day details show logged day numbers for an ongoing period', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/day?date=2026-12-04' });
+
+    expect(await screen.findByTestId('day-dialog')).toBeTruthy();
+    expect(screen.getByText('Weekday')).toBeTruthy();
+    expect(within(screen.getByTestId('day-status-m-carla')).getByText('Logged period · day 2 (ongoing)')).toBeTruthy();
+    expect(within(screen.getByTestId('day-status-m-dani')).getByText('Buffer day next to an estimate')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByTestId('month-calendar-desktop')).toBeTruthy();
+  });
+
+  test('keeps the tapped day highlighted after the panel closes', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/' });
+
+    await fireEvent.press(await screen.findByTestId('calendar-day-2026-12-12'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
+
+    const cell = await screen.findByTestId('calendar-day-2026-12-12');
+    expect(StyleSheet.flatten(cell.props.style)).toEqual(
+      expect.objectContaining({ borderColor: '#C65F86', borderWidth: 2 }),
+    );
+  });
+
+  test('uses larger cells on desktop', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByTestId('month-calendar-desktop')).toBeTruthy();
+    const cell = screen.getByTestId('calendar-day-2026-12-05');
+    expect(StyleSheet.flatten(cell.props.style)).toEqual(expect.objectContaining({ height: 84 }));
   });
 });

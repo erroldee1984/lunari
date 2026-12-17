@@ -36,6 +36,13 @@ export function shiftIsoDate(iso: string, deltaDays: number): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Whole calendar days from `fromIso` to `toIso` (negative when `toIso` is earlier). */
+export function diffCalendarDays(fromIso: string, toIso: string): number {
+  const [fy, fm, fd] = fromIso.split('-').map(Number);
+  const [ty, tm, td] = toIso.split('-').map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
+}
+
 export function computePeriodLengthDays(startDate: string, endDate: string | null): number | null {
   if (!endDate) return null;
   if (!isValidIsoDate(startDate) || !isValidIsoDate(endDate)) return null;
