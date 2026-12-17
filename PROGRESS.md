@@ -26,6 +26,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 **Current state (2026-12-18):** Issues #1–#9 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. #9 (Planner: vacation finder) merged via PR #24 (`59358b6`); it needed no migration, and its branches (local and remote) were deleted. #6 (Member colours) merged via PR #25 (`6ac28fe`); it needed no migration (the schema already enforced it; a new SQL test proves it), and its branches (local and remote) were deleted. `npm run check` passes (17 suites / 148 tests).
 
+**Issue #12** merged via PR #26 (`5179563`) and is closed. CI passed on the feature branch (17 Jest suites / 149 tests). The seventh migration, for day logs, is pending production deployment.
+
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
 ## Completed
@@ -169,20 +171,22 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `src/components/modal-panel.tsx`: the shared sheet/dialog shell, now used by the log, day and colour panels.
 - `colors.error` (`#B4234F`) is a UI shade in `tokens.ts`, replacing the literal copied across 8 screens.
 
-## In Progress
+### Issue #12: Day logs (merged)
 
-### Issue #12: Day logs (implemented locally)
-
-- Branch `issue-12-day-logs`. Reminders (#10–#11) and export/deletion/backups (#13) are still pending.
+- PR #26 merged into `main` (`5179563`) and closed #12 automatically. No-mistakes Review passed, Test exercised the UI test and ran database tests on local Postgres, and GitHub CI passed. Housekeeping lint could not run without dependencies in its checkout. Typecheck and lint passed locally and in CI.
 - `supabase/migrations/20261218000000_day_logs.sql`: household-scoped `period_days` and `period_symptoms`, and an atomic `save_period` RPC for dates, daily flow, symptoms and note. Date-only edits still work and remove flow outside the revised period.
 - `src/app/log.tsx` and `src/periods/day-log-fields.tsx`: optional daily flow, symptom chips, note, and a household visibility hint. Ongoing periods show elapsed days and keep previously recorded dates editable. Longer ranges reveal additional flow controls in batches of 10. The form sends only changed detail fields.
 - `src/app/(tabs)/history.tsx` shows dated flow entries, symptoms and the note. The Predictor Edge Function loads all three in its history input. Fixed cycle v1 still uses period dates for its calculation.
-- `__tests__/periods-flow-test.tsx` and `supabase/tests/rls_day_logs.sql` cover editing, clearing, date-only saves, rollback, and household isolation. Database verification used the existing PGlite harness with auth, HTTP and cron stubs. The migration is pending deployment and a signed-in web/Android smoke test.
+- `__tests__/periods-flow-test.tsx` and `supabase/tests/rls_day_logs.sql` cover editing, clearing, date-only saves, rollback, and household isolation. Local implementation checks also ran all six SQL suites in PGlite. The migration is pending deployment and a signed-in web/Android smoke test.
+
+## In Progress
+
+- No active feature branch. Reminders (#10–#11) and data rights and backups (#13) are still pending.
 
 ## Next Steps
 
 1. Owner smoke-tests the Home calendar, day panel, member colour picker, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
-2. Review #12 on `issue-12-day-logs`. The next unstarted ticket is **#10 Reminder push notifications**.
+2. Deploy the #12 migration with `npx supabase db push --remote`, then smoke-test day logs on web and Android. The next unblocked tickets are **#10 Reminder push notifications** and **#13 Data rights and backups**.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
@@ -227,7 +231,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Reminders (#10–#11), export/deletion and weekly backups (#13) remain outstanding. Day logs (#12) are implemented locally and await deployment and live verification.
+- Reminders (#10–#11), export/deletion and weekly backups (#13) remain outstanding. Day logs (#12) are merged and await deployment and live verification.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.
