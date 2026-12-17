@@ -145,7 +145,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - Member checkbox chips, everyone by default.
   - Free-day rows: month/day box, bold weekday · label, "Everyone free" or names, "next day free too".
   - Empty states for nobody selected and for no free day; "Based on estimates" hint.
-  - Free days / Vacation finder switch as in the prototype; the Vacation finder tab says it is coming (#9).
+  - Free days / Vacation finder switch as in the prototype; the Vacation finder tab was a placeholder until #9.
   - Desktop: 360px Plan column on the left, results on the right.
 - Calendar and day panel now use the same coverage rule. Days past the household's stored estimates are never shaded free; the panel says "Too far ahead to tell: estimates cover the next 4 cycles."
 - Shared helpers: `src/household/group-by-member.ts` and `src/days-off/use-days-off-index.ts` (Home uses both). `dayParts` is in `src/calendar/month.ts`.
@@ -212,9 +212,9 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 ## Known Issues
 
 - Code-review follow-up (not done): `src/app/day.tsx` copies the sheet/dialog shell styles and close helper from `src/app/log.tsx`; consider extracting a shared modal-panel component when a third panel arrives (e.g. member colour picker in #6).
-- Core product features beyond auth, households, period logging, Predictor v1/member cards, the month calendar, holidays/free days and Planner free days (#6, #9–#13: member colour picker, vacation finder, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
+- Core product features beyond auth, households, period logging, Predictor v1/member cards, the month calendar, holidays/free days, Planner free days and the vacation finder (#6, #10–#13: member colour picker, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
-- The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, vacation ranking, data export/deletion, or weekly backups are implemented.
+- The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.
 - Philippine special non-working holidays may be announced at short notice; custom days off are intended to cover these.
 - The brand pack's privacy recommendation conflicts with the user's full-sharing choice. This is a deliberate risk that should be visible in onboarding and revisited only with the owner's direction.
