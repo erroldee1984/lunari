@@ -41,7 +41,7 @@ jobs:
       - name: Encrypt and upload the archive
         id: upload
         env:
-          PGDATABASE: ${{ secrets.LUNARI_BACKUP_DATABASE_URL }}
+          BACKUP_DB_URL: ${{ secrets.LUNARI_BACKUP_DATABASE_URL }}
           PGCONNECT_TIMEOUT: '15'
           PGSSLMODE: verify-full
           PGSSLROOTCERT: system
@@ -66,15 +66,15 @@ jobs:
       - name: Record backup status in Lunari
         if: always()
         env:
-          PGDATABASE: ${{ secrets.LUNARI_BACKUP_DATABASE_URL }}
+          BACKUP_DB_URL: ${{ secrets.LUNARI_BACKUP_DATABASE_URL }}
           PGCONNECT_TIMEOUT: '15'
           PGSSLMODE: verify-full
           PGSSLROOTCERT: system
           UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
         run: |
-          : "${PGDATABASE:?Set the backup database secret}"
-          if [[ "$UPLOAD_OUTCOME" = success ]]; then
-            psql -Xq --no-password -v ON_ERROR_STOP=1 -c 'select private.record_backup_result(true)'
-          else
-            psql -Xq --no-password -v ON_ERROR_STOP=1 -c 'select private.record_backup_result(false)'
-          fi
+          : "${BACKUP_DB_URL:?Set the backup database secret}"
+          succeeded=false
+          if [[ "$UPLOAD_OUTCOME" = success ]]; then succeeded=true; fi
+          psql -Xq --no-password --dbname="$BACKUP_DB_URL" -v ON_ERROR_STOP=1 -v succeeded="$succeeded" <<'SQL'
+          select private.record_backup_result(:'succeeded'::boolean);
+          SQL

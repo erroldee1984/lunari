@@ -186,6 +186,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - Branch `issue-13-data-rights-and-backups`. Settings › Your data provides member-scoped CSV export and deletion with confirmation. Web starts a CSV download. Android saves through the device's folder picker. Backup status shows the last success and flags a failure or overdue backup.
 - `supabase/migrations/20261218010000_data_rights_and_backups.sql` derives the caller from the session for export and deletion, and exposes backup timestamps to signed-in household members. The backup runner records results using the database connection.
 - `ops/backups/weekly-backup.yml` is a private-repository workflow template. It encrypts the `pg_dump` stream with age before uploading to a private S3 bucket. `docs/data-backups.md` describes activation, expiry and scratch recovery. The encrypted round trip passed on local PostgreSQL 17.12 with PostgreSQL 18.7 tools and synthetic data.
+- `npm run check` passed (17 suites / 150 tests). The Expo web export and all seven SQL suites passed. The workflow passed `actionlint`.
 - Both migrations (#12 and #13), private-repository and S3 setup, the first hosted backup/restore, and signed-in web/Android smoke tests are pending. Reminders (#10–#11) are also pending.
 
 ## Next Steps
