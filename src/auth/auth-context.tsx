@@ -8,12 +8,14 @@ import {
   formatHouseholdError,
   joinHouseholdRpc,
   previewHouseholdInviteRpc,
+  updateMemberColorRow,
   updateMemberCycleLengthRow,
 } from '@/household/api';
 import { normalizeInviteCode } from '@/household/invite';
 import { readPendingInviteCode, writePendingInviteCode } from '@/household/pending-invite-storage';
 import type { Household, InvitePreview, Member } from '@/household/types';
 import { getSupabase } from '@/lib/supabase';
+import type { MemberColorKey } from '@/theme/member-colors';
 
 export type AuthStatus = 'loading' | 'unconfigured' | 'signed-out' | 'needs-household' | 'error' | 'ready';
 
@@ -34,6 +36,8 @@ export type AuthContextValue = {
   previewInvite: (inviteCode: string) => Promise<InvitePreview>;
   joinHousehold: (input: { inviteCode: string; displayName: string }) => Promise<void>;
   updateMemberCycleLength: (memberId: string, cycleLength: number) => Promise<void>;
+  /** Change any household member's colour; it must not be in use by another member. */
+  updateMemberColor: (memberId: string, color: MemberColorKey) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -231,6 +235,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const updateMemberColor = useCallback(
+    async (memberId: string, color: MemberColorKey) => {
+      const client = getSupabase();
+      if (!client) throw new Error('Supabase is not configured.');
+      try {
+        const updated = await updateMemberColorRow(client, memberId, color);
+        setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+        setMember((prev) => (prev?.id === updated.id ? updated : prev));
+      } catch (err) {
+        // Another device may have taken the colour since this list loaded: reload it.
+        await refreshHousehold().catch(() => {});
+        throw err;
+      }
+    },
+    [refreshHousehold],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -249,6 +270,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       previewInvite,
       joinHousehold,
       updateMemberCycleLength,
+      updateMemberColor,
     }),
     [
       status,
@@ -266,6 +288,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       previewInvite,
       joinHousehold,
       updateMemberCycleLength,
+      updateMemberColor,
     ],
   );
 

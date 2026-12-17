@@ -37,6 +37,7 @@ function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextVa
     previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Dee Family', member_count: 1 })),
     joinHousehold: jest.fn(async () => {}),
     updateMemberCycleLength: jest.fn(async () => {}),
+    updateMemberColor: jest.fn(async () => {}),
     ...overrides,
   };
 }
@@ -208,7 +209,7 @@ describe('auth, onboarding, and settings flows', () => {
     expect(await screen.findByText('K7M2XP')).toBeTruthy();
     expect(screen.getAllByText('Errol').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Lyn').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Members (2)')).toBeTruthy();
+    expect(screen.getByText('Members & colours')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Share link' })).toBeTruthy();
   });
 

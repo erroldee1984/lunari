@@ -1,10 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,24 +10,15 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-context';
 import { DateField } from '@/components/date-field';
+import { closeModalPanel, ModalPanel } from '@/components/modal-panel';
 import { formatPeriodError } from '@/periods/api';
 import { getTodayIsoDate, isValidIsoDate, validatePeriodForm } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
-import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
-
-function closeLogModal() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace('/');
-  }
-}
 
 export default function LogScreen() {
   const { periodId, memberId, startDate } = useLocalSearchParams<{
@@ -38,8 +27,6 @@ export default function LogScreen() {
     startDate?: string;
   }>();
   const { periods, loading, error, refreshPeriods } = usePeriods();
-  const desktop = useShellLayout() === 'desktop';
-  const insets = useSafeAreaInsets();
   const [submitting, setSubmitting] = useState(false);
 
   const normalizedPeriodId =
@@ -56,33 +43,12 @@ export default function LogScreen() {
 
   const handleDismiss = () => {
     if (!submitting) {
-      closeLogModal();
+      closeModalPanel();
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.overlay, desktop ? styles.overlayDesktop : styles.overlayPhone]}
-    >
-      <Pressable
-        accessibilityLabel="Dismiss"
-        accessibilityRole="button"
-        disabled={submitting}
-        onPress={handleDismiss}
-        style={styles.backdrop}
-      />
-
-      <View
-        testID={desktop ? 'log-dialog' : 'log-bottom-sheet'}
-        style={[
-          styles.surface,
-          desktop
-            ? styles.dialogSurface
-            : [styles.sheetSurface, { paddingBottom: Math.max(insets.bottom, spacing.md) }],
-        ]}
-      >
-        {!desktop ? <View style={styles.handle} /> : null}
+    <ModalPanel name="log" onDismiss={handleDismiss} dismissDisabled={submitting}>
         {waitingForPeriod ? (
           <View style={styles.loadingState}>
             <ActivityIndicator color={colors.berry} size="small" />
@@ -106,8 +72,7 @@ export default function LogScreen() {
             submitting={submitting}
           />
         )}
-      </View>
-    </KeyboardAvoidingView>
+    </ModalPanel>
   );
 }
 
@@ -238,7 +203,7 @@ function LogPeriodForm({
       } else {
         await createPeriod(validated.value);
       }
-      closeLogModal();
+      closeModalPanel();
     } catch (err) {
       setError(formatPeriodError(err));
     } finally {
@@ -383,56 +348,6 @@ function LogPeriodForm({
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    position: 'relative',
-  },
-  overlayDesktop: {
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.lg,
-  },
-  overlayPhone: {
-    justifyContent: 'flex-end',
-  },
-  backdrop: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(112, 82, 96, 0.35)',
-  },
-  surface: {
-    backgroundColor: colors.warmIvory,
-    borderColor: colors.line,
-    borderWidth: 1,
-    maxHeight: '88%',
-  },
-  dialogSurface: {
-    width: '100%',
-    maxWidth: 500,
-    borderRadius: radius.lg,
-    paddingHorizontal: 22,
-    paddingVertical: 18,
-    shadowColor: colors.mutedPlum,
-    shadowOpacity: 0.28,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 14 },
-    elevation: 12,
-  },
-  sheetSurface: {
-    width: '100%',
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    borderBottomWidth: 0,
-    paddingHorizontal: 18,
-    paddingTop: 10,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: radius.pill,
-    backgroundColor: colors.dustyRose,
-    marginBottom: 12,
-  },
   loadingState: {
     paddingVertical: spacing.xl,
     alignItems: 'center',

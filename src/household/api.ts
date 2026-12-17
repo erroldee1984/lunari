@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { normalizeInviteCode } from '@/household/invite';
 import type { Household, HouseholdState, InvitePreview, Member } from '@/household/types';
+import type { MemberColorKey } from '@/theme/member-colors';
 
 export function getDeviceTimezone(): string {
   try {
@@ -23,6 +24,9 @@ export function formatHouseholdError(error: unknown): string {
   }
   if (message.includes('invalid_invite_code')) {
     return 'We could not find a household with that 6-character invite code. Double-check the code and try again.';
+  }
+  if (message.includes('members_household_id_color_key')) {
+    return 'Someone else in your household just took that colour. Pick another one.';
   }
   if (message.includes('household_full')) {
     return 'This household already uses all 8 member colours.';
@@ -111,6 +115,22 @@ export async function joinHouseholdRpc(
 
   if (error) throw error;
   return data as { household: Household; member: Member };
+}
+
+export async function updateMemberColorRow(
+  client: SupabaseClient,
+  memberId: string,
+  color: MemberColorKey,
+): Promise<Member> {
+  const { data, error } = await client
+    .from('members')
+    .update({ color })
+    .eq('id', memberId)
+    .select('*')
+    .single();
+
+  if (error) throw error;
+  return data as Member;
 }
 
 export async function updateMemberCycleLengthRow(

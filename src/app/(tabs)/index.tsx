@@ -1,6 +1,13 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  type PressableStateCallbackType,
+} from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { MonthCalendar } from '@/calendar/month-calendar';
@@ -117,9 +124,20 @@ export default function HomeScreen() {
                 key={m.id}
                 style={[styles.card, desktop ? styles.cardDesktop : styles.cardPhone]}
               >
-                <View style={[styles.ring, { borderColor: colorHex }]}>
+                <Pressable
+                  accessibilityLabel={`Change ${m.display_name}'s colour`}
+                  accessibilityRole="button"
+                  onPress={() => router.push({ pathname: '/colour', params: { memberId: m.id } })}
+                  // react-native-web adds `hovered` to the state on desktop web.
+                  style={(state: PressableStateCallbackType & { hovered?: boolean }) => [
+                    styles.ring,
+                    { borderColor: colorHex },
+                    state.hovered && styles.ringHovered,
+                    state.pressed && styles.ringPressed,
+                  ]}
+                >
                   <Text style={[styles.ringLetter, { color: colorHex }]}>{initial}</Text>
-                </View>
+                </Pressable>
 
                 <View style={styles.cardBody}>
                   <View style={styles.nameRow}>
@@ -256,6 +274,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  // The prototype's hover halo around the ring (desktop web).
+  ringHovered: { boxShadow: `0 0 0 3px ${colors.blush}` },
+  ringPressed: { opacity: 0.8 },
   ringLetter: {
     fontFamily: fonts.display.extraBold,
     fontSize: 16,
