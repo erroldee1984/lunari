@@ -152,8 +152,26 @@ set search_path = ''
 as $$
 declare
   v_year integer := extract(year from (now() at time zone 'Asia/Manila'))::integer;
+  v_offset integer;
+  v_total integer := 0;
+  v_ok boolean := false;
+  v_error text;
 begin
-  return private.import_holidays(p_country, v_year) + private.import_holidays(p_country, v_year + 1);
+  for v_offset in 0..1 loop
+    begin
+      v_total := v_total + private.import_holidays(p_country, v_year + v_offset);
+      v_ok := true;
+    exception when others then
+      v_error := sqlerrm;
+      raise warning 'holiday import failed for % %: %', p_country, v_year + v_offset, v_error;
+    end;
+  end loop;
+
+  if not v_ok then
+    raise exception 'holiday_import_failed: %', v_error using errcode = 'P0001';
+  end if;
+
+  return v_total;
 end;
 $$;
 
