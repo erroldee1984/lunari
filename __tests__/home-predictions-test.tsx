@@ -840,3 +840,93 @@ describe('Planner › Free days', () => {
     expect(StyleSheet.flatten(layout.props.style).flexDirection).toBe('row');
   });
 });
+
+describe('Planner › Vacation finder', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCurrentAuthState.current = makeAuthState();
+    mockCurrentPeriodsState.current = defaultPeriodsState;
+    mockCurrentPredictionsState.current = defaultPredictionsState;
+    mockCurrentDaysOffState.current = defaultDaysOffState;
+    jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  async function openFinder(from: string, to: string) {
+    await renderRouter(APP, { initialUrl: '/planner' });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Vacation finder' }));
+    await fireEvent.changeText(screen.getByLabelText('Vacation from'), from);
+    await fireEvent.changeText(screen.getByLabelText('Vacation to'), to);
+  }
+
+  test('ranks 4-day windows for everyone coming and names each clash', async () => {
+    await openFinder('2026-12-18', '2026-12-30');
+    expect(screen.getByTestId('planner-trip-length')).toHaveTextContent('4 days');
+
+    // Worked by hand: Dec 18–27 is clash-free for everyone; Carla has a buffer day on
+    // Dec 28 and her estimate starts Dec 29. Days off: weekends, Dec 22 (School break),
+    // Dec 25 (Christmas). Clash-free windows with 3 days off start Dec 19 and 24; Dec 22
+    // is next (2 off), then Dec 26 (1.5: Carla's buffer + 1 estimate day). Other starts
+    // fall within a day of a better window.
+    const windows = within(screen.getByTestId('planner-vacation-windows')).getAllByTestId(/^planner-window-/);
+    expect(windows.map((w) => w.props.testID)).toEqual([
+      'planner-window-2026-12-19',
+      'planner-window-2026-12-24',
+      'planner-window-2026-12-22',
+      'planner-window-2026-12-26',
+    ]);
+
+    const best = within(windows[0]);
+    expect(best.getByText('#1')).toBeTruthy();
+    expect(best.getByText('Sat, Dec 19 – Tue, Dec 22')).toBeTruthy();
+    expect(best.getByText('Everyone free')).toBeTruthy();
+    expect(best.getByText('3 weekend/holiday days')).toBeTruthy();
+    expect(best.getByText('1 leave day needed')).toBeTruthy();
+    expect(best.getByText('No conflicts.')).toBeTruthy();
+
+    const clash = within(windows[3]);
+    expect(clash.getByText('1 period day + 1 buffer')).toBeTruthy();
+    expect(clash.getByText('Carla: Dec 28, Dec 29 · estimated period')).toBeTruthy();
+    expect(screen.getByText(/Based on estimates, which can shift\./)).toBeTruthy();
+  });
+
+  test('leaving a member out removes their clashes', async () => {
+    await openFinder('2026-12-18', '2026-12-30');
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Carla' }));
+
+    expect(screen.queryByText(/Carla:/)).toBeNull();
+    expect(screen.queryByText('1 period day + 1 buffer')).toBeNull();
+  });
+
+  test('the trip-length stepper stays within 1–21 days and the range must fit the trip', async () => {
+    await openFinder('2026-12-18', '2026-12-28');
+
+    for (let i = 0; i < 25; i++) await fireEvent.press(screen.getByRole('button', { name: 'Longer trip' }));
+    expect(screen.getByTestId('planner-trip-length')).toHaveTextContent('21 days');
+    expect(screen.getByRole('button', { name: 'Longer trip' }).props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByText('The range is shorter than the trip.')).toBeTruthy();
+    expect(screen.queryByTestId('planner-vacation-windows')).toBeNull();
+
+    for (let i = 0; i < 25; i++) await fireEvent.press(screen.getByRole('button', { name: 'Shorter trip' }));
+    expect(screen.getByTestId('planner-trip-length')).toHaveTextContent('1 day');
+    expect(screen.getByTestId('planner-vacation-windows')).toBeTruthy();
+  });
+
+  test('says when the range is past the stored estimates', async () => {
+    // Lyn's and Dani's last stored estimates end Mar 2 with a 1-day buffer.
+    await openFinder('2027-04-01', '2027-04-30');
+    expect(screen.getByText('Too far ahead to tell: estimates cover up to Wed, Mar 3.')).toBeTruthy();
+  });
+
+  test('works in the desktop layout', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await openFinder('2026-12-18', '2026-12-30');
+
+    expect(screen.getByTestId('planner-layout-desktop')).toBeTruthy();
+    expect(screen.getByTestId('planner-window-2026-12-19')).toBeTruthy();
+  });
+});
