@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 
 import type { AuthContextValue } from '@/auth/auth-context';
+import type { DaysOffContextValue } from '@/days-off/days-off-context';
 import * as periodDates from '@/periods/dates';
 import type { PeriodsContextValue } from '@/periods/periods-context';
 import type { Period } from '@/periods/types';
@@ -189,6 +190,36 @@ jest.mock('@/periods/periods-context', () => ({
   usePeriods: () => mockCurrentPeriodsState.current,
 }));
 
+const defaultDaysOffState: DaysOffContextValue = {
+  country: 'PH',
+  holidays: [
+    { country: 'PH', date: '2026-12-08', name: 'Feast of the Immaculate Conception', source: 'nager.date', imported_at: '' },
+    { country: 'PH', date: '2026-12-25', name: 'Christmas Day', source: 'nager.date', imported_at: '' },
+  ],
+  customDaysOff: [
+    {
+      id: 'c-1',
+      household_id: 'h-1',
+      date: '2026-12-22',
+      label: 'School break',
+      added_by_member_id: 'm-lyn',
+      created_at: '2026-12-01T00:00:00Z',
+    },
+  ],
+  loading: false,
+  error: null,
+  reloadDaysOff: jest.fn(async () => {}),
+  refreshHolidays: jest.fn(async () => ({ imported: 40 })),
+  addCustomDayOff: jest.fn(),
+  removeCustomDayOff: jest.fn(async () => {}),
+};
+const mockCurrentDaysOffState = { current: defaultDaysOffState };
+
+jest.mock('@/days-off/days-off-context', () => ({
+  DaysOffProvider: ({ children }: { children: ReactNode }) => children,
+  useDaysOff: () => mockCurrentDaysOffState.current,
+}));
+
 jest.mock('@/predictions/predictions-context', () => ({
   PredictionsProvider: ({ children }: { children: ReactNode }) => children,
   usePredictions: () => mockCurrentPredictionsState.current,
@@ -202,6 +233,7 @@ describe('Home member cards and Settings cycle lengths', () => {
     mockCurrentAuthState.current = makeAuthState();
     mockCurrentPeriodsState.current = defaultPeriodsState;
     mockCurrentPredictionsState.current = defaultPredictionsState;
+    mockCurrentDaysOffState.current = defaultDaysOffState;
     jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
   });
 
@@ -364,6 +396,7 @@ describe('Home month calendar and day details', () => {
     mockCurrentAuthState.current = makeAuthState();
     mockCurrentPeriodsState.current = defaultPeriodsState;
     mockCurrentPredictionsState.current = defaultPredictionsState;
+    mockCurrentDaysOffState.current = defaultDaysOffState;
     jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
   });
 
@@ -465,5 +498,193 @@ describe('Home month calendar and day details', () => {
     expect(await screen.findByTestId('month-calendar-desktop')).toBeTruthy();
     const cell = screen.getByTestId('calendar-day-2026-12-05');
     expect(StyleSheet.flatten(cell.props.style)).toEqual(expect.objectContaining({ height: 84 }));
+  });
+});
+
+describe('Holidays, custom days off and free days on the calendar', () => {
+  const BLUSH = '#FCE8EF';
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCurrentAuthState.current = makeAuthState();
+    mockCurrentPeriodsState.current = defaultPeriodsState;
+    mockCurrentPredictionsState.current = defaultPredictionsState;
+    mockCurrentDaysOffState.current = defaultDaysOffState;
+    jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  function cellStyle(date: string) {
+    return StyleSheet.flatten(screen.getByTestId(`calendar-day-${date}`).props.style);
+  }
+
+  test('shades free days in Blush: weekends, holidays and custom days off with nobody blocked', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/' });
+    await screen.findByTestId('month-calendar-phone');
+
+    expect(cellStyle('2026-12-19').backgroundColor).toBe(BLUSH); // Saturday, nobody has anything
+    expect(cellStyle('2026-12-25').backgroundColor).toBe(BLUSH); // Christmas Day (Friday)
+    expect(cellStyle('2026-12-22').backgroundColor).toBe(BLUSH); // custom day off (Tuesday)
+    expect(cellStyle('2026-12-21').backgroundColor).toBeUndefined(); // ordinary Monday
+    expect(cellStyle('2026-12-12').backgroundColor).toBeUndefined(); // Saturday, Lyn's estimate
+    expect(cellStyle('2026-12-08').backgroundColor).toBeUndefined(); // holiday, Dani's estimate
+
+    expect(within(screen.getByTestId('calendar-legend')).getByText('Free day for everyone')).toBeTruthy();
+    expect(screen.getByTestId('calendar-day-2026-12-25').props.accessibilityLabel).toBe(
+      'Friday, December 25, Christmas Day, free day for everyone',
+    );
+  });
+
+  test('underlines holidays and custom days off, but not plain weekends', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/' });
+    await screen.findByTestId('month-calendar-phone');
+
+    const numberStyle = (date: string) =>
+      StyleSheet.flatten(within(screen.getByTestId(`calendar-day-${date}`)).getByText(String(Number(date.slice(8)))).props.style);
+    expect(numberStyle('2026-12-25').textDecorationLine).toBe('underline');
+    expect(numberStyle('2026-12-22').textDecorationLine).toBe('underline');
+    expect(numberStyle('2026-12-19').textDecorationLine).toBeUndefined();
+    // Phone cells stay compact: no holiday names inside.
+    expect(screen.queryByText('Christmas Day')).toBeNull();
+  });
+
+  test('desktop cells show holiday names clamped to two lines without growing the cell', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/' });
+    await screen.findByTestId('month-calendar-desktop');
+
+    const cell = screen.getByTestId('calendar-day-2026-12-08');
+    const name = within(cell).getByText('Feast of the Immaculate Conception');
+    expect(name.props.numberOfLines).toBe(2);
+    expect(within(screen.getByTestId('calendar-day-2026-12-22')).getByText('School break')).toBeTruthy();
+    expect(StyleSheet.flatten(cell.props.style)).toEqual(expect.objectContaining({ height: 84, overflow: 'hidden' }));
+  });
+
+  test('the day panel names the day off and says whether it is a free day', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+
+    await renderRouter(APP, { initialUrl: '/day?date=2026-12-25' });
+    expect(await screen.findByText('Christmas Day · Philippines public holiday')).toBeTruthy();
+    expect(within(screen.getByTestId('day-free-status')).getByText(/Free day for everyone\./)).toBeTruthy();
+
+    await renderRouter(APP, { initialUrl: '/day?date=2026-12-08' });
+    expect(await screen.findByText('Feast of the Immaculate Conception · Philippines public holiday')).toBeTruthy();
+    expect(screen.getByText('This day off has a period or buffer for someone.')).toBeTruthy();
+
+    await renderRouter(APP, { initialUrl: '/day?date=2026-12-22' });
+    expect(await screen.findByText('School break (added by Lyn)')).toBeTruthy();
+
+    await renderRouter(APP, { initialUrl: '/day?date=2026-12-21' });
+    expect(await screen.findByText('Weekday')).toBeTruthy();
+    expect(screen.queryByTestId('day-free-status')).toBeNull();
+  });
+});
+
+describe('Settings › Days off', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCurrentAuthState.current = makeAuthState();
+    mockCurrentPeriodsState.current = defaultPeriodsState;
+    mockCurrentPredictionsState.current = defaultPredictionsState;
+    mockCurrentDaysOffState.current = defaultDaysOffState;
+    jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('lists the holiday country with imported years and the custom days off', async () => {
+    mockCurrentDaysOffState.current = {
+      ...defaultDaysOffState,
+      holidays: [
+        ...defaultDaysOffState.holidays,
+        { country: 'PH', date: '2027-01-01', name: "New Year's Day", source: 'nager.date', imported_at: '' },
+      ],
+    };
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    const section = await screen.findByTestId('settings-days-off');
+    expect(within(section).getByText('Public holidays')).toBeTruthy();
+    expect(within(section).getByText('Philippines · 2026–2027')).toBeTruthy();
+    expect(within(section).getByText('Tue, Dec 22')).toBeTruthy();
+    expect(within(section).getByText('School break')).toBeTruthy();
+    expect(within(section).getByText('added by Lyn')).toBeTruthy();
+  });
+
+  test('says when holidays have not been imported yet', async () => {
+    mockCurrentDaysOffState.current = { ...defaultDaysOffState, holidays: [] };
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    expect(await screen.findByText('Philippines · not imported yet')).toBeTruthy();
+  });
+
+  test('refreshes public holidays on request', async () => {
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Refresh public holidays' }));
+    expect(defaultDaysOffState.refreshHolidays).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Imported 40 public holidays.')).toBeTruthy();
+  });
+
+  test('shows an error when the refresh fails', async () => {
+    mockCurrentDaysOffState.current = {
+      ...defaultDaysOffState,
+      refreshHolidays: jest.fn(async () => {
+        throw new Error('Could not refresh public holidays right now. Please try again later.');
+      }),
+    };
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Refresh public holidays' }));
+    expect(await screen.findByText('Could not refresh public holidays right now. Please try again later.')).toBeTruthy();
+  });
+
+  test('adds a custom day off with a date and label', async () => {
+    const addCustomDayOff = jest.fn(async (input: { date: string; label: string }) => ({
+      id: 'c-2',
+      household_id: 'h-1',
+      date: input.date,
+      label: input.label,
+      added_by_member_id: 'm-lyn',
+      created_at: '',
+    }));
+    mockCurrentDaysOffState.current = { ...defaultDaysOffState, addCustomDayOff };
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: '+ Add a day off' }));
+    await fireEvent.changeText(screen.getByLabelText('Day off date'), '2027-01-04');
+    await fireEvent.changeText(screen.getByLabelText('Day off label'), '  Leave day ');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save day off' }));
+
+    expect(addCustomDayOff).toHaveBeenCalledWith({ date: '2027-01-04', label: 'Leave day' });
+    expect(screen.queryByLabelText('Day off label')).toBeNull();
+  });
+
+  test('rejects a day off without a label or with an invalid date', async () => {
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: '+ Add a day off' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save day off' }));
+    expect(screen.getByText('Add a short label, like "School break".')).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByLabelText('Day off label'), 'Leave day');
+    await fireEvent.changeText(screen.getByLabelText('Day off date'), '2027-02-30');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save day off' }));
+    expect(screen.getByText('Enter a valid date (YYYY-MM-DD).')).toBeTruthy();
+    expect(defaultDaysOffState.addCustomDayOff).not.toHaveBeenCalled();
+  });
+
+  test('removes a custom day off', async () => {
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Remove day off School break on Tue, Dec 22' }));
+    expect(defaultDaysOffState.removeCustomDayOff).toHaveBeenCalledWith('c-1');
   });
 });

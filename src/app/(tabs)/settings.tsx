@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { DaysOffSection } from '@/days-off/days-off-section';
 import { Screen } from '@/components/screen';
 import { formatHouseholdError } from '@/household/api';
 import { buildInviteShareMessage, buildInviteShareUrl } from '@/household/invite';
@@ -288,6 +289,8 @@ export default function SettingsScreen() {
               </Text>
             </View>
           </View>
+
+          <DaysOffSection />
         </View>
       </View>
     </Screen>

@@ -60,6 +60,12 @@ export function formatDayTitle(iso: string): string {
   return `${WEEKDAY_NAMES[weekdayOf(iso)]}, ${MONTH_NAMES[m - 1]} ${d}`;
 }
 
+/** Short date with weekday, e.g. "Tue, Dec 22". */
+export function formatShortDayTitle(iso: string): string {
+  const [, m, d] = iso.split('-').map(Number);
+  return `${WEEKDAY_NAMES[weekdayOf(iso)].slice(0, 3)}, ${MONTH_NAMES[m - 1].slice(0, 3)} ${d}`;
+}
+
 export function isWeekend(iso: string): boolean {
   const weekday = weekdayOf(iso);
   return weekday === 0 || weekday === 6;

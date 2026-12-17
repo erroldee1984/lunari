@@ -5,13 +5,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/auth/auth-context';
 import { CalendarDot } from '@/calendar/month-calendar';
-import { describeMemberDayStatus, formatDayTitle, getMemberDayStatus, isWeekend } from '@/calendar/month';
+import { buildDaysOffIndex, getOffDay, isFreeDay } from '@/calendar/days-off';
+import { describeMemberDayStatus, formatDayTitle, getMemberDayStatus } from '@/calendar/month';
+import { useDaysOff } from '@/days-off/days-off-context';
 import { getTodayIsoDate, isValidIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { usePredictions } from '@/predictions/predictions-context';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
+
+const COUNTRY_NAMES: Record<string, string> = { PH: 'Philippines' };
+
+function holidayKind(code: string | null): string {
+  return code ? `${COUNTRY_NAMES[code] ?? code} public holiday` : 'Public holiday';
+}
 
 function closeDayPanel() {
   if (router.canGoBack()) {
@@ -27,10 +35,37 @@ export default function DayScreen() {
   const { members } = useAuth();
   const { periods } = usePeriods();
   const { predictions } = usePredictions();
+  const { country, holidays, customDaysOff } = useDaysOff();
   const desktop = useShellLayout() === 'desktop';
   const insets = useSafeAreaInsets();
   const today = getTodayIsoDate();
   const day = typeof date === 'string' && isValidIsoDate(date) ? date : today;
+
+  const statuses = members.map((m) => ({
+    member: m,
+    status: getMemberDayStatus({
+      periods: periods.filter((p) => p.member_id === m.id),
+      predictions: predictions.filter((p) => p.member_id === m.id),
+      periodLengthOverride: m.period_length_override,
+      date: day,
+      today,
+    }),
+  }));
+  const offDay = getOffDay(
+    day,
+    buildDaysOffIndex(
+      holidays.filter((h) => h.date === day),
+      customDaysOff.filter((c) => c.date === day),
+      new Map(members.map((m) => [m.id, m.display_name])),
+    ),
+  );
+  const free = isFreeDay(
+    offDay,
+    statuses.map((s) => s.status),
+  );
+  const hint = offDay
+    ? `${offDay.label}${offDay.holidays.length > 0 ? ` · ${holidayKind(country)}` : ''}`
+    : 'Weekday';
 
   return (
     <View style={[styles.overlay, desktop ? styles.overlayDesktop : styles.overlayPhone]}>
@@ -64,17 +99,10 @@ export default function DayScreen() {
             <Ionicons name="close" size={20} color={colors.mutedPlum} />
           </Pressable>
         </View>
-        <Text style={styles.hint}>{isWeekend(day) ? 'Weekend' : 'Weekday'}</Text>
+        <Text style={styles.hint}>{hint}</Text>
 
         <ScrollView contentContainerStyle={styles.list}>
-          {members.map((m) => {
-            const status = getMemberDayStatus({
-              periods: periods.filter((p) => p.member_id === m.id),
-              predictions: predictions.filter((p) => p.member_id === m.id),
-              periodLengthOverride: m.period_length_override,
-              date: day,
-              today,
-            });
+          {statuses.map(({ member: m, status }) => {
             return (
               <View key={m.id} testID={`day-status-${m.id}`} style={styles.row}>
                 <View style={styles.rowName}>
@@ -90,6 +118,21 @@ export default function DayScreen() {
             );
           })}
         </ScrollView>
+
+        {offDay ? (
+          <View testID="day-free-status" style={styles.freeRow}>
+            {free ? <Ionicons name="checkmark-circle" size={16} color={colors.berry} /> : null}
+            <Text style={styles.freeText}>
+              {free ? (
+                <>
+                  <Text style={styles.freeTextBold}>Free day for everyone.</Text> Good for a swim.
+                </>
+              ) : (
+                'This day off has a period or buffer for someone.'
+              )}
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.actions}>
           <Pressable
@@ -182,6 +225,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.mutedPlum,
   },
+  freeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },
+  freeText: { flexShrink: 1, fontFamily: fonts.body.regular, fontSize: 13, color: colors.mutedPlum },
+  freeTextBold: { fontFamily: fonts.body.bold },
   actions: { flexDirection: 'row', gap: 8, marginTop: 14 },
   primaryButton: {
     flex: 1,

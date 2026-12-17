@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { AuthProvider, useAuth } from '@/auth/auth-context';
 import { BrandSymbol } from '@/components/brand-logo';
+import { DaysOffProvider } from '@/days-off/days-off-context';
 import { PeriodsProvider } from '@/periods/periods-context';
 import { PredictionsProvider } from '@/predictions/predictions-context';
 import { fontFiles } from '@/theme/fonts';
@@ -143,8 +144,10 @@ export default function RootLayout() {
     <AuthProvider>
       <PeriodsProvider>
         <PredictionsProvider>
-          <StatusBar style="dark" />
-          <AppNavigator />
+          <DaysOffProvider>
+            <StatusBar style="dark" />
+            <AppNavigator />
+          </DaysOffProvider>
         </PredictionsProvider>
       </PeriodsProvider>
     </AuthProvider>
