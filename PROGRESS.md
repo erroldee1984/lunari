@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-17):** Issues #1–#5, #7 and #8 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. Issue #9 (Planner: vacation finder) is implemented and committed on the local branch `issue-9-vacation-finder` (not pushed; awaiting the owner's `/no-mistakes` run). It needs no migration. `npm run check` passes (16 suites / 139 tests).
+**Current state (2026-12-17):** Issues #1–#5 and #7–#9 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. #9 (Planner: vacation finder) merged via PR #24 (`59358b6`); it needed no migration, and its branches (local and remote) were deleted. `npm run check` passes (16 suites / 139 tests). Ready to start the next unblocked ticket on a new feature branch from `main`.
 
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
@@ -150,8 +150,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - Calendar and day panel now use the same coverage rule. Days past the household's stored estimates are never shaded free; the panel says "Too far ahead to tell: estimates cover the next 4 cycles."
 - Shared helpers: `src/household/group-by-member.ts` and `src/days-off/use-days-off-index.ts` (Home uses both). `dayParts` is in `src/calendar/month.ts`.
 
-### Issue #9: Planner vacation finder (committed locally, not yet merged)
-- Branch `issue-9-vacation-finder`.
+### Issue #9: Planner vacation finder (merged)
+- PR #24 merged into `main` (`59358b6`); issue #9 closed. The no-mistakes Test step was an owner-approved exception (Jest passed against mocked data; no live app run), so the Vacation finder still needs an owner smoke test on web and Android.
 - `src/planner/vacation.ts` + `__tests__/planner-vacation-test.ts`: pure `rankVacationWindows` (Q12). It scores every trip-length window in From–To from today on: 1 per period day (logged or estimated) + 0.5 per buffer day, per included member. It sorts by score, then most days off, then earliest start, and keeps the top 5 with starts 2+ days apart. Windows never end past the stored estimates. Results carry per-member conflicts (logged / estimated / buffer only). `describeConflict`, `describeConflictDays` and `describeWindowScore` format them.
   - Empty-state statuses: nobody, invalid dates, range in the past, range shorter than the trip, too few days left from today, range over a year, beyond the estimates.
 - `src/app/(tabs)/planner.tsx`: the Vacation finder tab has From/To `DateField`s (defaults: today + 6 weeks), a 1–21 trip-length stepper (default 4), "Best windows" cards (#rank, "Sat, Dec 19 – Tue, Dec 22", a score badge, weekend/holiday days, leave days needed, clashes with the member name in bold), and an estimates hint.
@@ -160,7 +160,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- Issue #9 is complete on local branch `issue-9-vacation-finder`. The owner runs `/no-mistakes`. After merge: switch to `main`, pull, delete the branch, and close #9 if the merge doesn't.
+- Nothing in progress.
 - Remaining core product features (member colour picker #6, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
