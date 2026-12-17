@@ -8,6 +8,7 @@ import { DaysOffSection } from '@/days-off/days-off-section';
 import { Screen } from '@/components/screen';
 import { formatHouseholdError } from '@/household/api';
 import { buildInviteShareMessage, buildInviteShareUrl } from '@/household/invite';
+import { MemberColorSwatches, useMemberColorChange } from '@/household/member-color-swatches';
 import { usePeriods } from '@/periods/periods-context';
 import { learnPeriodLength } from '@/predictor/fixed-cycle-v1';
 import { useShellLayout } from '@/shell/use-shell-layout';
@@ -24,6 +25,7 @@ export default function SettingsScreen() {
   const [savingCycleIds, setSavingCycleIds] = useState<Record<string, boolean>>({});
   const savingCycleIdsRef = useRef<Set<string>>(new Set());
   const [cycleError, setCycleError] = useState<string | null>(null);
+  const colorChange = useMemberColorChange();
 
   const inviteCode = household?.invite_code ?? '';
   const shareUrl = inviteCode ? buildInviteShareUrl(inviteCode) : '';
@@ -174,7 +176,7 @@ export default function SettingsScreen() {
         <View style={[styles.column, desktop && styles.columnDesktop]}>
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Members ({members.length})</Text>
+              <Text style={styles.sectionTitle}>Members &amp; colours</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Refresh members"
@@ -194,13 +196,27 @@ export default function SettingsScreen() {
                 </Text>
               ) : null}
 
+              {colorChange.error ? (
+                <Text accessibilityRole="alert" style={styles.errorText}>
+                  {colorChange.error}
+                </Text>
+              ) : colorChange.message ? (
+                <Text accessibilityLiveRegion="polite" style={styles.feedbackText}>
+                  {colorChange.message}
+                </Text>
+              ) : null}
+
               {members.map((item, idx) => {
                 const isYou = item.id === member?.id;
                 const dotColor = getMemberColorHex(item.color);
                 const colorLabel = getMemberColorLabel(item.color);
                 const isLast = idx === members.length - 1;
                 return (
-                  <View key={item.id} style={[styles.setRow, isLast && styles.setRowLast]}>
+                  <View
+                    key={item.id}
+                    testID={`settings-member-${item.id}`}
+                    style={[styles.setRow, styles.memberColorRow, isLast && styles.setRowLast]}
+                  >
                     <View style={styles.memberLeft}>
                       <View
                         accessibilityLabel={`${colorLabel} colour`}
@@ -210,13 +226,21 @@ export default function SettingsScreen() {
                       <Text style={styles.memberColor}>· {colorLabel}</Text>
                       {isYou ? <Text style={styles.youBadge}>you</Text> : null}
                     </View>
-                    <Text style={styles.memberMeta}>{item.cycle_length}-day cycle</Text>
+                    <MemberColorSwatches
+                      disabled={colorChange.savingIds.has(item.id)}
+                      member={item}
+                      members={members}
+                      onPick={(color) => {
+                        void colorChange.changeColor(item, color);
+                      }}
+                    />
                   </View>
                 );
               })}
 
               <Text style={styles.hint}>
-                Each member&apos;s colour is the same on every device. Colour picking comes in the next update.
+                Each member&apos;s colour is the same on everyone&apos;s phone: calendar dots, cards, planner and
+                history. Colours already in use are greyed out.
               </Text>
             </View>
           </View>
@@ -335,6 +359,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
+  // Prototype: name and colour above, swatches below.
+  memberColorRow: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 7,
+  },
   setRowLast: {
     borderBottomWidth: 0,
   },
@@ -408,7 +438,7 @@ const styles = StyleSheet.create({
   errorText: {
     fontFamily: fonts.body.regular,
     fontSize: 13,
-    color: '#B4234F',
+    color: colors.error,
     paddingVertical: 6,
   },
   refreshButton: {
@@ -454,11 +484,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 7,
     paddingVertical: 2,
     borderRadius: radius.pill,
-  },
-  memberMeta: {
-    fontFamily: fonts.body.regular,
-    fontSize: 12,
-    color: colors.plumSoft,
   },
   hint: {
     fontFamily: fonts.body.regular,

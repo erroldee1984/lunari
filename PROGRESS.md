@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-17):** Issues #1–#5 and #7–#9 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. #9 (Planner: vacation finder) merged via PR #24 (`59358b6`); it needed no migration, and its branches (local and remote) were deleted. `npm run check` passes (16 suites / 139 tests). Ready to start the next unblocked ticket on a new feature branch from `main`.
+**Current state (2026-12-17):** Issues #1–#5 and #7–#9 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. #9 (Planner: vacation finder) merged via PR #24 (`59358b6`); it needed no migration, and its branches (local and remote) were deleted. Issue #6 (Member colours) is implemented and committed on the local branch `issue-6-member-colours` (not pushed; awaiting the owner's `/no-mistakes` run). It needs no migration (the schema already enforced it); a new SQL test proves it. `npm run check` passes (17 suites / 148 tests).
 
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
@@ -158,15 +158,25 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `getMembersDayStatuses` in `src/calendar/month.ts` is shared by Free days and the Vacation finder.
 - Badge colours `goodSoft`/`good`/`warnSoft`/`warn` were added to the UI shades in `src/theme/tokens.ts`, taken from the prototype's `.badge.good` / `.badge.warn`.
 
+### Issue #6: Member colours (committed locally, not yet merged)
+- Branch `issue-6-member-colours`. No migration: `members.color` already had the 8-key check, `unique (household_id, color)`, a household-wide update policy, and `private.pick_default_member_color` on join.
+- `supabase/tests/member_colours.sql`: any member can change another's colour; a taken colour fails with `unique_violation`; a non-palette colour fails the check; no cross-household updates; uniqueness is per household; a joiner gets the first free colour. A mutation run (dropping the unique constraint) makes it fail.
+- `src/household/member-color-options.ts` (`getColorOptions`, with tests): the 8 options for one member, marking the current colour and who uses each taken colour.
+- `src/household/member-color-swatches.tsx`: `MemberColorSwatches` (round 26px swatches, 7px apart; the current one has a tick and a white-gap ring drawn with `boxShadow`; taken ones are faded and disabled, labelled "Gold, used by Carla") and `useMemberColorChange` (saves, "Lyn is now Teal.", errors).
+- `updateMemberColor` in the auth context (`updateMemberColorRow` in `src/household/api.ts`). On failure it reloads members; the unique-constraint error reads "Someone else in your household just took that colour. Pick another one."
+- Settings › Members & colours lists each member with their swatches. Home cards' rings open `/colour?memberId=` (sheet on phone, dialog on desktop, hover halo on web).
+- `src/components/modal-panel.tsx`: the shared sheet/dialog shell, now used by the log, day and colour panels.
+- `colors.error` (`#B4234F`) is a UI shade in `tokens.ts`, replacing the literal copied across 8 screens.
+
 ## In Progress
 
-- Nothing in progress.
-- Remaining core product features (member colour picker #6, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
+- Issue #6 is complete on local branch `issue-6-member-colours`. The owner runs `/no-mistakes`. After merge: switch to `main`, pull, delete the branch, and close #6 if the merge doesn't.
+- Remaining core product features (reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
 1. Owner smoke-tests the Home calendar, day panel, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
-2. Start the next unblocked ticket (**#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
+2. Start the next unblocked ticket (**#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
@@ -191,7 +201,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Vacation finder (Issue #9):** windows start no earlier than today and never end past the stored estimates (the coverage rule below). Period and buffer counts are member-days, as in the prototype. A buffer-only window reads "N buffer days" rather than "0 period days + N buffer". The prototype's green/amber badge colours are UI shades in `tokens.ts` (not brand-pack values).
 - **Estimate coverage (Issue #8):** the Predictor stores 4 cycles, about 3–4 months. No day is called free past the end of an included member's stored estimates (last estimate + buffer), in the Planner or on the calendar. A member with no logged periods never limits it. A member with logged periods but no current estimate blocks everything until the server recomputes.
 - **Calendar cell names (Issue #7):** when a holiday and a custom day off share a date, the cell shows the holiday name, as the prototype does. The day panel shows both.
-- **Member colours:** eight brand-compatible colours (Berry, Plum, Lavender, Teal, Coral, Gold, Sky, Sage); unique within a household; a member colour is consistent across devices. Anyone in the household can change anyone's colour.
+- **Member colours:** eight brand-compatible colours (Berry, Plum, Lavender, Teal, Coral, Gold, Sky, Sage); unique within a household; a member colour is consistent across devices. Anyone in the household can change anyone's colour, from Settings › Members & colours or by tapping a member's ring on Home. Other devices see a change after a refresh (Settings › Refresh).
 - **Authentication:** Google sign-in plus a six-character household invite code/link.
 - **Platforms:** family uses Android; web is also required. No iOS target was specified; initial Android distribution was by APK.
 - **Build quota:** local EAS builds for development to conserve 15 monthly cloud builds; reconsider cloud builds only near launch with owner approval.
@@ -211,8 +221,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Code-review follow-up (not done): `src/app/day.tsx` copies the sheet/dialog shell styles and close helper from `src/app/log.tsx`; consider extracting a shared modal-panel component when a third panel arrives (e.g. member colour picker in #6).
-- Core product features beyond auth, households, period logging, Predictor v1/member cards, the month calendar, holidays/free days, Planner free days and the vacation finder (#6, #10–#13: member colour picker, reminders, day logs, export/deletion, and weekly backups) remain outstanding.
+- Core product features beyond auth, households, period logging, Predictor v1/member cards, the month calendar, holidays/free days, Planner free days, the vacation finder and member colours (#10–#13: reminders, day logs, export/deletion, and weekly backups) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.

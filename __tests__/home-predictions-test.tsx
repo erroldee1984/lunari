@@ -80,6 +80,7 @@ const mockAuthState: AuthContextValue = {
   previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Dee Family', member_count: 3 })),
   joinHousehold: jest.fn(async () => {}),
   updateMemberCycleLength: jest.fn(async () => {}),
+  updateMemberColor: jest.fn(async () => {}),
 };
 
 const PERIODS: Period[] = [
@@ -215,9 +216,24 @@ const mockCurrentAuthState = { current: makeAuthState() };
 const mockCurrentPeriodsState = { current: defaultPeriodsState };
 const mockCurrentPredictionsState = { current: defaultPredictionsState };
 
+// Like the real AuthProvider, screens re-render when the auth state is replaced via
+// mockSetAuthState (e.g. after a refresh reloads members).
+const mockAuthListeners = new Set<() => void>();
+function mockSetAuthState(next: AuthContextValue) {
+  mockCurrentAuthState.current = next;
+  mockAuthListeners.forEach((listener) => listener());
+}
+
 jest.mock('@/auth/auth-context', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
-  useAuth: () => mockCurrentAuthState.current,
+  useAuth: () =>
+    jest.requireActual<typeof import('react')>('react').useSyncExternalStore(
+      (listener: () => void) => {
+        mockAuthListeners.add(listener);
+        return () => mockAuthListeners.delete(listener);
+      },
+      () => mockCurrentAuthState.current,
+    ),
 }));
 
 jest.mock('@/periods/periods-context', () => ({
@@ -929,5 +945,105 @@ describe('Planner › Vacation finder', () => {
 
     expect(screen.getByTestId('planner-layout-desktop')).toBeTruthy();
     expect(screen.getByTestId('planner-window-2026-12-19')).toBeTruthy();
+  });
+});
+
+describe('Member colours', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCurrentAuthState.current = makeAuthState();
+    mockCurrentPeriodsState.current = defaultPeriodsState;
+    mockCurrentPredictionsState.current = defaultPredictionsState;
+    mockCurrentDaysOffState.current = defaultDaysOffState;
+    jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  const swatch = (memberId: string, name: string | RegExp) =>
+    within(screen.getByTestId(`color-swatches-${memberId}`)).getByRole('radio', { name });
+
+  test('Settings › Members & colours shows 8 swatches per member, marks the current one and greys out taken ones', async () => {
+    await renderRouter(APP, { initialUrl: '/settings' });
+    await screen.findByText('Members & colours');
+
+    // Carla is Lavender; Lyn uses Berry and Dani uses Teal.
+    const carla = within(screen.getByTestId('color-swatches-m-carla'));
+    expect(carla.getAllByRole('radio')).toHaveLength(8);
+    const checked = carla.getAllByRole('radio').filter((r) => r.props.accessibilityState?.checked);
+    expect(checked.map((r) => r.props.accessibilityLabel)).toEqual(['Lavender']);
+    expect(swatch('m-carla', 'Berry, used by Lyn').props.accessibilityState?.disabled).toBe(true);
+    expect(swatch('m-carla', 'Teal, used by Dani').props.accessibilityState?.disabled).toBe(true);
+    expect(swatch('m-carla', 'Gold').props.accessibilityState?.disabled).toBe(false);
+  });
+
+  test("anyone can change anyone's colour from Settings", async () => {
+    await renderRouter(APP, { initialUrl: '/settings' });
+    await screen.findByText('Members & colours');
+
+    await fireEvent.press(swatch('m-dani', 'Gold'));
+    expect(mockAuthState.updateMemberColor).toHaveBeenCalledWith('m-dani', 'gold');
+    expect(await screen.findByText('Dani is now Gold.')).toBeTruthy();
+
+    // Taken colours can't be picked.
+    await fireEvent.press(swatch('m-dani', 'Berry, used by Lyn'));
+    expect(mockAuthState.updateMemberColor).toHaveBeenCalledTimes(1);
+  });
+
+  test('explains when another device took the colour first', async () => {
+    const updateMemberColor = jest.fn(async () => {
+      throw { code: '23505', message: 'duplicate key value violates unique constraint "members_household_id_color_key"' };
+    });
+    mockCurrentAuthState.current = makeAuthState({ updateMemberColor });
+    await renderRouter(APP, { initialUrl: '/settings' });
+    await screen.findByText('Members & colours');
+
+    await fireEvent.press(swatch('m-carla', 'Coral'));
+    expect(
+      await screen.findByText('Someone else in your household just took that colour. Pick another one.'),
+    ).toBeTruthy();
+  });
+
+  test('a colour changed on another device shows after refresh', async () => {
+    // The refresh reloads members from the server, where Carla is now Sage.
+    const refreshHousehold = jest.fn(async () => {
+      mockSetAuthState(
+        makeAuthState({
+          refreshHousehold,
+          members: MEMBERS.map((m) => (m.id === 'm-carla' ? { ...m, color: 'sage' as const } : m)),
+        }),
+      );
+    });
+    mockCurrentAuthState.current = makeAuthState({ refreshHousehold });
+    await renderRouter(APP, { initialUrl: '/settings' });
+    expect(within(await screen.findByTestId('settings-member-m-carla')).getByText('· Lavender')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Refresh members' }));
+
+    expect(within(screen.getByTestId('settings-member-m-carla')).getByText('· Sage')).toBeTruthy();
+    expect(swatch('m-dani', 'Sage, used by Carla').props.accessibilityState?.disabled).toBe(true);
+  });
+
+  test("tapping a member's ring on Home opens the same picker", async () => {
+    await renderRouter(APP, { initialUrl: '/' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: "Change Carla's colour" }));
+    const sheet = within(await screen.findByTestId('colour-bottom-sheet'));
+    expect(sheet.getByText("Carla's colour")).toBeTruthy();
+    expect(sheet.getAllByRole('radio')).toHaveLength(8);
+
+    await fireEvent.press(sheet.getByRole('radio', { name: 'Sky' }));
+    expect(mockAuthState.updateMemberColor).toHaveBeenCalledWith('m-carla', 'sky');
+    expect(await screen.findByText('Carla is now Sky.')).toBeTruthy();
+  });
+
+  test('the picker opens as a dialog on desktop', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/colour?memberId=m-dani' });
+
+    expect(within(await screen.findByTestId('colour-dialog')).getByText("Dani's colour")).toBeTruthy();
   });
 });

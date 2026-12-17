@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
     flex: 1,
     fontFamily: fonts.body.regular,
     fontSize: 13,
-    color: '#B4234F',
+    color: colors.error,
   },
   retryButton: {
     paddingHorizontal: 12,
