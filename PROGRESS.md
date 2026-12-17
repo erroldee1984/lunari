@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-17):** Issues #1–#5 and #7 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. Issue #8 (Planner: free days for a Plan) is implemented and committed on the local branch `issue-8-planner-free-days` (not pushed; awaiting the owner's `/no-mistakes` run). It needs no migration. `npm run check` passes (15 suites / 125 tests).
+**Current state (2026-12-17):** Issues #1–#5, #7 and #8 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. `npm run check` passes (15 suites / 125 tests). Ready to start the next unblocked ticket on a new feature branch from `main`.
 
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
@@ -136,8 +136,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `DateField` moved from `src/app/log.tsx` to `src/components/date-field.tsx`.
 - Local DB verification: no Docker or Postgres here, so the migrations and all `supabase/tests/*.sql` were run in PGlite (WASM Postgres) with auth/http/cron stubs (scratchpad harness, not committed). CI's real database job is the authoritative check.
 
-### Issue #8: Planner free days (committed locally, not yet merged)
-- Branch `issue-8-planner-free-days`.
+### Issue #8: Planner free days (merged)
+- PR #23 merged into `main` (`972b89d`); issue #8 closed. The no-mistakes Test step was an owner-approved exception (Jest passed against mocked data; no live app run), so the Planner still needs an owner smoke test on web and Android.
 - `src/planner/free-days.ts` + `__tests__/planner-free-days-test.ts`: pure `findFreeDays` returns the next 8 free days from today for the included members, built on #7's `getOffDay` / `isFreeDay`. Each result has a short label (Weekend / holiday name / custom label) and a "next day free too" flag.
   - It looks 120 days ahead, but never past the end of any included member's stored estimates (`householdCoverageEnd` in `src/calendar/month.ts`).
 - `src/app/(tabs)/planner.tsx`:
@@ -152,13 +152,13 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- Issue #8 is complete on local branch `issue-8-planner-free-days`. The owner runs `/no-mistakes`. After merge: switch to `main`, pull, delete the branch, and close #8 if the merge doesn't.
-- Remaining core product features (member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
+- Nothing in progress.
+- Remaining core product features (member colour picker #6, vacation finder #9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Owner smoke-tests the Home calendar, day panel and Settings › Days off on web and Android.
-2. Start the next unblocked ticket (**#9 Planner: vacation finder**, unblocked once #8 merges; **#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
+1. Owner smoke-tests the Home calendar, day panel, Settings › Days off and the Planner on web and Android, and decides whether to keep the Vacation finder placeholder tab until #9.
+2. Start the next unblocked ticket (**#9 Planner: vacation finder**, now unblocked; **#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
