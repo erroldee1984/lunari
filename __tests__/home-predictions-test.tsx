@@ -688,3 +688,103 @@ describe('Settings › Days off', () => {
     expect(defaultDaysOffState.removeCustomDayOff).toHaveBeenCalledWith('c-1');
   });
 });
+
+describe('Planner › Free days', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCurrentAuthState.current = makeAuthState();
+    mockCurrentPeriodsState.current = defaultPeriodsState;
+    mockCurrentPredictionsState.current = defaultPredictionsState;
+    mockCurrentDaysOffState.current = defaultDaysOffState;
+    jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('defaults to everyone and lists the next 8 free days with weekday and label', async () => {
+    await renderRouter(APP, { initialUrl: '/planner' });
+
+    for (const name of ['Lyn', 'Carla', 'Dani']) {
+      expect((await screen.findByRole('checkbox', { name })).props.accessibilityState?.checked).toBe(true);
+    }
+    const list = screen.getByTestId('planner-free-days');
+    // Worked from the fixtures: Dec 5–8 and 12–13 are blocked by someone's period, estimate or buffer.
+    expect(within(list).getAllByTestId(/^planner-free-day-/).map((row) => row.props.testID)).toEqual([
+      'planner-free-day-2026-12-19',
+      'planner-free-day-2026-12-20',
+      'planner-free-day-2026-12-22',
+      'planner-free-day-2026-12-25',
+      'planner-free-day-2026-12-26',
+      'planner-free-day-2026-12-27',
+      'planner-free-day-2027-01-02',
+      'planner-free-day-2027-01-03',
+    ]);
+
+    const first = within(screen.getByTestId('planner-free-day-2026-12-19'));
+    expect(first.getByText('Dec')).toBeTruthy();
+    expect(first.getByText('19')).toBeTruthy();
+    expect(first.getByText('Saturday · Weekend')).toBeTruthy();
+    expect(first.getByText('Everyone free · next day free too')).toBeTruthy();
+    expect(within(screen.getByTestId('planner-free-day-2026-12-22')).getByText('Tuesday · School break (added by Lyn)')).toBeTruthy();
+    expect(within(screen.getByTestId('planner-free-day-2026-12-25')).getByText('Friday · Christmas Day')).toBeTruthy();
+    expect(screen.getByText(/Based on estimates\./)).toBeTruthy();
+  });
+
+  test('only the members coming count', async () => {
+    await renderRouter(APP, { initialUrl: '/planner' });
+
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Carla' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Dani' }));
+    expect(screen.getByRole('checkbox', { name: 'Dani' }).props.accessibilityState?.checked).toBe(false);
+
+    const rows = within(screen.getByTestId('planner-free-days')).getAllByTestId(/^planner-free-day-/);
+    expect(rows[0].props.testID).toBe('planner-free-day-2026-12-05');
+    expect(within(rows[0]).getByText('Lyn free · next day free too')).toBeTruthy();
+  });
+
+  test('asks for at least one person when nobody is coming', async () => {
+    await renderRouter(APP, { initialUrl: '/planner' });
+
+    for (const name of ['Lyn', 'Carla', 'Dani']) {
+      await fireEvent.press(await screen.findByRole('checkbox', { name }));
+    }
+    expect(screen.getByText('Pick at least one person.')).toBeTruthy();
+    expect(screen.queryByTestId('planner-free-days')).toBeNull();
+  });
+
+  test('says so when there is no free day in the next 4 months', async () => {
+    mockCurrentPeriodsState.current = {
+      ...defaultPeriodsState,
+      periods: [{ ...PERIODS[1], start_date: '2026-11-30', end_date: '2027-06-30' }],
+    };
+    await renderRouter(APP, { initialUrl: '/planner' });
+
+    await fireEvent.press(await screen.findByRole('checkbox', { name: 'Carla' }));
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Dani' }));
+    expect(screen.getByText('No free weekend or holiday days in the next 4 months.')).toBeTruthy();
+  });
+
+  test('quick picks name the Plan, and free text works too', async () => {
+    await renderRouter(APP, { initialUrl: '/planner' });
+
+    const nameInput = await screen.findByLabelText('Plan name');
+    expect(nameInput.props.value).toBe('Swimming');
+    await fireEvent.press(screen.getByRole('button', { name: 'Hiking' }));
+    expect(screen.getByLabelText('Plan name').props.value).toBe('Hiking');
+    expect(screen.getByRole('button', { name: 'Hiking' }).props.accessibilityState?.selected).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText('Plan name'), 'Cousin visit');
+    expect(screen.getByLabelText('Plan name').props.value).toBe('Cousin visit');
+    expect(screen.getByRole('button', { name: 'Hiking' }).props.accessibilityState?.selected).toBe(false);
+  });
+
+  test('desktop puts the Plan on the left and results on the right', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    await renderRouter(APP, { initialUrl: '/planner' });
+
+    const layout = await screen.findByTestId('planner-layout-desktop');
+    expect(StyleSheet.flatten(layout.props.style).flexDirection).toBe('row');
+  });
+});
