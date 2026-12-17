@@ -1,5 +1,5 @@
 import { getOffDay, isFreeDay, type DaysOffIndex, type OffDay } from '@/calendar/days-off';
-import { getMemberDayStatus, householdCoverageEnd } from '@/calendar/month';
+import { getMembersDayStatuses, householdCoverageEnd } from '@/calendar/month';
 import type { Member } from '@/household/types';
 import { shiftIsoDate } from '@/periods/dates';
 import type { Period } from '@/periods/types';
@@ -43,15 +43,13 @@ export function findFreeDays(params: {
     if (date > lastDay) return null;
     const offDay = getOffDay(date, daysOff);
     if (!offDay) return null;
-    const statuses = includedMembers.map((m) =>
-      getMemberDayStatus({
-        periods: periodsByMember.get(m.id) ?? [],
-        predictions: predictionsByMember.get(m.id) ?? [],
-        periodLengthOverride: m.period_length_override,
-        date,
-        today,
-      }),
-    );
+    const statuses = getMembersDayStatuses({
+      members: includedMembers,
+      periodsByMember,
+      predictionsByMember,
+      date,
+      today,
+    });
     return isFreeDay(offDay, statuses) ? offDay : null;
   };
 

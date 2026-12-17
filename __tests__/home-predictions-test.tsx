@@ -891,6 +891,7 @@ describe('Planner › Vacation finder', () => {
     const clash = within(windows[3]);
     expect(clash.getByText('1 period day + 1 buffer')).toBeTruthy();
     expect(clash.getByText('Carla: Dec 28, Dec 29 · estimated period')).toBeTruthy();
+    expect(StyleSheet.flatten(clash.getByText('Carla').props.style).fontFamily).toContain('Inter_700Bold');
     expect(screen.getByText(/Based on estimates, which can shift\./)).toBeTruthy();
   });
 

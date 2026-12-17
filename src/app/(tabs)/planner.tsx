@@ -11,8 +11,9 @@ import { getTodayIsoDate, shiftIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { findFreeDays } from '@/planner/free-days';
 import {
-  describeConflict,
+  describeConflictDays,
   describeWindowScore,
+  plural,
   rankVacationWindows,
   TRIP_LENGTH_MAX,
   TRIP_LENGTH_MIN,
@@ -31,7 +32,6 @@ type Mode = 'free' | 'vacation';
 const DEFAULT_RANGE_DAYS = 42;
 const DEFAULT_TRIP_LENGTH = 4;
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export default function PlannerScreen() {
   const { members } = useAuth();
@@ -245,7 +245,10 @@ export default function PlannerScreen() {
                         w.conflicts.map((c) => (
                           <View key={c.memberId} style={styles.conflictRow}>
                             <View style={[styles.conflictDot, { backgroundColor: memberColors.get(c.memberId) }]} />
-                            <Text style={styles.conflict}>{describeConflict(c, memberNames)}</Text>
+                            <Text style={styles.conflict}>
+                              <Text style={styles.conflictName}>{memberNames.get(c.memberId) ?? 'Someone'}</Text>:{' '}
+                              {describeConflictDays(c)}
+                            </Text>
                           </View>
                         ))
                       )}
@@ -323,6 +326,8 @@ function vacationEmptyMessage(result: Exclude<VacationResult, { status: 'ok' }>,
       return 'Pick a range that ends today or later.';
     case 'range-too-short':
       return 'The range is shorter than the trip.';
+    case 'too-few-days-left':
+      return 'Not enough days left in this range for the trip.';
     case 'range-too-long':
       return 'Pick a range of a year or less.';
     case 'beyond-estimates':
@@ -437,5 +442,6 @@ const styles = StyleSheet.create({
   conflictRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   conflictDot: { width: 8, height: 8, borderRadius: 4 },
   conflict: { fontFamily: fonts.body.regular, fontSize: 12, color: colors.mutedPlum },
+  conflictName: { fontFamily: fonts.body.bold },
   empty: { fontFamily: fonts.body.regular, fontSize: 12, color: colors.plumSoft, paddingVertical: 6 },
 });

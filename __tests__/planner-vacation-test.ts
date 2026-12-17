@@ -226,6 +226,8 @@ describe('rankVacationWindows', () => {
     expect(rank({ from: '2026-12-20', to: '2026-12-22', length: 4 }).status).toBe('range-too-short');
     expect(rank({ from: '2026-12-22', to: '2026-12-20', length: 1 }).status).toBe('range-too-short');
     expect(rank({ from: '2026-12-01', to: '2026-12-10', length: 2 }).status).toBe('range-in-past');
+    // 20 days long, but only Dec 17–20 is left from today.
+    expect(rank({ from: '2026-12-01', to: '2026-12-20', length: 5 }).status).toBe('too-few-days-left');
     expect(rank({ from: '2027-04-01', to: '2027-04-30', length: 3 })).toEqual({
       status: 'beyond-estimates',
       estimatesEnd: '2027-03-12',

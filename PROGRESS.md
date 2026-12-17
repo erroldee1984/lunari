@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-17):** Issues #1–#5, #7 and #8 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. `npm run check` passes (15 suites / 125 tests). Ready to start the next unblocked ticket on a new feature branch from `main`.
+**Current state (2026-12-17):** Issues #1–#5, #7 and #8 are merged into `main` and closed on GitHub, and all 6 migrations are applied to production. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. Issue #9 (Planner: vacation finder) is implemented and committed on the local branch `issue-9-vacation-finder` (not pushed; awaiting the owner's `/no-mistakes` run). It needs no migration. `npm run check` passes (16 suites / 139 tests).
 
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
@@ -150,15 +150,23 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - Calendar and day panel now use the same coverage rule. Days past the household's stored estimates are never shaded free; the panel says "Too far ahead to tell: estimates cover the next 4 cycles."
 - Shared helpers: `src/household/group-by-member.ts` and `src/days-off/use-days-off-index.ts` (Home uses both). `dayParts` is in `src/calendar/month.ts`.
 
+### Issue #9: Planner vacation finder (committed locally, not yet merged)
+- Branch `issue-9-vacation-finder`.
+- `src/planner/vacation.ts` + `__tests__/planner-vacation-test.ts`: pure `rankVacationWindows` (Q12). It scores every trip-length window in From–To from today on: 1 per period day (logged or estimated) + 0.5 per buffer day, per included member. It sorts by score, then most days off, then earliest start, and keeps the top 5 with starts 2+ days apart. Windows never end past the stored estimates. Results carry per-member conflicts (logged / estimated / buffer only). `describeConflict`, `describeConflictDays` and `describeWindowScore` format them.
+  - Empty-state statuses: nobody, invalid dates, range in the past, range shorter than the trip, too few days left from today, range over a year, beyond the estimates.
+- `src/app/(tabs)/planner.tsx`: the Vacation finder tab has From/To `DateField`s (defaults: today + 6 weeks), a 1–21 trip-length stepper (default 4), "Best windows" cards (#rank, "Sat, Dec 19 – Tue, Dec 22", a score badge, weekend/holiday days, leave days needed, clashes with the member name in bold), and an estimates hint.
+- `getMembersDayStatuses` in `src/calendar/month.ts` is shared by Free days and the Vacation finder.
+- Badge colours `goodSoft`/`good`/`warnSoft`/`warn` were added to the UI shades in `src/theme/tokens.ts`, taken from the prototype's `.badge.good` / `.badge.warn`.
+
 ## In Progress
 
-- Nothing in progress.
-- Remaining core product features (member colour picker #6, vacation finder #9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
+- Issue #9 is complete on local branch `issue-9-vacation-finder`. The owner runs `/no-mistakes`. After merge: switch to `main`, pull, delete the branch, and close #9 if the merge doesn't.
+- Remaining core product features (member colour picker #6, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Owner smoke-tests the Home calendar, day panel, Settings › Days off and the Planner on web and Android, and decides whether to keep the Vacation finder placeholder tab until #9.
-2. Start the next unblocked ticket (**#9 Planner: vacation finder**, now unblocked; **#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
+1. Owner smoke-tests the Home calendar, day panel, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
+2. Start the next unblocked ticket (**#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
@@ -180,6 +188,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Dashboard/calendar:** shared month calendar first, member cards below. Per-member dots: solid for logged days, hollow for predicted days, dashed for buffer days; free days shaded; today outlined. Holiday names wrap to two lines so calendar cell dimensions stay fixed.
 - **Calendar marks for an ongoing period (Issue #5):** an ongoing period shows filled (logged) dots up to today only; later days up to the member's usual period length show hollow estimate dots, because those days are not logged yet. This is the same usual-length assumption the Predictor and member cards make. It deliberately differs from the prototype, which fills the whole assumed length. Stale, inactive or orphaned prediction rows are hidden (same `isPredictionCurrent` rule as member cards).
 - **Holidays import runs inside Postgres (Issue #7):** the `http` extension makes the Nager.Date call from a SECURITY DEFINER function, scheduled yearly by `pg_cron` and refreshable from Settings (10-minute cooldown). This avoids deploying an Edge Function or storing secrets. One custom day off per date per household.
+- **Vacation finder (Issue #9):** windows start no earlier than today and never end past the stored estimates (the coverage rule below). Period and buffer counts are member-days, as in the prototype. A buffer-only window reads "N buffer days" rather than "0 period days + N buffer". The prototype's green/amber badge colours are UI shades in `tokens.ts` (not brand-pack values).
 - **Estimate coverage (Issue #8):** the Predictor stores 4 cycles, about 3–4 months. No day is called free past the end of an included member's stored estimates (last estimate + buffer), in the Planner or on the calendar. A member with no logged periods never limits it. A member with logged periods but no current estimate blocks everything until the server recomputes.
 - **Calendar cell names (Issue #7):** when a holiday and a custom day off share a date, the cell shows the holiday name, as the prototype does. The day panel shows both.
 - **Member colours:** eight brand-compatible colours (Berry, Plum, Lavender, Teal, Coral, Gold, Sky, Sage); unique within a household; a member colour is consistent across devices. Anyone in the household can change anyone's colour.

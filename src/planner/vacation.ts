@@ -1,5 +1,5 @@
 import { getOffDay, type DaysOffIndex } from '@/calendar/days-off';
-import { getMemberDayStatus, householdCoverageEnd } from '@/calendar/month';
+import { getMembersDayStatuses, householdCoverageEnd, type MemberDayStatus } from '@/calendar/month';
 import type { Member } from '@/household/types';
 import { diffCalendarDays, formatShortDate, isValidIsoDate, shiftIsoDate } from '@/periods/dates';
 import type { Period } from '@/periods/types';
@@ -7,11 +7,11 @@ import type { Prediction } from '@/predictions/types';
 
 export const TRIP_LENGTH_MIN = 1;
 export const TRIP_LENGTH_MAX = 21;
-export const VACATION_WINDOW_LIMIT = 5;
+const VACATION_WINDOW_LIMIT = 5;
 /** Shown windows start at least this many days apart, so the top 5 are not near-copies. */
-export const MIN_START_GAP_DAYS = 2;
+const MIN_START_GAP_DAYS = 2;
 /** The longest target range searched, to keep a mistyped year from freezing the screen. */
-export const MAX_RANGE_DAYS = 366;
+const MAX_RANGE_DAYS = 366;
 
 /** What a member has on the clashing days: all buffer, any logged day, or otherwise an estimate. */
 export type ConflictKind = 'logged' | 'estimated' | 'buffer';
@@ -45,10 +45,13 @@ export type VacationResult =
   | { status: 'invalid-dates' }
   | { status: 'range-in-past' }
   | { status: 'range-too-short' }
+  /** The range is long enough, but too little of it is left from today. */
+  | { status: 'too-few-days-left' }
   | { status: 'range-too-long' }
   | { status: 'beyond-estimates'; estimatesEnd: string };
 
-type DayClash = { memberId: string; kind: 'logged' | 'predicted' | 'buffer' };
+type DayClash = { memberId: string; kind: NonNullable<MemberDayStatus>['kind'] };
+type ScoredDay = { date: string; off: boolean; clashes: DayClash[] };
 
 /**
  * The Planner's vacation finder (docs/lunari-design.md Q12). Scores every window of
@@ -73,9 +76,10 @@ export function rankVacationWindows(params: {
   if (includedMembers.length === 0) return { status: 'nobody' };
   if (to < today) return { status: 'range-in-past' };
 
+  if (diffCalendarDays(from, to) + 1 < tripLength) return { status: 'range-too-short' };
   const firstStart = from > today ? from : today;
   const rangeDays = diffCalendarDays(firstStart, to) + 1;
-  if (rangeDays < tripLength) return { status: 'range-too-short' };
+  if (rangeDays < tripLength) return { status: 'too-few-days-left' };
   if (rangeDays > MAX_RANGE_DAYS) return { status: 'range-too-long' };
 
   const coverageEnd = householdCoverageEnd(includedMembers, periodsByMember, predictionsByMember);
@@ -86,19 +90,19 @@ export function rankVacationWindows(params: {
   }
 
   // Each day's off-day flag and clashes, computed once for the whole range.
-  const days: { date: string; off: boolean; clashes: DayClash[] }[] = [];
+  const days: ScoredDay[] = [];
   for (let date = firstStart; date <= lastDay; date = shiftIsoDate(date, 1)) {
+    const statuses = getMembersDayStatuses({
+      members: includedMembers,
+      periodsByMember,
+      predictionsByMember,
+      date,
+      today,
+    });
     const clashes: DayClash[] = [];
-    for (const m of includedMembers) {
-      const status = getMemberDayStatus({
-        periods: periodsByMember.get(m.id) ?? [],
-        predictions: predictionsByMember.get(m.id) ?? [],
-        periodLengthOverride: m.period_length_override,
-        date,
-        today,
-      });
-      if (status) clashes.push({ memberId: m.id, kind: status.kind });
-    }
+    statuses.forEach((status, i) => {
+      if (status) clashes.push({ memberId: includedMembers[i].id, kind: status.kind });
+    });
     days.push({ date, off: getOffDay(date, daysOff) !== null, clashes });
   }
 
@@ -118,10 +122,7 @@ export function rankVacationWindows(params: {
   return { status: 'ok', windows, estimatesEnd };
 }
 
-function scoreWindow(
-  days: readonly { date: string; off: boolean; clashes: DayClash[] }[],
-  includedMembers: readonly Member[],
-): VacationWindow {
+function scoreWindow(days: readonly ScoredDay[], includedMembers: readonly Member[]): VacationWindow {
   let periodDays = 0;
   let bufferDays = 0;
   let offDays = 0;
@@ -168,14 +169,19 @@ const CONFLICT_KIND_TEXT: Record<ConflictKind, string> = {
   buffer: 'buffer only',
 };
 
-/** A clash as one line, e.g. "Carla: Dec 28 · buffer only". */
-export function describeConflict(conflict: WindowConflict, memberNames: ReadonlyMap<string, string>): string {
-  const name = memberNames.get(conflict.memberId) ?? 'Someone';
+/** A clash's days and kind, e.g. "Dec 28 · buffer only". */
+export function describeConflictDays(conflict: WindowConflict): string {
   const dates = conflict.dates.map((d) => formatShortDate(d, false)).join(', ');
-  return `${name}: ${dates} · ${CONFLICT_KIND_TEXT[conflict.kind]}`;
+  return `${dates} · ${CONFLICT_KIND_TEXT[conflict.kind]}`;
 }
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** A clash as one line, e.g. "Carla: Dec 28 · buffer only". */
+export function describeConflict(conflict: WindowConflict, memberNames: ReadonlyMap<string, string>): string {
+  return `${memberNames.get(conflict.memberId) ?? 'Someone'}: ${describeConflictDays(conflict)}`;
+}
+
+/** "1 day", "2 days". */
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** "Everyone free", "N period days + M buffer", or "M buffer days" for buffer-only clashes. */
 export function describeWindowScore(window: VacationWindow): string {
