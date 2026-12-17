@@ -16,7 +16,9 @@ import { DateField } from '@/components/date-field';
 import { closeModalPanel, ModalPanel } from '@/components/modal-panel';
 import { formatPeriodError } from '@/periods/api';
 import { getTodayIsoDate, isValidIsoDate, validatePeriodForm } from '@/periods/dates';
+import { DayLogFields } from '@/periods/day-log-fields';
 import { usePeriods } from '@/periods/periods-context';
+import type { PeriodFlow, PeriodSymptom } from '@/periods/types';
 import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
@@ -165,6 +167,13 @@ function LogPeriodForm({
   const [endDate, setEndDate] = useState(
     existingPeriod?.end_date ?? (initialStartDate && initialStartDate > today ? initialStartDate : today),
   );
+  const [flows, setFlows] = useState<Partial<Record<string, PeriodFlow>>>(() =>
+    Object.fromEntries(existingPeriod?.period_days?.map(({ date, flow }) => [date, flow]) ?? []),
+  );
+  const [symptoms, setSymptoms] = useState<PeriodSymptom[]>(() =>
+    existingPeriod?.period_symptoms?.map(({ tag }) => tag) ?? [],
+  );
+  const [note, setNote] = useState(existingPeriod?.note ?? '');
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => () => onSubmittingChange(false), [onSubmittingChange]);
@@ -172,6 +181,7 @@ function LogPeriodForm({
   const selectedMember = members.find((m) => m.id === selectedMemberId);
   const loggingForOther =
     selectedMember != null && member != null && selectedMember.id !== member.id;
+  const lastFlowDate = stillGoing ? today : endDate.trim();
 
   const handleToggleStillGoing = (next: boolean) => {
     setStillGoing(next);
@@ -198,10 +208,21 @@ function LogPeriodForm({
     onSubmittingChange(true);
     setError(null);
     try {
+      const days = Object.keys(flows).sort().flatMap((date) => {
+        const flow = flows[date];
+        return flow && date >= validated.value.startDate && date <= lastFlowDate ? [{ date, flow }] : [];
+      });
+      const trimmedNote = note.trim();
+      const hasDetails = days.length || symptoms.length || trimmedNote;
+      const hadDetails =
+        existingPeriod?.period_days?.length || existingPeriod?.period_symptoms?.length || existingPeriod?.note;
+      const input = hasDetails || hadDetails
+        ? { ...validated.value, details: { flows: days, symptoms, note: trimmedNote } }
+        : validated.value;
       if (isEditing && existingPeriod) {
-        await updatePeriod(existingPeriod.id, validated.value);
+        await updatePeriod(existingPeriod.id, input);
       } else {
-        await createPeriod(validated.value);
+        await createPeriod(input);
       }
       closeModalPanel();
     } catch (err) {
@@ -306,6 +327,24 @@ function LogPeriodForm({
             Still going (end date filled in later)
           </Text>
         </View>
+
+        <DayLogFields
+          key={startDate.trim()}
+          startDate={startDate.trim()}
+          lastFlowDate={lastFlowDate}
+          flows={flows}
+          symptoms={symptoms}
+          note={note}
+          disabled={submitting}
+          onToggleFlow={(date, flow) => setFlows((current) => ({
+            ...current,
+            [date]: current[date] === flow ? undefined : flow,
+          }))}
+          onToggleSymptom={(tag) => setSymptoms((current) => current.includes(tag)
+            ? current.filter((item) => item !== tag)
+            : [...current, tag])}
+          onNoteChange={setNote}
+        />
 
         {error ? (
           <Text accessibilityRole="alert" style={styles.errorText}>

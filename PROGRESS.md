@@ -171,12 +171,18 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- No feature branch is currently active. Remaining core product features (reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
+### Issue #12: Day logs (implemented locally)
+
+- Branch `issue-12-day-logs`. Reminders (#10–#11) and export/deletion/backups (#13) are still pending.
+- `supabase/migrations/20261218000000_day_logs.sql`: household-scoped `period_days` and `period_symptoms`, and an atomic `save_period` RPC for dates, daily flow, symptoms and note. Date-only edits still work and remove flow outside the revised period.
+- `src/app/log.tsx` and `src/periods/day-log-fields.tsx`: optional daily flow, symptom chips, note, and a household visibility hint. Ongoing periods show elapsed days through today. Longer ranges reveal additional flow controls in batches of 10.
+- `src/app/(tabs)/history.tsx` shows dated flow entries, symptoms and the note. The Predictor Edge Function loads all three in its history input. Fixed cycle v1 still uses period dates for its calculation.
+- `__tests__/periods-flow-test.tsx` and `supabase/tests/rls_day_logs.sql` cover editing, clearing, date-only saves, rollback, and household isolation. Database verification used the existing PGlite harness with auth, HTTP and cron stubs. The migration is pending deployment and a signed-in web/Android smoke test.
 
 ## Next Steps
 
 1. Owner smoke-tests the Home calendar, day panel, member colour picker, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
-2. Start the next unblocked ticket (**#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
+2. Review #12 on `issue-12-day-logs`. The next unstarted ticket is **#10 Reminder push notifications**.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
@@ -221,7 +227,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Core product features beyond auth, households, period logging, Predictor v1/member cards, the month calendar, holidays/free days, Planner free days, the vacation finder and member colours (#10–#13: reminders, day logs, export/deletion, and weekly backups) remain outstanding.
+- Reminders (#10–#11), export/deletion and weekly backups (#13) remain outstanding. Day logs (#12) are implemented locally and await deployment and live verification.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - The transcript does not establish that production reminder scheduling/push delivery, AI prediction, holiday synchronization, data export/deletion, or weekly backups are implemented.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. A weekly backup job was selected as a mitigation but is not implemented/verified in the transcript. Ensure backups are stored privately and secrets remain in GitHub Secrets, never in the public repository.

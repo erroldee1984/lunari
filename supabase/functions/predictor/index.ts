@@ -209,7 +209,7 @@ Deno.serve(async (req: Request) => {
   for (const member of targetMembers) {
     const { data: history, error: historyError } = await client
       .from('periods')
-      .select('id, start_date, end_date, created_at')
+      .select('id, start_date, end_date, created_at, note, period_days(date, flow), period_symptoms(tag)')
       .eq('member_id', member.id)
       .order('start_date', { ascending: false });
 

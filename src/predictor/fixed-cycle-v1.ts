@@ -5,6 +5,8 @@
 // IMPORTANT: UI screens must NEVER call predict() to compute dates — they read
 // only from the `predictions` table populated by the server-side Predictor.
 
+import type { PeriodDetails } from '../periods/types.ts';
+
 export const PREDICTOR_NAME = 'fixed-cycle';
 export const PREDICTOR_VERSION = 'v1';
 export const DEFAULT_CYCLE_LENGTH = 26;
@@ -16,7 +18,7 @@ export type PredictorMember = {
   id: string;
 };
 
-export type PredictorPeriodHistory = {
+export type PredictorPeriodHistory = PeriodDetails & {
   id: string;
   start_date: string; // YYYY-MM-DD
   end_date: string | null; // YYYY-MM-DD or null when ongoing
