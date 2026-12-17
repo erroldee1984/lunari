@@ -31,5 +31,5 @@ export type PeriodInput = {
   memberId: string;
   startDate: string;
   endDate: string | null;
-  details?: { flows: PeriodDay[]; symptoms: PeriodSymptom[]; note: string };
+  details?: { flows?: PeriodDay[]; symptoms?: PeriodSymptom[]; note?: string };
 };

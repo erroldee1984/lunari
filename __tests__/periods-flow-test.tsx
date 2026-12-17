@@ -254,6 +254,36 @@ describe('period logging and History screen', () => {
     });
   });
 
+  test('reopening a period keeps recorded flow editable and saves only changed details', async () => {
+    const period: Period = {
+      id: 'p-future',
+      member_id: 'm-2',
+      start_date: '2099-12-08',
+      end_date: '2099-12-09',
+      note: null,
+      period_days: [{ date: '2099-12-09', flow: 'heavy' }],
+      period_symptoms: [{ tag: 'Tired' }],
+      logged_by_member_id: 'm-1',
+      updated_by_member_id: 'm-1',
+      created_at: '2099-12-09T08:00:00Z',
+      updated_at: '2099-12-09T08:00:00Z',
+    };
+    mockPeriodsState.current = makePeriodsState({ periods: [period] });
+
+    await renderRouter(APP, { initialUrl: '/log?periodId=p-future' });
+    await fireEvent(screen.getByLabelText('Still going'), 'valueChange', true);
+    expect(screen.getByRole('button', { name: /Heavy flow on .* Dec 9/, selected: true })).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Note (optional)'), 'Updated note');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save changes' }));
+
+    expect(mockPeriodsState.current.updatePeriod).toHaveBeenCalledWith('p-future', {
+      memberId: 'm-2',
+      startDate: '2099-12-08',
+      endDate: null,
+      details: { note: 'Updated note' },
+    });
+  });
+
   test('renders not-found or retry view for missing periodId instead of create mode, and hides create mode while loading', async () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
 

@@ -175,7 +175,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 - Branch `issue-12-day-logs`. Reminders (#10–#11) and export/deletion/backups (#13) are still pending.
 - `supabase/migrations/20261218000000_day_logs.sql`: household-scoped `period_days` and `period_symptoms`, and an atomic `save_period` RPC for dates, daily flow, symptoms and note. Date-only edits still work and remove flow outside the revised period.
-- `src/app/log.tsx` and `src/periods/day-log-fields.tsx`: optional daily flow, symptom chips, note, and a household visibility hint. Ongoing periods show elapsed days through today. Longer ranges reveal additional flow controls in batches of 10.
+- `src/app/log.tsx` and `src/periods/day-log-fields.tsx`: optional daily flow, symptom chips, note, and a household visibility hint. Ongoing periods show elapsed days and keep previously recorded dates editable. Longer ranges reveal additional flow controls in batches of 10. The form sends only changed detail fields.
 - `src/app/(tabs)/history.tsx` shows dated flow entries, symptoms and the note. The Predictor Edge Function loads all three in its history input. Fixed cycle v1 still uses period dates for its calculation.
 - `__tests__/periods-flow-test.tsx` and `supabase/tests/rls_day_logs.sql` cover editing, clearing, date-only saves, rollback, and household isolation. Database verification used the existing PGlite harness with auth, HTTP and cron stubs. The migration is pending deployment and a signed-in web/Android smoke test.
 
