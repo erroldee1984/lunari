@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-17):** Issues #1–#5 and #7 are merged into `main` and closed on GitHub. #7 merged via PR #22 (`29822e0`), and its local branch was deleted. **Migration `20261217000000_holidays_and_days_off.sql` is not yet pushed to production Supabase.** Ready to start the next unblocked ticket (#8 Planner: free days, #6 Member colours, #10 Reminders, or #12 Day logs) on a new feature branch from `main`.
+**Current state (2026-12-17):** Issues #1–#5 and #7 are merged into `main` and closed on GitHub. #7 merged via PR #22 (`29822e0`), and its local branch was deleted. All 6 migrations are pushed to production Supabase. It was verified on 2026-12-17: 18 PH holidays each for 2026 and 2027, both cron jobs scheduled, `http` in `private`, with no client access. Ready to start the next unblocked ticket (#8 Planner: free days, #6 Member colours, #10 Reminders, or #12 Day logs) on a new feature branch from `main`.
 
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
@@ -138,12 +138,12 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- None currently active on a feature branch (`main` is at `29822e0` with Issues #1–#5 and #7 merged). Pending: push the #7 migration with `npx supabase db push --remote`, then confirm holidays imported (Settings › Days off shows Philippines · 2026–2027) and that `cron.job` has `lunari-yearly-holidays` and `lunari-nightly-predictor-v1`.
+- None currently active on a feature branch (`main` has Issues #1–#5 and #7 merged; all migrations applied to production).
 - Remaining core product features (member colour picker #6, holidays/planner #7–#9, reminders #10–#11, day logs #12, export/deletion/backups #13) are not yet started.
 
 ## Next Steps
 
-1. Push the #7 migration to production and verify holidays and cron jobs; owner smoke-tests the Home calendar, day panel and Settings › Days off on web and Android.
+1. Owner smoke-tests the Home calendar, day panel and Settings › Days off on web and Android.
 2. Start the next unblocked ticket (**#8 Planner: free days for a Plan**, now unblocked; **#6 Member colours**, **#10 Reminder push notifications**, or **#12 Day logs: flow, symptoms and note**) on a new feature branch from `main`.
 3. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 4. Push any new Supabase migrations (`npx supabase db push --remote`) and live-test before running `/no-mistakes`.
