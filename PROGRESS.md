@@ -28,6 +28,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 **Issue #12** merged via PR #26 (`5179563`) and is closed. CI passed on the feature branch (17 Jest suites / 149 tests). The seventh migration, for day logs, is pending production deployment.
 
+**Issue #13** merged via PR #27 (`384fcc9`) and is closed. The eighth migration, for data rights and backup status, is pending production deployment. The weekly job is ready for setup in the owner's private repository.
+
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
 ## Completed
@@ -179,20 +181,23 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `src/app/(tabs)/history.tsx` shows dated flow entries, symptoms and the note. The Predictor Edge Function loads all three in its history input. Fixed cycle v1 still uses period dates for its calculation.
 - `__tests__/periods-flow-test.tsx` and `supabase/tests/rls_day_logs.sql` cover editing, clearing, date-only saves, rollback, and household isolation. Local implementation checks also ran all six SQL suites in PGlite. The migration is pending deployment and a signed-in web/Android smoke test.
 
-## In Progress
+### Issue #13: Data rights and backups (merged)
 
-### Issue #13: Data rights and backups (implemented locally)
-
-- Branch `issue-13-data-rights-and-backups`. Settings › Your data provides member-scoped CSV export and deletion with confirmation. Web starts a CSV download. Android saves through the device's folder picker. Backup status shows the last success and flags a failure or overdue backup.
+- PR #27 merged into `main` (`384fcc9`), automatically closed #13, and passed all GitHub CI checks. The local and remote feature branches were deleted.
+- Settings › Your data provides member-scoped CSV export and deletion with confirmation. Web starts a CSV download. Android saves through the device's folder picker. Backup status shows the last success and flags a failure or overdue backup.
 - `supabase/migrations/20261218010000_data_rights_and_backups.sql` derives the caller from the session for export and deletion, and exposes backup timestamps to signed-in household members. The backup runner records results using the database connection.
 - `ops/backups/weekly-backup.yml` is a private-repository workflow template. It encrypts the `pg_dump` stream with age before uploading to a private S3 bucket. `docs/data-backups.md` describes activation, expiry and scratch recovery. The encrypted round trip passed on local PostgreSQL 17.12 with PostgreSQL 18.7 tools and synthetic data.
 - `npm run check` passed (17 suites / 150 tests). The Expo web export and all seven SQL suites passed. The workflow passed `actionlint`.
-- Both migrations (#12 and #13), private-repository and S3 setup, the first hosted backup/restore, and signed-in web/Android smoke tests are pending. Reminders (#10–#11) are also pending.
+- No-mistakes verified the database behavior, encrypted restore and backup status writes on disposable PostgreSQL. Settings was exercised in Jest. Its Docs step added the README link to the backup guide.
+
+## In Progress
+
+- No active feature branch. Both migrations (#12 and #13), private-repository and S3 setup, the first hosted backup and restore, and signed-in web/Android smoke tests are pending. Reminders (#10–#11) are also pending.
 
 ## Next Steps
 
 1. Owner smoke-tests the Home calendar, day panel, member colour picker, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
-2. Review #13 on `issue-13-data-rights-and-backups`. Deploy the pending migrations when authorized, then test day logs, export and deletion with a test household on web and Android. Activate and verify the private backup workflow using `docs/data-backups.md`.
+2. Deploy the pending #12 and #13 migrations when authorized, then test day logs, export and deletion with a test household on web and Android. Activate and verify the private backup workflow using `docs/data-backups.md`.
 3. The next unstarted ticket is **#10 Reminder push notifications**, which unblocks #11.
 4. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
@@ -237,7 +242,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Reminders (#10–#11) remain outstanding. Day logs (#12) are merged and await deployment and live verification. Data rights and backup workflow implementation (#13) awaits release and private-infrastructure setup.
+- Reminders (#10–#11) remain outstanding. Day logs (#12) and data rights (#13) are merged and await deployment and live verification. The scheduled backup also requires private-infrastructure setup.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - Production reminder scheduling/push delivery and AI prediction are still pending.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. The weekly backup workflow is ready to configure in the owner's private repository. The public source repository holds only the template and documentation.
