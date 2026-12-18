@@ -235,7 +235,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - Days off: added Dec 22 (shown on the calendar) and removed it.
   - Your data: "Last backup Dec 18, 2026"; Export started a CSV download (one row per flow day, with symptoms and the note).
   - Delete my data: the owner confirmed it in their own tab. It removed Jendric's periods, day logs, symptoms and predictions. Both memberships and colours (Errol Berry, Jendric Plum), both 08:00 reminder times and Errol's device registration were unchanged. Limit: Errol had no periods, so the test did not show live that another member's periods survive. `delete_my_period_data` deletes only rows for `private.current_member_id()`.
-- **Issues found** (none blocking; all fixed on branch `web-smoke-test-fixes`, see below):
+- **Issues found** (none blocking; all fixed via PR #31 and re-checked, see below):
   1. Settings shows a dev-only red banner, "Encountered two children with the same key". `RemindersSection` and `YourDataSection` are siblings that both use `key={member.id}` (`src/app/(tabs)/settings.tsx`). Both sections still render.
   2. The Vacation finder From / To date inputs cut off the year ("12/19/20…") at about 960 px.
   3. Web date inputs have no −1d / Today / +1d shortcuts. `DateField` adds them only on Android and the text fallback. The previous checklist expected them on web, so decide which is right.
@@ -246,9 +246,9 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Expected behaviour, not a bug:** a change made in another tab or device shows after Refresh, as with colours.
 - **Test household state afterwards:** no periods, predictions, follows or days off. Both members are on 08:00 reminders. Errol's phone is still registered.
 
-### Web smoke-test fixes (committed locally, not yet merged)
+### Web smoke-test fixes (merged via PR #31)
 
-- Branch `web-smoke-test-fixes`, from `main` (`7731404`). The owner asked to fix the web issues before #11.
+- Branch `web-smoke-test-fixes`, from `main` (`7731404`). The owner asked to fix the web issues before #11. Merged via PR #31 (`e842d19`) on 2026-12-19; its branches (local and remote) were deleted.
   1. **Duplicate key:** Settings gives `RemindersSection` and `YourDataSection` their own keys. A test fails on React's duplicate-key warning.
   2. **Cut-off dates:** `DateField` is never narrower than 170 px, and the Planner and log-sheet date rows wrap. In the 360 px Planner column, From and To now stack.
   3. **Web shortcuts:** the owner went with the recommendation, so web date fields also have −1d / Today / +1d (hidden when disabled), like Android.
@@ -261,18 +261,30 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
      - Save time shows "Saved. Reminders now come at HH:MM.".
      - Home's title is "Lunari", with the signed-in member's initial in a berry avatar.
 - **Checks:** `npm run check` passed (20 suites / 169 tests), and `npx expo export --platform web` built. New tests cover the web shortcuts, the 24-hour web time field, `BrandSwitch`, the duplicate key, the saved message and the cleared selection. The Home title and selection tests were updated.
-- **Not yet checked in a real browser:** the screens need a Google sign-in, so the visual fixes (2, 4, 5, 6) still need a look on web.
+
+### Web re-check of PR #31 (2026-12-19)
+
+- **How it ran:** `npm run web` on `web-smoke-test-fixes` (`472ab7a`, the same tree as `main` at `e842d19`), in the owner's normal Chrome, signed in as **Jendric**, driven through Claude in Chrome. Chrome would not resize the window, so the 960 px and 1570 px checks loaded the app in a same-origin frame of exactly that width (the app lays out by the frame's width, and the sign-in carries over). The 1920 px check used the full window.
+- **Result: all seven fixes passed at 960, 1570 and 1920 px.** No console errors.
+  1. No duplicate-key banner on Settings.
+  2. Vacation finder dates show the full year and are not clipped: From and To stack at 960 px, sit side by side at 1570 and 1920 px.
+  3. −1d / Today / +1d appear and change the date in the Vacation finder, the period sheet (Started; Ended once "Still going" is off) and Days off.
+  4. "Still going" and "Follow Errol Dee" are a berry track with a white thumb when on, light pink when off.
+  5. Content fills the space beside the sidebar at 960 and 1570 px; at 1920 px it is capped at 1600 px and centred. Settings has the two columns as specified at every width.
+  6. The "… is now <colour>." line does not move the swatches in Settings or in the Home ring dialog.
+  7. Home reads "Lunari" with a berry "J" avatar; a clicked day's outline clears on Close (today keeps its own); the reminder time is 08 : 00 dropdowns; Save time shows "Saved. Reminders now come at HH:MM.".
+- **Not issues:** at 960 px "Remind me at" wraps onto two lines and the Planner's results column is narrower than the Plan card. Both read fine and predate the PR.
+- **Test household state afterwards:** unchanged. Errol Berry, Jendric Plum, both reminders at 08:00; no periods, predictions, follows or days off; Errol's phone still registered.
 
 ## In Progress
 
-- Nothing is in progress. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes are committed on `web-smoke-test-fixes` and await `/no-mistakes`. Pending after that: notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- Nothing is in progress. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. Pending: notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
 1. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
-2. **Merge `web-smoke-test-fixes`**, then re-check on web: run `npm run web`, have the owner sign in in their normal Chrome, and drive it through the Claude in Chrome extension. Look at Planner › Vacation finder (stacked dates), the switches, Settings at about 960 px and 1570 px, the colour picker and the reminder time.
-3. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
-4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
+2. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
+3. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
 ## Key Decisions
 
@@ -314,7 +326,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Reminders (#10), day logs (#12) and data rights (#13) are deployed. They passed the Android smoke test on 2026-12-18 and the web smoke test on 2026-12-19. The web test found seven minor issues, listed in its section. Notification actions (#11) remain outstanding.
+- Reminders (#10), day logs (#12) and data rights (#13) are deployed. They passed the Android smoke test on 2026-12-18 and the web smoke test on 2026-12-19. The web test found seven minor issues, listed in its section; all were fixed via PR #31 and re-checked on web. Notification actions (#11) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - Production push delivery was verified on a real Android phone on 2026-12-18. AI prediction is still pending.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. The weekly backup workflow runs in the owner's private repository. The public source repository holds only the template and documentation.
