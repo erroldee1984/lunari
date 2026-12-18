@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-19 00:22 (Asia/Manila)
+Last updated: 2026-12-19 (Asia/Manila)
 
 ## Goal
 
@@ -235,7 +235,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - Days off: added Dec 22 (shown on the calendar) and removed it.
   - Your data: "Last backup Dec 18, 2026"; Export started a CSV download (one row per flow day, with symptoms and the note).
   - Delete my data: the owner confirmed it in their own tab. It removed Jendric's periods, day logs, symptoms and predictions. Both memberships and colours (Errol Berry, Jendric Plum), both 08:00 reminder times and Errol's device registration were unchanged. Limit: Errol had no periods, so the test did not show live that another member's periods survive. `delete_my_period_data` deletes only rows for `private.current_member_id()`.
-- **Issues found** (none blocking; nothing has been fixed yet):
+- **Issues found** (none blocking; all fixed on branch `web-smoke-test-fixes`, see below):
   1. Settings shows a dev-only red banner, "Encountered two children with the same key". `RemindersSection` and `YourDataSection` are siblings that both use `key={member.id}` (`src/app/(tabs)/settings.tsx`). Both sections still render.
   2. The Vacation finder From / To date inputs cut off the year ("12/19/20…") at about 960 px.
   3. Web date inputs have no −1d / Today / +1d shortcuts. `DateField` adds them only on Android and the text fallback. The previous checklist expected them on web, so decide which is right.
@@ -246,14 +246,31 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Expected behaviour, not a bug:** a change made in another tab or device shows after Refresh, as with colours.
 - **Test household state afterwards:** no periods, predictions, follows or days off. Both members are on 08:00 reminders. Errol's phone is still registered.
 
+### Web smoke-test fixes (committed locally, not yet merged)
+
+- Branch `web-smoke-test-fixes`, from `main` (`7731404`). The owner asked to fix the web issues before #11.
+  1. **Duplicate key:** Settings gives `RemindersSection` and `YourDataSection` their own keys. A test fails on React's duplicate-key warning.
+  2. **Cut-off dates:** `DateField` is never narrower than 170 px, and the Planner and log-sheet date rows wrap. In the 360 px Planner column, From and To now stack.
+  3. **Web shortcuts:** the owner went with the recommendation, so web date fields also have −1d / Today / +1d (hidden when disabled), like Android.
+  4. **Switches:** a new `BrandSwitch` (`src/components/brand-switch.tsx`) also sets react-native-web's `activeThumbColor`, so an "on" switch is a white thumb on a berry track.
+  5. **Wide windows:** desktop content fills the window beside the sidebar, up to 1600 px, and is centred beyond that. Settings now matches the prototype's columns: Household, Members & colours and Account on the left; Cycle lengths, Reminders, Days off and Your data on the right.
+  6. **Colour status shift:** in Settings the "… is now <colour>." line sits below the member rows. In the colour dialog it has a reserved slot, so the centred dialog keeps its height.
+  7. **Smaller differences:**
+     - Closing the day panel clears the selected-day outline, as the prototype's `closeSheet()` does. This reverses an earlier review fix that kept it.
+     - The web reminder time is two 24-hour dropdowns (hour, minute), so it always shows 08:00.
+     - Save time shows "Saved. Reminders now come at HH:MM.".
+     - Home's title is "Lunari", with the signed-in member's initial in a berry avatar.
+- **Checks:** `npm run check` passed (20 suites / 169 tests), and `npx expo export --platform web` built. New tests cover the web shortcuts, the 24-hour web time field, `BrandSwitch`, the duplicate key, the saved message and the cleared selection. The Home title and selection tests were updated.
+- **Not yet checked in a real browser:** the screens need a Google sign-in, so the visual fixes (2, 4, 5, 6) still need a look on web.
+
 ## In Progress
 
-- Nothing is in progress. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Pending: those web fixes and notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- Nothing is in progress. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes are committed on `web-smoke-test-fixes` and await `/no-mistakes`. Pending after that: notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
 1. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
-2. **Web smoke-test fixes** (see "Web smoke test (2026-12-19)"): the duplicate Settings key, the cut-off vacation dates, the teal web switches, the wide-window layout and the colour status shift. Decide with the owner whether web date inputs should get −1d / Today / +1d. Re-check on web afterwards. To repeat the web test: run `npm run web`, have the owner sign in in their normal Chrome, and drive it through the Claude in Chrome extension.
+2. **Merge `web-smoke-test-fixes`**, then re-check on web: run `npm run web`, have the owner sign in in their normal Chrome, and drive it through the Claude in Chrome extension. Look at Planner › Vacation finder (stacked dates), the switches, Settings at about 960 px and 1570 px, the colour picker and the reminder time.
 3. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
 4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 

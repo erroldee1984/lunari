@@ -91,3 +91,49 @@ describe('Android date and time pickers', () => {
     expect(onChange).toHaveBeenCalledWith('21:05');
   });
 });
+
+describe('web date and time inputs', () => {
+  beforeEach(() => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+  });
+
+  test('a web date field has −1d / Today / +1d shortcuts, like Android', async () => {
+    const onChange = jest.fn();
+    await render(
+      <DateField accessibilityLabel="Vacation from" label="From" onChange={onChange} today="2026-12-19" value="2026-12-31" />,
+    );
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Vacation from: +1 day' }));
+    expect(onChange).toHaveBeenLastCalledWith('2027-01-01');
+    await fireEvent.press(screen.getByRole('button', { name: 'Vacation from: −1 day' }));
+    expect(onChange).toHaveBeenLastCalledWith('2026-12-30');
+    await fireEvent.press(screen.getByRole('button', { name: 'Vacation from: Today' }));
+    expect(onChange).toHaveBeenLastCalledWith('2026-12-19');
+  });
+
+  test('a disabled web date field hides its shortcuts', async () => {
+    await render(
+      <DateField accessibilityLabel="Start date" disabled label="Started" onChange={jest.fn()} today="2026-12-19" value="2026-12-19" />,
+    );
+    expect(screen.queryByRole('button', { name: 'Start date: Today' })).toBeNull();
+  });
+
+  test('the web time field always shows 24-hour time, whatever the browser locale', async () => {
+    const onChange = jest.fn();
+    await render(<TimeField accessibilityLabel="Reminder time (24-hour)" onChange={onChange} value="21:05" />);
+
+    const hour = screen.getByLabelText('Reminder time (24-hour): hour');
+    const minute = screen.getByLabelText('Reminder time (24-hour): minute');
+    expect(hour.props.value).toBe('21');
+    expect(minute.props.value).toBe('05');
+    // Hours run 00–23, so the evening needs no AM/PM.
+    expect(hour.props.children.map((option: { props: { value: string } }) => option.props.value)).toEqual(
+      Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')),
+    );
+
+    hour.props.onChange({ target: { value: '09' } });
+    expect(onChange).toHaveBeenLastCalledWith('09:05');
+    minute.props.onChange({ target: { value: '30' } });
+    expect(onChange).toHaveBeenLastCalledWith('21:30');
+  });
+});

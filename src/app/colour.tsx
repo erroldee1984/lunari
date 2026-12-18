@@ -43,15 +43,18 @@ export default function MemberColourScreen() {
               void changeColor(target, color);
             }}
           />
-          {error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {error}
-            </Text>
-          ) : message ? (
-            <Text accessibilityLiveRegion="polite" style={styles.message}>
-              {message}
-            </Text>
-          ) : null}
+          {/* A reserved slot: the centred dialog keeps its height, so the swatches stay put. */}
+          <View style={styles.status}>
+            {error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {error}
+              </Text>
+            ) : message ? (
+              <Text accessibilityLiveRegion="polite" style={styles.message}>
+                {message}
+              </Text>
+            ) : null}
+          </View>
         </>
       ) : (
         <Text style={styles.hint}>This member is no longer in your household.</Text>
@@ -75,8 +78,9 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.display.extraBold, fontSize: 18, color: colors.mutedPlum, flex: 1 },
   closeIcon: { padding: 4 },
   hint: { fontFamily: fonts.body.regular, fontSize: 11, lineHeight: 15, color: colors.plumSoft, marginBottom: 14 },
-  message: { fontFamily: fonts.body.semiBold, fontSize: 12, color: colors.berry, marginTop: 10 },
-  error: { fontFamily: fonts.body.regular, fontSize: 13, color: colors.error, marginTop: 10 },
+  status: { marginTop: 10, minHeight: 36 },
+  message: { fontFamily: fonts.body.semiBold, fontSize: 12, lineHeight: 18, color: colors.berry },
+  error: { fontFamily: fonts.body.regular, fontSize: 13, lineHeight: 18, color: colors.error },
   actions: { flexDirection: 'row', marginTop: 18 },
   secondaryButton: {
     flex: 1,

@@ -10,11 +10,13 @@ import { colors, fonts, radius, spacing } from '@/theme/tokens';
 type ScreenProps = {
   title: string;
   subtitle?: string;
+  /** Shown at the right of the title, such as Home's signed-in avatar. */
+  accessory?: ReactNode;
   children?: ReactNode;
 };
 
 /** Page frame shared by every screen: brand header, title and scrollable body. */
-export function Screen({ title, subtitle, children }: ScreenProps) {
+export function Screen({ title, subtitle, accessory, children }: ScreenProps) {
   const layout = useShellLayout();
   const insets = useSafeAreaInsets();
   const desktop = layout === 'desktop';
@@ -34,6 +36,7 @@ export function Screen({ title, subtitle, children }: ScreenProps) {
           </Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
+        {accessory}
       </View>
       {children}
     </ScrollView>
@@ -62,7 +65,9 @@ export function EmptyState({
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.warmIvory },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.xl, gap: spacing.md },
-  contentDesktop: { paddingHorizontal: 36, paddingTop: spacing.lg, maxWidth: 1100, width: '100%' },
+  // Fills the window beside the sidebar, as in docs/lunari-visual.html; very wide
+  // windows centre it so lines and calendar cells don't stretch without limit.
+  contentDesktop: { paddingHorizontal: 36, paddingTop: spacing.lg, maxWidth: 1600, width: '100%', alignSelf: 'center' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 10, marginVertical: spacing.sm },
   headerText: { flex: 1 },
   title: { fontFamily: fonts.display.extraBold, fontSize: 22, color: colors.berry },

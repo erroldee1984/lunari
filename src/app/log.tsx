@@ -6,12 +6,12 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { BrandSwitch } from '@/components/brand-switch';
 import { DateField } from '@/components/date-field';
 import { closeModalPanel, ModalPanel } from '@/components/modal-panel';
 import { formatPeriodError } from '@/periods/api';
@@ -337,11 +337,9 @@ function LogPeriodForm({
         </View>
 
         <View style={styles.switchRow}>
-          <Switch
+          <BrandSwitch
             accessibilityLabel="Still going"
             onValueChange={handleToggleStillGoing}
-            thumbColor={colors.white}
-            trackColor={{ false: colors.line, true: colors.berry }}
             value={stillGoing}
           />
           <Text style={styles.switchLabel}>
@@ -485,6 +483,7 @@ const styles = StyleSheet.create({
   },
   dateRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 8,
   },
   switchRow: {
