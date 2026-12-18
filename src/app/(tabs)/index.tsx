@@ -156,7 +156,7 @@ export default function HomeScreen() {
                   </View>
 
                   {status.remindersActive ? (
-                    <Text style={styles.reminderText}>🔔 Daily reminders on until the start is logged</Text>
+                    <Text style={styles.reminderText}>🔔 Reminder window active until the start is logged</Text>
                   ) : null}
 
                   <Text style={styles.metaText}>
