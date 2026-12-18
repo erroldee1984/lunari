@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-18 13:13 (Asia/Manila)
+Last updated: 2026-12-18 13:41 (Asia/Manila)
 
 ## Goal
 
@@ -203,7 +203,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- No active feature branch. Notification actions (#11) and signed-in smoke tests remain pending. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) are committed on `chore/github-artifact-backups`, awaiting no-mistakes. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- No active feature branch. Notification actions (#11) and signed-in smoke tests remain pending. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
