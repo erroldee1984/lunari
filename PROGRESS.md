@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-18 22:43 (Asia/Manila)
+Last updated: 2026-12-18 22:49 (Asia/Manila)
 
 ## Goal
 
@@ -210,13 +210,24 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Test household state afterwards:** Errol and Jendric have no periods. The test periods (20 Nov and 18 Dec) were deleted by the deletion check. The phone is signed out.
 - **Web smoke test not done:** Google refuses sign-in inside an embedded or automated browser ("This browser or app may not be secure"). The owner will run it later from the Claude Desktop app. See Next Steps, step 1.
 
+### Smoke-test follow-ups (committed locally, not yet merged)
+
+- Branch `smoke-test-follow-ups`; the owner asked for these after the Android smoke test.
+- **Notifications allowed state:** Settings › Reminders and onboarding now read the current permission when shown and whenever the app returns to the foreground. When notifications are allowed, a green badge reads "✓ Notifications allowed on this phone" and the Allow notifications button is disabled.
+- **Date picker:** on Android, `DateField` opens the native date picker (`@react-native-community/datetimepicker`) and shows the date as "Fri, Nov 20, 2026". It keeps the −1d / Today / +1d shortcuts. Web keeps the browser's date input. Other native platforms aren't shipped and keep a YYYY-MM-DD text field, which the existing Jest flows (iOS by default) use. This covers the log and edit period sheet, Settings › Days off and the Planner's vacation dates.
+- **Time picker:** a new `TimeField` opens a 24-hour native time picker on Android, or an `<input type="time">` on web, for the reminder time. Save time still confirms the change. Both pickers use the brand berry (`#C65F86`) through the datetimepicker config plugin in `app.json`. The time picker's CANCEL / OK buttons stay Android's default teal; the plugin cannot style them. Both pickers were checked on the Galaxy A06.
+- **Wording:** "period ~1 day" is now singular, on Home cards and in Settings. Settings says where the length comes from: "(from history)", "(default)" when no period is complete, or "(set manually)".
+- **Self-contained local build:** `npm run build:android` runs `scripts/build-android.sh`. It loads `.env`, defaults `ANDROID_HOME` to `~/Android/Sdk`, and defaults `GOOGLE_SERVICES_JSON` to `~/.config/lunari-firebase/google-services.json`. If the Supabase values are missing it stops; without the Firebase file it warns.
+- **Checks:** `npm run check` passed (19 suites / 164 tests). New tests: `__tests__/date-field-test.tsx` (Android pickers through a mocked `DateTimePickerAndroid`), `__tests__/usual-period-length-test.ts`, and two notification-state tests in `__tests__/auth-onboarding-test.tsx`.
+
 ## In Progress
 
-- No active feature branch. The Android push test and Android smoke test passed on 2026-12-18 (see above). Pending: the web smoke test, the smoke-test follow-ups in Next Steps, and notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- `smoke-test-follow-ups` is committed locally and awaits `/no-mistakes`. The Android push test and Android smoke test passed on 2026-12-18 (see above). Pending: the web smoke test (after this branch merges) and notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
-1. **Web smoke test from the Claude Desktop app.** Start the web app with `npm run web` (http://localhost:8081; the Google redirect allows `http://localhost:8081/auth/callback`). Have the owner sign in with Google in a normal browser, not an embedded or automated one, which Google blocks. Sign in as **Jendric** (second account in "Test Family") and check:
+1. Merge `smoke-test-follow-ups` (see above). Then install its APK and check the new date and time pickers and the notifications badge on the phone. In the web test, also check the date inputs and the reminder time input on desktop.
+2. **Web smoke test from the Claude Desktop app.** Start the web app with `npm run web` (http://localhost:8081; the Google redirect allows `http://localhost:8081/auth/callback`). Have the owner sign in with Google in a normal browser, not an embedded or automated one, which Google blocks. Sign in as **Jendric** (second account in "Test Family") and check:
    - **Home:** desktop sidebar layout, month calendar, member cards and the colour picker dialog (tap a ring).
    - **Day panel:** opens as a desktop dialog.
    - **Planner:** Free days and Vacation finder.
@@ -227,14 +238,9 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
      - Days off: add and remove one.
      - Your data: "Last backup" date, Export (CSV download) and Delete my data. The deletion must remove only Jendric's data.
    - Compare each screen with `docs/lunari-visual.html` (desktop).
-2. **Smoke-test follow-ups, owner-requested, on one feature branch:**
-   - Settings › Reminders: once notifications are allowed, show a clearly visible "Notifications allowed" state and disable the Allow notifications button. Today the button stays active and the confirmation is easy to miss.
-   - Replace the free-text date fields with a date picker. This covers the log and edit period sheet (Started and Ended) and Settings › Days off. Consider a time picker for the reminder time too.
-3. **Smaller findings from the smoke test:** "period ~1 days" should read "~1 day". A member with no logged periods shows "period ~5 days (from history)", but the 5 is the default, not from history.
-4. **Make local Android builds self-contained:** `npm run build:android` should load `.env` and set `ANDROID_HOME` itself, so the APK always has the Supabase settings. Pass `GOOGLE_SERVICES_JSON` as well (see How to Run / Test).
-5. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
-6. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
-7. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
+3. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
+4. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
+5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
 ## Key Decisions
 
@@ -317,15 +323,7 @@ npm run android:dev
 npx supabase db push --remote
 ```
 
-Local Android builds require the Android SDK (including NDK), JDK 17 and `ANDROID_HOME` pointing to the SDK. Until Next Steps item 4 is done, build from a shell that has all three values set:
-
-```sh
-set -a; . ./.env; set +a   # EXPO_PUBLIC_SUPABASE_URL / _ANON_KEY (git-ignored, so the local build skips .env)
-export ANDROID_HOME=$HOME/Android/Sdk ANDROID_SDK_ROOT=$HOME/Android/Sdk
-export GOOGLE_SERVICES_JSON=$HOME/.config/lunari-firebase/google-services.json
-npm run build:android
-adb install -r build/lunari-preview.apk   # phone via wireless debugging: adb pair, then adb connect
-```
+Local Android builds require the Android SDK (including NDK), JDK 17 and `ANDROID_HOME` pointing to the SDK. On the `smoke-test-follow-ups` branch and after it merges, `npm run build:android` (`scripts/build-android.sh`) sets these itself. It loads `.env` and defaults `ANDROID_HOME` and `GOOGLE_SERVICES_JSON` (see README). To install on the phone over Wi-Fi, run `adb pair <ip:port>`, then `adb connect <ip:port>`, then `npm run install:android`.
  The recorded WSL environment had Android SDK platform 37, build-tools 36/37, NDK 27.1, JDK 17 and `adb` installed. The local EAS build uses `~/.cache/lunari-eas-build`, not `/tmp`.
 
 Do not run a cloud EAS build (`eas build` without `--local`) unless the owner explicitly changes the local-build policy.
@@ -342,4 +340,4 @@ Do not run a cloud EAS build (`eas build` without `--local`) unless the owner ex
   Correct command: `npx supabase db push --remote`. Owner later confirmed "db push worked".
 - **Local EAS build disk exhaustion:** `/tmp` was a 4.4 GB RAM disk. Gradle failed with `No space left on device`. Set the build work directory to `~/.cache/lunari-eas-build` (about 931 GB free in the recorded environment); the rerun completed successfully.
 - **First local build background task:** one attempt stopped when the Claude session ended; another failed with exit code 1 from disk exhaustion. The final rerun completed with exit code 0 and produced `build/lunari-preview.apk`.
-- **Local APK without Supabase settings (2026-12-18):** the app opened on "Connect Supabase to start", because `eas build --local` leaves out git-ignored files, including `.env`. Fixed for that build by sourcing `.env` into the shell before `npm run build:android`. An earlier attempt failed with "SDK location not found" because `ANDROID_HOME` wasn't set in the non-login shell. A third trap: the build command's wrapper printed exit code 0 even though the build failed, so the old 6 December APK was installed by mistake. Check the APK's timestamp and look for `BUILD SUCCESSFUL` in the log before installing.
+- **Local APK without Supabase settings (2026-12-18):** the app opened on "Connect Supabase to start", because `eas build --local` leaves out git-ignored files, including `.env`. Fixed for that build by sourcing `.env` into the shell before `npm run build:android`. An earlier attempt failed with "SDK location not found" because `ANDROID_HOME` wasn't set in the non-login shell. A third trap: the failed build left the old 6 December APK in `build/`, and it was installed by mistake. Check the APK's timestamp and look for `BUILD SUCCESSFUL` in the log before installing. `scripts/build-android.sh` now sets these values itself.

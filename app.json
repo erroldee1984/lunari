@@ -32,7 +32,21 @@
       ],
       "expo-asset",
       "expo-web-browser",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "@react-native-community/datetimepicker",
+        {
+          "android": {
+            "datePicker": {
+              "colorAccent": { "light": "#C65F86" }
+            },
+            "timePicker": {
+              "headerBackground": { "light": "#C65F86" },
+              "numbersSelectorColor": { "light": "#C65F86" }
+            }
+          }
+        }
+      ]
     ],
     "scheme": "lunari",
     "experiments": {

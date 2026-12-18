@@ -8,7 +8,7 @@ import { Platform, Share } from 'react-native';
 import type { AuthContextValue } from '@/auth/auth-context';
 import { FULL_SHARING_NOTICE } from '@/household/invite';
 import * as supabaseModule from '@/lib/supabase';
-import { openReminderBatterySettings, requestReminderPermission } from '@/reminders/device';
+import { getReminderPermission, openReminderBatterySettings, requestReminderPermission } from '@/reminders/device';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -91,6 +91,7 @@ jest.mock('expo-clipboard', () => ({
 }));
 
 jest.mock('@/reminders/device', () => ({
+  getReminderPermission: jest.fn(async () => false),
   requestReminderPermission: jest.fn(async () => true),
   openReminderBatterySettings: jest.fn(async () => {}),
 }));
@@ -152,14 +153,28 @@ describe('auth, onboarding, and settings flows', () => {
     mockAuthState.current = makeAuthState({ status: 'needs-household' });
     await renderRouter(APP, { initialUrl: '/onboarding' });
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Allow notifications' }));
-    expect(await screen.findByText('Notifications allowed.')).toBeTruthy();
+    const allow = await screen.findByRole('button', { name: 'Allow notifications' });
+    expect(allow.props.accessibilityState?.disabled).toBe(false);
+    await fireEvent.press(allow);
+    expect(await screen.findByText('Notifications allowed on this phone')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Allow notifications' }).props.accessibilityState?.disabled).toBe(true);
     expect(requestReminderPermission).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Battery settings' }));
     await waitFor(() => {
       expect(openReminderBatterySettings).toHaveBeenCalledTimes(1);
     });
     expect(screen.getByRole('button', { name: 'Create household' })).toBeTruthy();
+  });
+
+  test('Android shows notifications as allowed and disables the button when permission was already granted', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    jest.mocked(getReminderPermission).mockResolvedValueOnce(true);
+    mockAuthState.current = makeAuthState({ status: 'needs-household' });
+    await renderRouter(APP, { initialUrl: '/onboarding' });
+
+    expect(await screen.findByText('Notifications allowed on this phone')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Allow notifications' }).props.accessibilityState?.disabled).toBe(true);
+    expect(requestReminderPermission).not.toHaveBeenCalled();
   });
 
   test('invite link saves pending code before redirecting signed-out users to sign in', async () => {

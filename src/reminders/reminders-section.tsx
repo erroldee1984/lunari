@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
+import { TimeField } from '@/components/time-field';
 import type { Member } from '@/household/types';
 import { getSupabase } from '@/lib/supabase';
 import { getReminderFollows, setReminderFollow, setReminderTime } from '@/reminders/api';
@@ -72,14 +73,11 @@ export function RemindersSection({ member }: { member: Member }) {
         <View style={styles.row}>
           <Text style={styles.label}>Remind me at</Text>
           <View style={styles.timeControls}>
-            <TextInput
+            <TimeField
               accessibilityLabel="Reminder time (24-hour)"
-              autoCorrect={false}
-              editable={!busy}
-              maxLength={5}
+              disabled={!!busy}
               value={draft ?? savedTime}
-              onChangeText={(value) => { setDraft(value); setError(null); }}
-              style={styles.input}
+              onChange={(value) => { setDraft(value); setError(null); }}
             />
             <Pressable accessibilityRole="button" disabled={!!busy || draft === null || draft === savedTime} onPress={saveTime} style={styles.button}>
               <Text style={styles.buttonText}>{busy === 'time' ? 'Saving…' : 'Save time'}</Text>
@@ -128,7 +126,6 @@ const styles = StyleSheet.create({
   label: { flexShrink: 1, fontFamily: fonts.body.regular, fontSize: 13, color: colors.mutedPlum },
   hint: { fontFamily: fonts.body.regular, fontSize: 11, lineHeight: 16, color: colors.plumSoft },
   timeControls: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  input: { minWidth: 62, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.line, paddingHorizontal: 8, paddingVertical: 5, textAlign: 'center', color: colors.mutedPlum, fontFamily: fonts.body.regular },
   button: { backgroundColor: colors.blush, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 10 },
   buttonText: { fontFamily: fonts.body.semiBold, fontSize: 12, color: colors.berry },
   error: { fontFamily: fonts.body.regular, fontSize: 12, color: colors.error },

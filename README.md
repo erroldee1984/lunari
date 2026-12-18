@@ -62,7 +62,7 @@ These steps need logins that can't live in the repository:
 
 Expo's free plan allows 15 cloud builds a month, so until Lunari is close to launch **all Android builds run on this machine**. A local build still uses the Expo-managed signing key, so its APK installs over any earlier Lunari build on family phones, and it does not use the cloud build quota.
 
-Needs the Android SDK (with NDK) and JDK 17; `ANDROID_HOME` must point at the SDK.
+Needs the Android SDK (with NDK) and JDK 17. `scripts/build-android.sh` uses `ANDROID_HOME`, or `~/Android/Sdk` when it is unset.
 
 ```sh
 npm run build:android     # release APK -> build/lunari-preview.apk (eas build --local, preview profile)
@@ -70,6 +70,7 @@ npm run install:android   # install it on the phone connected over USB or wirele
 npm run android:dev       # debug build + live reload on an emulator or device (expo run:android)
 ```
 
+- A local build leaves out git-ignored files, so the script loads `.env` (the Supabase URL and anon key) into the build itself. It also passes the Firebase config from `GOOGLE_SERVICES_JSON`, which defaults to `~/.config/lunari-firebase/google-services.json`. If `.env` is incomplete the build stops. Without the Firebase file it warns that the APK cannot receive push reminders.
 - The build works in `~/.cache/lunari-eas-build` (about 5 GB while it runs), not EAS's default `/tmp`, which is a small RAM disk on WSL and fills up.
 - Share `build/lunari-preview.apk` with family phones directly (USB, or a file link you control); local builds don't produce an Expo install link.
 - `android:dev` signs with a debug key, so it can't install over the family build on the same phone. Use an emulator for it, or uninstall Lunari first.
