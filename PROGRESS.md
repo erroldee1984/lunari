@@ -28,7 +28,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 **Issue #12** merged via PR #26 (`5179563`) and is closed. CI passed on the feature branch (17 Jest suites / 149 tests). The day-log migration is applied in production.
 
-**Issue #13** merged via PR #27 (`384fcc9`) and is closed. The migration for data rights and backup status is applied in production. The weekly job is ready for setup in the owner's private repository.
+**Issue #13** merged via PR #27 (`384fcc9`) and is closed. The migration for data rights and backup status is applied in production. The weekly job is active in the owner's private repository (see Next steps).
 
 **Issue #10** merged via PR #28 (`290b67f`) and is closed. The reminder migration is applied in production and the `lunari-reminder-push` job is active on `14,29,44,59 * * * *`. Notification actions (#11) are unblocked.
 
