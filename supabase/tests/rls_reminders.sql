@@ -117,6 +117,15 @@ begin
     raise exception 'Expected one log per recipient/subject/day';
   end if;
 
+  update public.members set reminder_time = '23:59' where id = v_alice;
+  if exists (select from private.due_reminders('2026-11-17 15:58Z') where recipient_id = v_alice)
+    or not exists (select from private.due_reminders('2026-11-17 15:59Z') where recipient_id = v_alice) then
+    raise exception 'Expected a 23:59 reminder to become due on the same local date';
+  end if;
+  if not exists (select from cron.job where jobname = 'lunari-reminder-push' and schedule = '14,29,44,59 * * * *') then
+    raise exception 'The scheduler has no run at the last minute of each local day';
+  end if;
+
   select id into v_delivery from private.reminder_deliveries where device_id = v_alice_second_device;
   perform private.apply_reminder_response(v_delivery, false, '{"status":"ok","id":"test-ticket"}');
   perform private.apply_reminder_response(v_delivery, true, null);

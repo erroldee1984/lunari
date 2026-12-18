@@ -276,33 +276,35 @@ language plpgsql
 set search_path = ''
 as $$
 declare
-  v_ids bigint[];
-  v_payload jsonb;
+  v_batch record;
   v_result jsonb;
   v_index integer;
 begin
   -- Recheck the estimate, following and device ownership after the claim
   -- committed, so changes made while the job was queuing can cancel a send.
-  select array_agg(d.id order by d.id), jsonb_agg(jsonb_build_object(
-    'to', device.token, 'title', 'Lunari reminder', 'body', due.body,
-    'channelId', 'lunari-reminders', 'priority', 'high', 'ttl', 3600,
-    'data', jsonb_build_object('type', 'period-reminder', 'memberId', l.subject_id, 'reminderId', l.id)
-  ) order by d.id)
-  into v_ids, v_payload
-  from private.reminder_deliveries d
-  join private.reminder_log l on l.id = d.reminder_id
-  join private.reminder_devices device on device.id = d.device_id
-    and device.token = d.token and device.member_id = l.recipient_id
-  join private.due_reminders(p_now) due on due.recipient_id = l.recipient_id
-    and due.subject_id = l.subject_id and due.local_date = l.local_date
-  where d.id = any (p_deliveries) and d.ticket_id is null;
-
-  if v_payload is not null then
-    v_result := private.expo_push_request(false, v_payload);
-    for v_index in 1..cardinality(v_ids) loop
-      perform private.apply_reminder_response(v_ids[v_index], false, v_result->(v_index - 1));
+  -- A malformed project token can reject a whole Expo batch. Keep each
+  -- household's requests separate so the failure cannot affect another one.
+  for v_batch in
+    select array_agg(d.id order by d.id) as ids, jsonb_agg(jsonb_build_object(
+      'to', device.token, 'title', 'Lunari reminder', 'body', due.body,
+      'channelId', 'lunari-reminders', 'priority', 'high', 'ttl', 3600,
+      'data', jsonb_build_object('type', 'period-reminder', 'memberId', l.subject_id, 'reminderId', l.id)
+    ) order by d.id) as payload
+    from private.reminder_deliveries d
+    join private.reminder_log l on l.id = d.reminder_id
+    join private.reminder_devices device on device.id = d.device_id
+      and device.token = d.token and device.member_id = l.recipient_id
+    join public.members recipient on recipient.id = l.recipient_id
+    join private.due_reminders(p_now) due on due.recipient_id = l.recipient_id
+      and due.subject_id = l.subject_id and due.local_date = l.local_date
+    where d.id = any (p_deliveries) and d.ticket_id is null
+    group by recipient.household_id
+  loop
+    v_result := private.expo_push_request(false, v_batch.payload);
+    for v_index in 1..cardinality(v_batch.ids) loop
+      perform private.apply_reminder_response(v_batch.ids[v_index], false, v_result->(v_index - 1));
     end loop;
-  end if;
+  end loop;
 
   delete from private.reminder_deliveries where id = any (p_deliveries) and ticket_id is null;
 end;
@@ -363,4 +365,6 @@ end;
 $$;
 
 revoke all on procedure private.run_reminders() from public, anon, authenticated;
-select cron.schedule('lunari-reminder-push', '*/15 * * * *', 'call private.run_reminders();');
+-- Quarter-hour offsets in current IANA time zones give recipients a final
+-- 23:59 run, so even a reminder set near midnight has a same-day slot.
+select cron.schedule('lunari-reminder-push', '14,29,44,59 * * * *', 'call private.run_reminders();');

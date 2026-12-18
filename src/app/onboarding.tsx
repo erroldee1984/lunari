@@ -165,6 +165,8 @@ export default function OnboardingScreen() {
           </Pressable>
         </View>
 
+        <NotificationSetup />
+
         {mode === 'create' ? (
           <View style={styles.form}>
             <View style={styles.field}>
@@ -310,7 +312,6 @@ export default function OnboardingScreen() {
           </View>
         )}
 
-        <NotificationSetup />
         <Pressable accessibilityRole="button" onPress={signOut} style={styles.signOutLink}>
           <Text style={styles.signOutText}>
             Signed in as {user?.email ?? 'Google account'} · Sign out

@@ -52,7 +52,7 @@ async function unregister(client: SupabaseClient) {
 // Revoke while the current session is still available. An already started
 // device write finishes before revocation, and a pending token fetch is ignored.
 export async function signOutWithReminderCleanup(client: SupabaseClient) {
-  if (Platform.OS !== 'android') return client.auth.signOut();
+  if (Platform.OS !== 'android') return client.auth.signOut({ scope: 'local' });
 
   disconnecting = true;
   generation += 1;
@@ -63,7 +63,7 @@ export async function signOutWithReminderCleanup(client: SupabaseClient) {
       } catch {
         throw new Error('Could not disconnect reminders on this device. Check your connection and try signing out again.');
       }
-      return client.auth.signOut();
+      return client.auth.signOut({ scope: 'local' });
     });
   } finally {
     disconnecting = false;
