@@ -1,8 +1,9 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
+  type ScrollViewInstance,
   StyleSheet,
   Text,
   View,
@@ -15,7 +16,7 @@ import { monthOf, shiftMonth } from '@/calendar/month';
 import { Screen } from '@/components/screen';
 import { useDaysOffIndex } from '@/days-off/use-days-off-index';
 import { groupByMember } from '@/household/group-by-member';
-import { getTodayIsoDate } from '@/periods/dates';
+import { getTodayIsoDate, shiftIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { usePredictions } from '@/predictions/predictions-context';
 import { getMemberCardStatus } from '@/predictions/status';
@@ -37,6 +38,31 @@ export default function HomeScreen() {
   // The day stays selected while its panel is open; coming back to Home clears it.
   useFocusEffect(useCallback(() => setSelectedDate(null), []));
 
+  // A tapped reminder opens Home on that member's card (?member=<id>&at=<time>):
+  // outline it for a few seconds and keep it scrolled into view meanwhile, in
+  // case the calendar or a banner above it settles later.
+  const { member: focusParam, at: focusAt } = useLocalSearchParams<{ member?: string; at?: string }>();
+  const focusKey = typeof focusParam === 'string' && focusParam ? `${focusParam}@${focusAt ?? ''}` : null;
+  const [expiredKey, setExpiredKey] = useState<string | null>(null);
+  const outlinedId = focusKey && focusKey !== expiredKey ? (focusParam as string) : null;
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const cardsY = useRef<number | null>(null);
+  const cardY = useRef(new Map<string, number>());
+  const scrollToOutlined = useCallback(() => {
+    if (!outlinedId || cardsY.current === null) return;
+    const y = cardY.current.get(outlinedId);
+    if (y === undefined) return;
+    scrollRef.current?.scrollTo({ y: Math.max(0, cardsY.current + y - spacing.md), animated: true });
+  }, [outlinedId]);
+  useEffect(() => {
+    if (!focusKey) return;
+    const timer = setTimeout(() => setExpiredKey(focusKey), 6000);
+    return () => clearTimeout(timer);
+  }, [focusKey]);
+  useEffect(() => {
+    scrollToOutlined();
+  }, [scrollToOutlined]);
+
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 
   const daysOff = useDaysOffIndex();
@@ -50,6 +76,7 @@ export default function HomeScreen() {
 
   return (
     <Screen
+      scrollRef={scrollRef}
       title="Lunari"
       subtitle={subtitle}
       accessory={
@@ -105,6 +132,10 @@ export default function HomeScreen() {
       ) : (
         <View
           testID={desktop ? 'member-cards-desktop' : 'member-cards-phone'}
+          onLayout={(event) => {
+            cardsY.current = event.nativeEvent.layout.y;
+            scrollToOutlined();
+          }}
           style={[styles.membersWrap, desktop && styles.membersWrapDesktop]}
         >
           {members.map((m) => {
@@ -134,10 +165,19 @@ export default function HomeScreen() {
               }
             };
 
+            const focused = m.id === outlinedId;
+            const showAnotherDay = isStartAction && status.remindersActive;
+
             return (
               <View
                 key={m.id}
-                style={[styles.card, desktop ? styles.cardDesktop : styles.cardPhone]}
+                testID={`member-card-${m.id}`}
+                accessibilityState={{ selected: focused }}
+                onLayout={(event) => {
+                  cardY.current.set(m.id, event.nativeEvent.layout.y);
+                  scrollToOutlined();
+                }}
+                style={[styles.card, desktop ? styles.cardDesktop : styles.cardPhone, focused && styles.cardFocused]}
               >
                 <Pressable
                   accessibilityLabel={`Change ${m.display_name}'s colour`}
@@ -195,6 +235,22 @@ export default function HomeScreen() {
                         {status.action.label}
                       </Text>
                     </Pressable>
+                    {showAnotherDay ? (
+                      // For a start that was not logged on the day (Q14 corrections).
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Started on another day for ${m.display_name}`}
+                        onPress={() =>
+                          router.push({
+                            pathname: '/log',
+                            params: { memberId: m.id, startDate: shiftIsoDate(today, -1) },
+                          })
+                        }
+                        style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.linkButtonText}>Started on another day</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                 </View>
               </View>
@@ -283,6 +339,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 1,
   },
+  cardFocused: { borderColor: colors.berry },
   cardPhone: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -373,6 +430,16 @@ const styles = StyleSheet.create({
   actionWrap: {
     marginTop: 8,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  linkButton: { paddingVertical: 6, paddingHorizontal: 4 },
+  linkButtonText: {
+    fontFamily: fonts.body.semiBold,
+    fontSize: 12,
+    color: colors.berry,
+    textDecorationLine: 'underline',
   },
   primaryButton: {
     backgroundColor: colors.berry,

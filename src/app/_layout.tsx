@@ -10,6 +10,7 @@ import { BrandSymbol } from '@/components/brand-logo';
 import { DaysOffProvider } from '@/days-off/days-off-context';
 import { PeriodsProvider } from '@/periods/periods-context';
 import { PredictionsProvider } from '@/predictions/predictions-context';
+import { useNotificationResponses } from '@/reminders/use-notification-responses';
 import { useReminderDevice } from '@/reminders/use-reminder-device';
 import { fontFiles } from '@/theme/fonts';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
@@ -22,6 +23,7 @@ export const unstable_settings = {
 
 function AppNavigator() {
   useReminderDevice();
+  useNotificationResponses();
   const { status, error, refreshHousehold, signOut } = useAuth();
   const segments = useSegments();
   const topSegment = segments[0];

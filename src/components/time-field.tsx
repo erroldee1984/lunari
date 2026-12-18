@@ -8,6 +8,8 @@ const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const pad = (n: number) => String(n).padStart(2, '0');
 const HOURS = Array.from({ length: 24 }, (_, i) => pad(i));
 const MINUTES = Array.from({ length: 60 }, (_, i) => pad(i));
+/** Height of the time controls, so a button beside them can line up. */
+export const CONTROL_HEIGHT = 32;
 
 function webSelectStyle(disabled: boolean) {
   return {
@@ -16,7 +18,8 @@ function webSelectStyle(disabled: boolean) {
     borderStyle: 'solid',
     borderColor: colors.line,
     borderRadius: radius.sm,
-    padding: '5px 6px',
+    height: CONTROL_HEIGHT,
+    padding: '0 6px',
     fontFamily: fonts.body.regular,
     fontSize: 14,
     color: colors.mutedPlum,
@@ -115,11 +118,12 @@ export function TimeField({
 const styles = StyleSheet.create({
   input: {
     minWidth: 62,
+    height: CONTROL_HEIGHT,
+    justifyContent: 'center',
     borderRadius: radius.sm,
     borderWidth: 1,
     borderColor: colors.line,
     paddingHorizontal: 8,
-    paddingVertical: 5,
     alignItems: 'center',
     backgroundColor: colors.white,
   },
