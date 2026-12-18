@@ -5,11 +5,12 @@
 --     (the audit trigger records who tapped it). Prediction triggers then move
 --     the estimate on, which stops that member's reminders for every recipient.
 
--- Security invoker, so household RLS applies to the read and the insert.
+-- Security definer so it can call private.current_member_id(); the household
+-- check below replaces RLS for the reads, and save_period checks it again.
 create function public.log_period_start_from_reminder(p_member_id uuid, p_start_date date)
 returns jsonb
 language plpgsql
-security invoker
+security definer
 set search_path = ''
 as $$
 declare
@@ -26,10 +27,10 @@ begin
   if p_start_date is null or p_start_date not between current_date - 1 and current_date + 1 then
     raise exception 'invalid_start_date' using errcode = '22023';
   end if;
-  select display_name into v_name from public.members where id = p_member_id;
-  if not found then
+  if not private.member_in_current_household(p_member_id) then
     raise exception 'member_not_in_household' using errcode = '42501';
   end if;
+  select display_name into v_name from public.members where id = p_member_id;
 
   -- Several recipients can answer the same reminder at once.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('lunari-reminder-start:' || p_member_id::text));
