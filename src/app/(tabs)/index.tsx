@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -34,6 +34,8 @@ export default function HomeScreen() {
   const reminderToday = getTodayIsoDate(undefined, member?.timezone);
   const [visibleMonth, setVisibleMonth] = useState(() => monthOf(today));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  // The day stays selected while its panel is open; coming back to Home clears it.
+  useFocusEffect(useCallback(() => setSelectedDate(null), []));
 
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
 
@@ -47,7 +49,17 @@ export default function HomeScreen() {
     : 'In sync with your natural rhythm.';
 
   return (
-    <Screen title="Home" subtitle={subtitle}>
+    <Screen
+      title="Lunari"
+      subtitle={subtitle}
+      accessory={
+        member ? (
+          <View accessibilityLabel={`Signed in as ${member.display_name}`} style={styles.avatar}>
+            <Text style={styles.avatarText}>{(member.display_name.trim()[0] ?? '?').toUpperCase()}</Text>
+          </View>
+        ) : null
+      }
+    >
       <MonthCalendar
         desktop={desktop}
         members={members}
@@ -199,6 +211,15 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  avatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.berry,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { fontFamily: fonts.body.bold, fontSize: 13, color: colors.white },
   reminderText: { fontFamily: fonts.body.semiBold, fontSize: 11, color: colors.berry },
   sectionTitle: {
     fontFamily: fonts.display.extraBold,

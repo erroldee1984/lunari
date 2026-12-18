@@ -407,7 +407,7 @@ const styles = StyleSheet.create({
   whatTitle: { fontFamily: fonts.body.regular, fontSize: 13, color: colors.mutedPlum },
   whatWeekday: { fontFamily: fonts.body.bold },
   whatSub: { fontFamily: fonts.body.regular, fontSize: 11, color: colors.plumSoft, marginTop: 2 },
-  dateRow: { flexDirection: 'row', gap: 8 },
+  dateRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stepperButton: {
     width: 26,

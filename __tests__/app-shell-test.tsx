@@ -152,6 +152,21 @@ describe('app shell', () => {
     expect(await screen.findByText('Your period data was deleted.')).toBeTruthy();
   });
 
+  test('Settings renders every section without duplicate React keys', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await renderRouter(APP, { initialUrl: '/settings' });
+      expect(await screen.findByText('Always on')).toBeTruthy();
+      expect(screen.getByText('Your data')).toBeTruthy();
+      const duplicateKeyWarnings = consoleError.mock.calls.filter((args) =>
+        args.some((arg) => typeof arg === 'string' && arg.includes('two children with the same key')),
+      );
+      expect(duplicateKeyWarnings).toEqual([]);
+    } finally {
+      consoleError.mockRestore();
+    }
+  });
+
   test('Settings saves a reminder time and follows or unfollows a housemate', async () => {
     await renderRouter(APP, { initialUrl: '/settings' });
     expect(await screen.findByText('Always on')).toBeTruthy();
@@ -164,6 +179,10 @@ describe('app shell', () => {
     await fireEvent.changeText(time, '07:45');
     await fireEvent.press(screen.getByRole('button', { name: 'Save time' }));
     expect(mockRpc).toHaveBeenCalledWith('set_my_reminder_time', { p_time: '07:45' });
+    expect(await screen.findByText('Saved. Reminders now come at 07:45.')).toBeTruthy();
+    // Editing the time again clears the confirmation until it is saved.
+    await fireEvent.changeText(time, '07:50');
+    expect(screen.queryByText('Saved. Reminders now come at 07:45.')).toBeNull();
 
     await fireEvent(screen.getByRole('switch', { name: 'Follow Lyn' }), 'valueChange', true);
     expect(mockRpc).toHaveBeenCalledWith('set_my_reminder_follow', { p_followed_id: 'm-2', p_follow: true });
@@ -177,10 +196,12 @@ describe('app shell', () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
     await renderRouter(APP, { initialUrl: '/' });
 
-    expect(await screen.findByRole('header', { name: 'Home' })).toBeTruthy();
+    // Home's title is the app name, as in docs/lunari-visual.html.
+    const headerFor = (tab: string) => (tab === 'Home' ? 'Lunari' : tab);
+    expect(await screen.findByRole('header', { name: 'Lunari' })).toBeTruthy();
     for (const name of ['Planner', 'History', 'Settings', 'Home']) {
       await fireEvent.press(screen.getByRole('tab', { name }));
-      expect(await screen.findByRole('header', { name })).toBeTruthy();
+      expect(await screen.findByRole('header', { name: headerFor(name) })).toBeTruthy();
     }
   });
 

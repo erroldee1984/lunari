@@ -156,27 +156,6 @@ export default function SettingsScreen() {
           </View>
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Account</Text>
-            <View style={styles.card}>
-              <View style={[styles.setRow, styles.setRowLast]}>
-                <Text style={[styles.rowLabel, styles.rowFlex]}>
-                  {user?.email ?? 'Google account'}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Sign out"
-                  onPress={signOut}
-                  style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-                >
-                  <Text style={styles.secondaryButtonText}>Sign out</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        </View>
-
-        <View style={[styles.column, desktop && styles.columnDesktop]}>
-          <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>Members &amp; colours</Text>
               <Pressable
@@ -195,16 +174,6 @@ export default function SettingsScreen() {
               {error ? (
                 <Text accessibilityRole="alert" style={styles.errorText}>
                   {error}
-                </Text>
-              ) : null}
-
-              {colorChange.error ? (
-                <Text accessibilityRole="alert" style={styles.errorText}>
-                  {colorChange.error}
-                </Text>
-              ) : colorChange.message ? (
-                <Text accessibilityLiveRegion="polite" style={styles.feedbackText}>
-                  {colorChange.message}
                 </Text>
               ) : null}
 
@@ -240,6 +209,17 @@ export default function SettingsScreen() {
                 );
               })}
 
+              {/* Below the rows so a status line never moves the swatches. */}
+              {colorChange.error ? (
+                <Text accessibilityRole="alert" style={styles.errorText}>
+                  {colorChange.error}
+                </Text>
+              ) : colorChange.message ? (
+                <Text accessibilityLiveRegion="polite" style={styles.feedbackText}>
+                  {colorChange.message}
+                </Text>
+              ) : null}
+
               <Text style={styles.hint}>
                 Each member&apos;s colour is the same on everyone&apos;s phone: calendar dots, cards, planner and
                 history. Colours already in use are greyed out.
@@ -247,6 +227,27 @@ export default function SettingsScreen() {
             </View>
           </View>
 
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Account</Text>
+            <View style={styles.card}>
+              <View style={[styles.setRow, styles.setRowLast]}>
+                <Text style={[styles.rowLabel, styles.rowFlex]}>
+                  {user?.email ?? 'Google account'}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign out"
+                  onPress={signOut}
+                  style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+                >
+                  <Text style={styles.secondaryButtonText}>Sign out</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        <View style={[styles.column, desktop && styles.columnDesktop]}>
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Cycle lengths</Text>
             <View style={styles.card}>
@@ -315,9 +316,9 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          {member ? <RemindersSection key={member.id} member={member} /> : null}
+          {member ? <RemindersSection key={`reminders-${member.id}`} member={member} /> : null}
           <DaysOffSection />
-          {member ? <YourDataSection key={member.id} /> : null}
+          {member ? <YourDataSection key={`your-data-${member.id}`} /> : null}
         </View>
       </View>
     </Screen>

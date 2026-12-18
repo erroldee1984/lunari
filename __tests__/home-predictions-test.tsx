@@ -533,17 +533,25 @@ describe('Home month calendar and day details', () => {
     expect(await screen.findByTestId('month-calendar-desktop')).toBeTruthy();
   });
 
-  test('keeps the tapped day highlighted after the panel closes', async () => {
+  // docs/lunari-visual.html: .day.sel outlines the day while its sheet is open;
+  // closeSheet() clears selDay.
+  test('outlines the tapped day while its panel is open and clears it after it closes', async () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
     await renderRouter(APP, { initialUrl: '/' });
 
     await fireEvent.press(await screen.findByTestId('calendar-day-2026-12-12'));
+    expect(
+      StyleSheet.flatten(
+        screen.getByTestId('calendar-day-2026-12-12', { includeHiddenElements: true }).props.style,
+      ),
+    ).toEqual(
+      expect.objectContaining({ borderColor: '#C65F86', borderWidth: 2 }),
+    );
+
     await fireEvent.press(await screen.findByRole('button', { name: 'Close' }));
 
     const cell = await screen.findByTestId('calendar-day-2026-12-12');
-    expect(StyleSheet.flatten(cell.props.style)).toEqual(
-      expect.objectContaining({ borderColor: '#C65F86', borderWidth: 2 }),
-    );
+    expect(StyleSheet.flatten(cell.props.style).borderWidth).not.toBe(2);
   });
 
   test('uses larger cells on desktop', async () => {

@@ -28,9 +28,10 @@ function localDateToIso(date: Date): string {
 }
 
 /**
- * ISO date input: the browser's date picker on web; on Android a field that
- * opens the native date picker, with −1d / Today / +1d shortcuts. Other native
- * platforms (not shipped) fall back to a YYYY-MM-DD text field.
+ * ISO date input with −1d / Today / +1d shortcuts: the browser's date picker on
+ * web; on Android a field that opens the native date picker. Other native
+ * platforms (not shipped) fall back to a YYYY-MM-DD text field. It never gets
+ * narrower than a full date needs, so rows of date fields should wrap.
  */
 export function DateField({
   label,
@@ -51,27 +52,30 @@ export function DateField({
     <View style={styles.column}>
       <Text style={styles.label}>{label}</Text>
       {Platform.OS === 'web' ? (
-        createElement('input', {
-          type: 'date',
-          'aria-label': accessibilityLabel,
-          value,
-          disabled,
-          onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-          style: {
-            width: '100%',
-            boxSizing: 'border-box',
-            borderWidth: 1.5,
-            borderStyle: 'solid',
-            borderColor: colors.line,
-            borderRadius: radius.sm,
-            padding: '9px 10px',
-            fontFamily: fonts.body.regular,
-            fontSize: 14,
-            color: colors.mutedPlum,
-            backgroundColor: colors.white,
-            opacity: disabled ? 0.45 : 1,
-          },
-        })
+        <>
+          {createElement('input', {
+            type: 'date',
+            'aria-label': accessibilityLabel,
+            value,
+            disabled,
+            onChange: (e: { target: { value: string } }) => onChange(e.target.value),
+            style: {
+              width: '100%',
+              boxSizing: 'border-box',
+              borderWidth: 1.5,
+              borderStyle: 'solid',
+              borderColor: colors.line,
+              borderRadius: radius.sm,
+              padding: '9px 10px',
+              fontFamily: fonts.body.regular,
+              fontSize: 14,
+              color: colors.mutedPlum,
+              backgroundColor: colors.white,
+              opacity: disabled ? 0.45 : 1,
+            },
+          })}
+          {!disabled ? <QuickShortcuts accessibilityLabel={accessibilityLabel} onChange={onChange} today={today} value={value} /> : null}
+        </>
       ) : Platform.OS === 'android' ? (
         <>
           <Pressable
@@ -163,6 +167,8 @@ function QuickShortcuts({
 const styles = StyleSheet.create({
   column: {
     flex: 1,
+    // Room for "12/19/2026" plus the browser's calendar icon, and the shortcut chips.
+    minWidth: 170,
     gap: 5,
   },
   label: {

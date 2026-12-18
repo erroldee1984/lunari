@@ -1,13 +1,32 @@
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { createElement } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { colors, fonts, radius } from '@/theme/tokens';
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const pad = (n: number) => String(n).padStart(2, '0');
+const HOURS = Array.from({ length: 24 }, (_, i) => pad(i));
+const MINUTES = Array.from({ length: 60 }, (_, i) => pad(i));
+
+function webSelectStyle(disabled: boolean) {
+  return {
+    boxSizing: 'border-box',
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.line,
+    borderRadius: radius.sm,
+    padding: '5px 6px',
+    fontFamily: fonts.body.regular,
+    fontSize: 14,
+    color: colors.mutedPlum,
+    backgroundColor: colors.white,
+    opacity: disabled ? 0.45 : 1,
+  };
+}
 
 /**
- * 24-hour HH:MM input: the browser's time picker on web; on Android a field
+ * 24-hour HH:MM input: hour and minute dropdowns on web; on Android a field
  * that opens the native 24-hour time picker. Other native platforms (not
  * shipped) fall back to a text field.
  */
@@ -23,27 +42,32 @@ export function TimeField({
   onChange: (next: string) => void;
 }) {
   if (Platform.OS === 'web') {
-    return createElement('input', {
-      type: 'time',
-      'aria-label': accessibilityLabel,
-      value,
-      disabled,
-      onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-      style: {
-        minWidth: 62,
-        boxSizing: 'border-box',
-        borderWidth: 1,
-        borderStyle: 'solid',
-        borderColor: colors.line,
-        borderRadius: radius.sm,
-        padding: '5px 8px',
-        fontFamily: fonts.body.regular,
-        fontSize: 14,
-        color: colors.mutedPlum,
-        backgroundColor: colors.white,
-        opacity: disabled ? 0.45 : 1,
-      },
-    });
+    // Two 24-hour dropdowns rather than <input type="time">, whose display
+    // follows the computer's locale (for example "08:00 AM").
+    const match = TIME_RE.exec(value);
+    const hour = match ? match[1] : '08';
+    const minute = match ? match[2] : '00';
+    const select = (part: 'hour' | 'minute', current: string, options: string[]) =>
+      createElement(
+        'select',
+        {
+          'aria-label': `${accessibilityLabel}: ${part}`,
+          value: current,
+          disabled,
+          onChange: (e: { target: { value: string } }) =>
+            onChange(part === 'hour' ? `${e.target.value}:${minute}` : `${hour}:${e.target.value}`),
+          style: webSelectStyle(disabled),
+        },
+        // `label` rather than a text child, which React Native's renderer rejects in tests.
+        options.map((option) => createElement('option', { key: option, value: option, label: option })),
+      );
+    return (
+      <View style={styles.webRow}>
+        {select('hour', hour, HOURS)}
+        <Text style={styles.text}>:</Text>
+        {select('minute', minute, MINUTES)}
+      </View>
+    );
   }
 
   if (Platform.OS === 'android') {
@@ -57,7 +81,6 @@ export function TimeField({
         is24Hour: true,
         onChange: (event, date) => {
           if (event.type !== 'set' || !date) return;
-          const pad = (n: number) => String(n).padStart(2, '0');
           onChange(`${pad(date.getHours())}:${pad(date.getMinutes())}`);
         },
       });
@@ -102,4 +125,5 @@ const styles = StyleSheet.create({
   },
   text: { textAlign: 'center', fontSize: 14, color: colors.mutedPlum, fontFamily: fonts.body.regular },
   disabled: { opacity: 0.45 },
+  webRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });
