@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-18 13:41 (Asia/Manila)
+Last updated: 2026-12-18 22:43 (Asia/Manila)
 
 ## Goal
 
@@ -201,17 +201,40 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `npm run check` passed (17 suites / 153 tests). All eight SQL suites passed on scratch PostgreSQL with real HTTP and pg_cron extensions, and pg_cron successfully ran the top-level procedure. Simulated Expo requests verified separate household batches, deduplication and receipts. FCM credentials, a local Android build, and device smoke tests are pending. See `docs/reminder-push.md`.
 - No-mistakes verified the full app check and the scheduler against scratch PostgreSQL with simulated Expo delivery. The housekeeping checkout lacked dependencies for its separate lint step, and lint passed in the full check and in CI.
 
+### Android push setup and smoke test (2026-12-18)
+
+- **Firebase:** project `lunari-1b41e` with the Android app `io.github.erroldee1984.lunari`. `google-services.json` and the FCM service-account key are stored outside the repository in `~/.config/lunari-firebase/` (mode 600). The key is uploaded to Expo as the FCM V1 credential for the app (`eas credentials`, preview profile).
+- **Local build:** built with `npm run build:android` on a Galaxy A06 (Android 16) connected by wireless debugging. Three environment values must be set in the shell first (see How to Run / Test).
+- **Push test, passed:** the device registered. A direct Expo test push arrived through FCM. The real 22:14 Manila scheduler run sent "Your period is about 2 days past the estimate. Has it started?". The 22:29 run sent nothing more: one `reminder_log` row, and the Expo receipt was processed. After a new start was logged, nothing was due for today or tomorrow. Signing out removed the device registration. Not tested: a second recipient following on another phone (only one phone was available).
+- **Android smoke test, passed:** the Home calendar (free-day shading, logged dot, legend), the day panel, the colour picker sheet (Teal applied at once, then restored to Berry), Planner Free days and Vacation finder, Settings › Days off (added and removed a test day off), backup status ("Last backup Dec 18, 2026"), the CSV export to Documents via the folder picker (both periods present), day logs (flow, symptoms and note saved and shown in History), and Delete my data. The deletion removed Errol's periods, day logs and predictions, and kept the membership, colour and device.
+- **Test household state afterwards:** Errol and Jendric have no periods. The test periods (20 Nov and 18 Dec) were deleted by the deletion check. The phone is signed out.
+- **Web smoke test not done:** Google refuses sign-in inside an embedded or automated browser ("This browser or app may not be secure"). The owner will run it later from the Claude Desktop app. See Next Steps, step 1.
+
 ## In Progress
 
-- No active feature branch. Notification actions (#11) and signed-in smoke tests remain pending. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- No active feature branch. The Android push test and Android smoke test passed on 2026-12-18 (see above). Pending: the web smoke test, the smoke-test follow-ups in Next Steps, and notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
-1. Owner smoke-tests the Home calendar, day panel, member colour picker, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
-2. Test day logs, export and deletion with a test household on web and Android. Check that Settings shows **Last backup** 2026-12-18.
-3. Configure Firebase and smoke-test push delivery on a local Android build. **#11 Notification actions** is unblocked.
-4. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
-5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
+1. **Web smoke test from the Claude Desktop app.** Start the web app with `npm run web` (http://localhost:8081; the Google redirect allows `http://localhost:8081/auth/callback`). Have the owner sign in with Google in a normal browser, not an embedded or automated one, which Google blocks. Sign in as **Jendric** (second account in "Test Family") and check:
+   - **Home:** desktop sidebar layout, month calendar, member cards and the colour picker dialog (tap a ring).
+   - **Day panel:** opens as a desktop dialog.
+   - **Planner:** Free days and Vacation finder.
+   - **History:** log a period with flow, a symptom and a note, and confirm it shows. Then sign in as Errol on the phone and confirm it is visible there too (household sharing).
+   - **Settings:**
+     - Members & colours.
+     - Reminders: on web, only time and follows; no push.
+     - Days off: add and remove one.
+     - Your data: "Last backup" date, Export (CSV download) and Delete my data. The deletion must remove only Jendric's data.
+   - Compare each screen with `docs/lunari-visual.html` (desktop).
+2. **Smoke-test follow-ups, owner-requested, on one feature branch:**
+   - Settings › Reminders: once notifications are allowed, show a clearly visible "Notifications allowed" state and disable the Allow notifications button. Today the button stays active and the confirmation is easy to miss.
+   - Replace the free-text date fields with a date picker. This covers the log and edit period sheet (Started and Ended) and Settings › Days off. Consider a time picker for the reminder time too.
+3. **Smaller findings from the smoke test:** "period ~1 days" should read "~1 day". A member with no logged periods shows "period ~5 days (from history)", but the 5 is the default, not from history.
+4. **Make local Android builds self-contained:** `npm run build:android` should load `.env` and set `ANDROID_HOME` itself, so the APK always has the Supabase settings. Pass `GOOGLE_SERVICES_JSON` as well (see How to Run / Test).
+5. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
+6. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
+7. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
 ## Key Decisions
 
@@ -253,9 +276,9 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Reminders (#10), day logs (#12) and data rights (#13) are deployed and await signed-in smoke tests. Notification actions (#11) remain outstanding.
+- Reminders (#10), day logs (#12) and data rights (#13) are deployed. They passed the Android smoke test on 2026-12-18; the web smoke test is pending. Notification actions (#11) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
-- Production push delivery still needs a real Android test. AI prediction is still pending.
+- Production push delivery was verified on a real Android phone on 2026-12-18. AI prediction is still pending.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. The weekly backup workflow runs in the owner's private repository. The public source repository holds only the template and documentation.
 - Philippine special non-working holidays may be announced at short notice; custom days off are intended to cover these.
 - The brand pack's privacy recommendation conflicts with the user's full-sharing choice. This is a deliberate risk that should be visible in onboarding and revisited only with the owner's direction.
@@ -294,7 +317,16 @@ npm run android:dev
 npx supabase db push --remote
 ```
 
-Local Android builds require the Android SDK (including NDK), JDK 17 and `ANDROID_HOME` pointing to the SDK. The recorded WSL environment had Android SDK platform 37, build-tools 36/37, NDK 27.1, JDK 17 and `adb` installed. The local EAS build uses `~/.cache/lunari-eas-build`, not `/tmp`.
+Local Android builds require the Android SDK (including NDK), JDK 17 and `ANDROID_HOME` pointing to the SDK. Until Next Steps item 4 is done, build from a shell that has all three values set:
+
+```sh
+set -a; . ./.env; set +a   # EXPO_PUBLIC_SUPABASE_URL / _ANON_KEY (git-ignored, so the local build skips .env)
+export ANDROID_HOME=$HOME/Android/Sdk ANDROID_SDK_ROOT=$HOME/Android/Sdk
+export GOOGLE_SERVICES_JSON=$HOME/.config/lunari-firebase/google-services.json
+npm run build:android
+adb install -r build/lunari-preview.apk   # phone via wireless debugging: adb pair, then adb connect
+```
+ The recorded WSL environment had Android SDK platform 37, build-tools 36/37, NDK 27.1, JDK 17 and `adb` installed. The local EAS build uses `~/.cache/lunari-eas-build`, not `/tmp`.
 
 Do not run a cloud EAS build (`eas build` without `--local`) unless the owner explicitly changes the local-build policy.
 
@@ -310,3 +342,4 @@ Do not run a cloud EAS build (`eas build` without `--local`) unless the owner ex
   Correct command: `npx supabase db push --remote`. Owner later confirmed "db push worked".
 - **Local EAS build disk exhaustion:** `/tmp` was a 4.4 GB RAM disk. Gradle failed with `No space left on device`. Set the build work directory to `~/.cache/lunari-eas-build` (about 931 GB free in the recorded environment); the rerun completed successfully.
 - **First local build background task:** one attempt stopped when the Claude session ended; another failed with exit code 1 from disk exhaustion. The final rerun completed with exit code 0 and produced `build/lunari-preview.apk`.
+- **Local APK without Supabase settings (2026-12-18):** the app opened on "Connect Supabase to start", because `eas build --local` leaves out git-ignored files, including `.env`. Fixed for that build by sourcing `.env` into the shell before `npm run build:android`. An earlier attempt failed with "SDK location not found" because `ANDROID_HOME` wasn't set in the non-login shell. A third trap: the build command's wrapper printed exit code 0 even though the build failed, so the old 6 December APK was installed by mistake. Check the APK's timestamp and look for `BUILD SUCCESSFUL` in the log before installing.
