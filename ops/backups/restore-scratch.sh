@@ -18,5 +18,10 @@ workdir=$(mktemp -d)
 trap 'rm -rf -- "$workdir"' EXIT
 # Authenticate the complete archive before writing anything to the database.
 age --decrypt --identity "$BACKUP_AGE_IDENTITY" --output "$workdir/backup.dump" "$archive"
-PGOPTIONS='-c session_replication_role=replica' pg_restore --no-password --dbname="$SCRATCH_DB_URL" \
-  --data-only --no-owner --no-privileges --single-transaction --exit-on-error "$workdir/backup.dump"
+# The hosted session pooler can ignore PGOPTIONS. Set the replication role in
+# the restore transaction, and only emit COMMIT after pg_restore succeeds.
+{
+  printf '%s\n' 'BEGIN;' 'SET LOCAL session_replication_role = replica;'
+  pg_restore --data-only --no-owner --no-privileges --exit-on-error --file=- "$workdir/backup.dump" &&
+    printf '%s\n' 'COMMIT;'
+} | psql -Xq --no-password --dbname="$SCRATCH_DB_URL" -v ON_ERROR_STOP=1 --file=-

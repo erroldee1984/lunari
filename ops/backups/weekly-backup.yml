@@ -33,35 +33,34 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      - name: Install encryption and storage clients
+      - name: Install age
         run: |
           apt-get update -qq
-          apt-get install -y --no-install-recommends age awscli
+          apt-get install -y --no-install-recommends age
 
-      - name: Encrypt and upload the archive
-        id: upload
+      - name: Encrypt the database dump
+        id: encrypt
         env:
           BACKUP_DB_URL: ${{ secrets.LUNARI_BACKUP_DATABASE_URL }}
           PGCONNECT_TIMEOUT: '15'
           PGSSLMODE: verify-full
-          PGSSLROOTCERT: system
           BACKUP_AGE_RECIPIENT: ${{ vars.LUNARI_BACKUP_AGE_RECIPIENT }}
-          AWS_ACCESS_KEY_ID: ${{ secrets.LUNARI_BACKUP_AWS_ACCESS_KEY_ID }}
-          AWS_SECRET_ACCESS_KEY: ${{ secrets.LUNARI_BACKUP_AWS_SECRET_ACCESS_KEY }}
-          AWS_DEFAULT_REGION: ${{ vars.LUNARI_BACKUP_AWS_REGION }}
-          BACKUP_BUCKET: ${{ vars.LUNARI_BACKUP_BUCKET }}
         run: |
-          : "${BACKUP_BUCKET:?Set the private backup bucket}"
-          export AWS_PAGER=''
-          private_bucket=$(aws s3api get-public-access-block --bucket "$BACKUP_BUCKET" --output text \
-            --query 'PublicAccessBlockConfiguration.BlockPublicAcls && PublicAccessBlockConfiguration.IgnorePublicAcls && PublicAccessBlockConfiguration.BlockPublicPolicy && PublicAccessBlockConfiguration.RestrictPublicBuckets')
-          if [[ "$private_bucket" != True ]]; then
-            echo 'Enable all four S3 Block Public Access settings.' >&2
-            exit 1
-          fi
-          archive="lunari-$(date -u +%F)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.dump.age"
+          export PGSSLROOTCERT="$GITHUB_WORKSPACE/ops/backups/supabase-ca.crt"
+          name="lunari-$(date -u +%F)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          archive="$name.dump.age"
           bash ops/backups/dump.sh "$RUNNER_TEMP/$archive"
-          aws s3 cp --only-show-errors "$RUNNER_TEMP/$archive" "s3://$BACKUP_BUCKET/lunari/$archive"
+          printf 'name=%s\npath=%s\n' "$name" "$RUNNER_TEMP/$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the encrypted archive to the private repository
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ${{ steps.encrypt.outputs.name }}
+          path: ${{ steps.encrypt.outputs.path }}
+          retention-days: 35
+          compression-level: 0
+          if-no-files-found: error
 
       - name: Record backup status in Lunari
         if: always()
@@ -69,10 +68,10 @@ jobs:
           BACKUP_DB_URL: ${{ secrets.LUNARI_BACKUP_DATABASE_URL }}
           PGCONNECT_TIMEOUT: '15'
           PGSSLMODE: verify-full
-          PGSSLROOTCERT: system
           UPLOAD_OUTCOME: ${{ steps.upload.outcome }}
         run: |
           : "${BACKUP_DB_URL:?Set the backup database secret}"
+          export PGSSLROOTCERT="$GITHUB_WORKSPACE/ops/backups/supabase-ca.crt"
           succeeded=false
           if [[ "$UPLOAD_OUTCOME" = success ]]; then succeeded=true; fi
           psql -Xq --no-password --dbname="$BACKUP_DB_URL" -v ON_ERROR_STOP=1 -v succeeded="$succeeded" <<'SQL'
