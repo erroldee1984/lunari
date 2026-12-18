@@ -24,7 +24,7 @@ The visual source of truth is `lunari_brand_pack/`. The product design and decis
 
 The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1 (the branded Expo app skeleton, Supabase baseline and CI) was implemented and merged through PRs #14 and #15. The local Android build workflow is committed as `a06dd9b` on `chore/local-android-builds`; a 94 MB preview APK was successfully built and `npm run check` passed (typecheck, lint, 22 tests).
 
-**Current state (2026-12-18):** Issues #1–#10, #12 and #13 are merged into `main` and closed on GitHub. All nine migrations are applied to production. On 2026-12-17, production had 18 Philippine holidays each for 2026 and 2027, both existing cron jobs scheduled, and the `http` extension in `private` with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. #9 (Planner: vacation finder) merged via PR #24 (`59358b6`); it needed no migration, and its branches (local and remote) were deleted. #6 (Member colours) merged via PR #25 (`6ac28fe`); it needed no migration (the schema already enforced it; a new SQL test proves it), and its branches (local and remote) were deleted. `npm run check` passes (17 suites / 153 tests).
+**Current state (2026-12-18):** Issues #1–#10, #12 and #13 are merged into `main` and closed on GitHub. All nine migrations are applied to production. On 2026-12-17, production had 18 Philippine holidays each for 2026 and 2027, both existing cron jobs scheduled, and the `http` extension in `private` with no client access. #8 (Planner: free days for a Plan) merged via PR #23 (`972b89d`); it needed no migration, and its branches (local and remote) were deleted. #9 (Planner: vacation finder) merged via PR #24 (`59358b6`); it needed no migration, and its branches (local and remote) were deleted. #6 (Member colours) merged via PR #25 (`6ac28fe`); it needed no migration (the schema already enforced it; a new SQL test proves it), and its branches (local and remote) were deleted. `npm run check` passes (19 suites / 164 tests, after the PR #30 smoke-test follow-ups).
 
 **Issue #12** merged via PR #26 (`5179563`) and is closed. CI passed on the feature branch (17 Jest suites / 149 tests). The day-log migration is applied in production.
 
@@ -204,15 +204,15 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 ### Android push setup and smoke test (2026-12-18)
 
 - **Firebase:** project `lunari-1b41e` with the Android app `io.github.erroldee1984.lunari`. `google-services.json` and the FCM service-account key are stored outside the repository in `~/.config/lunari-firebase/` (mode 600). The key is uploaded to Expo as the FCM V1 credential for the app (`eas credentials`, preview profile).
-- **Local build:** built with `npm run build:android` on a Galaxy A06 (Android 16) connected by wireless debugging. Three environment values must be set in the shell first (see How to Run / Test).
+- **Local build:** built with `npm run build:android` on a Galaxy A06 (Android 16) connected by wireless debugging. The script now loads the Supabase values from `.env` and sets `ANDROID_HOME` and the Firebase file itself (see How to Run / Test).
 - **Push test, passed:** the device registered. A direct Expo test push arrived through FCM. The real 22:14 Manila scheduler run sent "Your period is about 2 days past the estimate. Has it started?". The 22:29 run sent nothing more: one `reminder_log` row, and the Expo receipt was processed. After a new start was logged, nothing was due for today or tomorrow. Signing out removed the device registration. Not tested: a second recipient following on another phone (only one phone was available).
 - **Android smoke test, passed:** the Home calendar (free-day shading, logged dot, legend), the day panel, the colour picker sheet (Teal applied at once, then restored to Berry), Planner Free days and Vacation finder, Settings › Days off (added and removed a test day off), backup status ("Last backup Dec 18, 2026"), the CSV export to Documents via the folder picker (both periods present), day logs (flow, symptoms and note saved and shown in History), and Delete my data. The deletion removed Errol's periods, day logs and predictions, and kept the membership, colour and device.
-- **Test household state afterwards:** Errol and Jendric have no periods. The test periods (20 Nov and 18 Dec) were deleted by the deletion check. The phone is signed out.
+- **Test household state afterwards:** Errol and Jendric have no periods. The test periods (20 Nov and 18 Dec) were deleted by the deletion check. The phone was later signed back in as Errol with the follow-up build installed; the reminder time is still 08:00.
 - **Web smoke test not done:** Google refuses sign-in inside an embedded or automated browser ("This browser or app may not be secure"). The owner will run it later from the Claude Desktop app. See Next Steps, step 1.
 
-### Smoke-test follow-ups (committed locally, not yet merged)
+### Smoke-test follow-ups (merged)
 
-- Branch `smoke-test-follow-ups`; the owner asked for these after the Android smoke test.
+- Merged via PR #30 (`f6981c5`); its branches (local and remote) were deleted. The owner asked for these after the Android smoke test. no-mistakes: Review had no findings; Test was approved as an exception, because its live run couldn't drive the phone and the owner had checked the pickers, wording and badge by hand on the Galaxy A06.
 - **Notifications allowed state:** Settings › Reminders and onboarding now read the current permission when shown and whenever the app returns to the foreground. When notifications are allowed, a green badge reads "✓ Notifications allowed on this phone" and the Allow notifications button is disabled.
 - **Date picker:** on Android, `DateField` opens the native date picker (`@react-native-community/datetimepicker`) and shows the date as "Fri, Nov 20, 2026". It keeps the −1d / Today / +1d shortcuts. Web keeps the browser's date input. Other native platforms aren't shipped and keep a YYYY-MM-DD text field, which the existing Jest flows (iOS by default) use. This covers the log and edit period sheet, Settings › Days off and the Planner's vacation dates.
 - **Time picker:** a new `TimeField` opens a 24-hour native time picker on Android, or an `<input type="time">` on web, for the reminder time. Save time still confirms the change. Both pickers use the brand berry (`#C65F86`) through the datetimepicker config plugin in `app.json`. The time picker's CANCEL / OK buttons stay Android's default teal; the plugin cannot style them. Both pickers were checked on the Galaxy A06.
@@ -222,12 +222,11 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- `smoke-test-follow-ups` is committed locally and awaits `/no-mistakes`. The Android push test and Android smoke test passed on 2026-12-18 (see above). Pending: the web smoke test (after this branch merges) and notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- Nothing is in progress. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). Pending: the web smoke test and notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
-1. Merge `smoke-test-follow-ups` (see above). Then install its APK and check the new date and time pickers and the notifications badge on the phone. In the web test, also check the date inputs and the reminder time input on desktop.
-2. **Web smoke test from the Claude Desktop app.** Start the web app with `npm run web` (http://localhost:8081; the Google redirect allows `http://localhost:8081/auth/callback`). Have the owner sign in with Google in a normal browser, not an embedded or automated one, which Google blocks. Sign in as **Jendric** (second account in "Test Family") and check:
+1. **Web smoke test from the Claude Desktop app.** Start the web app with `npm run web` (http://localhost:8081; the Google redirect allows `http://localhost:8081/auth/callback`). Have the owner sign in with Google in a normal browser, not an embedded or automated one, which Google blocks. Sign in as **Jendric** (second account in "Test Family") and check:
    - **Home:** desktop sidebar layout, month calendar, member cards and the colour picker dialog (tap a ring).
    - **Day panel:** opens as a desktop dialog.
    - **Planner:** Free days and Vacation finder.
@@ -237,10 +236,11 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
      - Reminders: on web, only time and follows; no push.
      - Days off: add and remove one.
      - Your data: "Last backup" date, Export (CSV download) and Delete my data. The deletion must remove only Jendric's data.
+   - **Date and time inputs (from PR #30):** the period sheet, Days off and vacation dates use the browser's date input with −1d / Today / +1d; the reminder time uses the browser's time input, and Save time still confirms it.
    - Compare each screen with `docs/lunari-visual.html` (desktop).
-3. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
-4. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
-5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
+2. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
+3. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
+4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
 ## Key Decisions
 
