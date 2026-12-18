@@ -86,6 +86,19 @@ describe('AuthProvider state transitions and concurrency guards', () => {
     jest.restoreAllMocks();
   });
 
+  test('sign-out revokes only the current session so other devices can keep receiving reminders', async () => {
+    setupSupabase(makeSession('u-1'));
+    jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);
+    jest.spyOn(pendingInviteStorage, 'writePendingInviteCode').mockResolvedValue();
+    jest.spyOn(householdApi, 'fetchHouseholdState').mockResolvedValue(makeHouseholdState('u-1', 'Dee Family'));
+
+    await render(<AuthProvider><Consumer /></AuthProvider>);
+    await waitFor(() => { expect(latestAuth.status).toBe('ready'); });
+    await act(async () => { await latestAuth.signOut(); });
+
+    expect(signOutMock).toHaveBeenCalledWith({ scope: 'local' });
+  });
+
   test('classifies household fetch failure as error instead of needs-household and recovers on retry', async () => {
     setupSupabase(makeSession('u-1'));
     jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);

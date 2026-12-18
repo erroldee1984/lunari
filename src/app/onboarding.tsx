@@ -15,6 +15,7 @@ import { BrandSymbol } from '@/components/brand-logo';
 import { formatHouseholdError } from '@/household/api';
 import { FULL_SHARING_NOTICE, isValidInviteCode, normalizeInviteCode } from '@/household/invite';
 import type { InvitePreview } from '@/household/types';
+import { NotificationSetup } from '@/reminders/notification-setup';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 type Mode = 'create' | 'join';
@@ -33,7 +34,7 @@ function getDefaultDisplayName(
 }
 
 export default function OnboardingScreen() {
-  const { user, pendingInviteCode, createHousehold, previewInvite, joinHousehold, signOut } = useAuth();
+  const { user, pendingInviteCode, createHousehold, previewInvite, joinHousehold, signOut, error: authError } = useAuth();
 
   const [mode, setMode] = useState<Mode>(pendingInviteCode ? 'join' : 'create');
   const [householdName, setHouseholdName] = useState('');
@@ -61,7 +62,7 @@ export default function OnboardingScreen() {
     mode === 'join' && validCode && previewState?.code === normalizedCode ? previewState : null;
   const invitePreview = activePreview?.preview ?? null;
   const checkingInvite = mode === 'join' && validCode && activePreview === null;
-  const displayError = error ?? activePreview?.error ?? null;
+  const displayError = error ?? activePreview?.error ?? authError;
 
   useEffect(() => {
     if (mode !== 'join' || !validCode) return;
@@ -163,6 +164,8 @@ export default function OnboardingScreen() {
             </Text>
           </Pressable>
         </View>
+
+        <NotificationSetup />
 
         {mode === 'create' ? (
           <View style={styles.form}>

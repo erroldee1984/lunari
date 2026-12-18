@@ -34,6 +34,8 @@ const MEMBERS = [
   },
 ];
 
+jest.mock('@/lib/supabase', () => ({ getSupabase: () => null }));
+
 const mockAuthState: AuthContextValue = {
   status: 'ready',
   session: null,

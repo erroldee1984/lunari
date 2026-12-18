@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { savePeriodCsv } from '@/data-rights/save-csv';
 import * as layoutHook from '@/shell/use-shell-layout';
 
-const mockRpc = jest.fn(async (_name: string): Promise<{ data: unknown; error: null }> => ({ data: null, error: null }));
+const mockRpc = jest.fn(async (_name: string, _params?: object): Promise<{ data: unknown; error: null }> => ({ data: null, error: null }));
 const mockDeleteMyPeriodData = jest.fn(async () => {});
 
 jest.mock('@/lib/supabase', () => ({ getSupabase: () => ({ rpc: mockRpc }) }));
@@ -46,6 +46,11 @@ jest.mock('@/auth/auth-context', () => ({
         reminder_time: '08:00',
         timezone: 'Asia/Manila',
         created_at: '2026-12-12T00:00:00Z',
+      },
+      {
+        id: 'm-2', household_id: 'h-1', auth_user_id: 'u-2', display_name: 'Lyn',
+        color: 'plum', cycle_length: 26, period_length_override: null,
+        reminder_time: '08:00', timezone: 'Asia/Manila', created_at: '2026-12-12T00:00:00Z',
       },
     ],
     pendingInviteCode: null,
@@ -104,14 +109,17 @@ jest.mock('@/periods/periods-context', () => ({
 const APP = './src/app';
 
 describe('app shell', () => {
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockRpc.mockReset().mockResolvedValue({ data: null, error: null });
+  });
   afterEach(() => jest.restoreAllMocks());
 
   test('Settings exposes backup failures, downloads a CSV, and confirms deletion', async () => {
-    mockRpc.mockImplementationOnce(async () => ({
+    mockRpc.mockImplementation(async (name) => name === 'get_backup_status' ? ({
       data: { last_attempt_succeeded: false, last_success_at: '2026-12-13T12:00:00Z' },
       error: null,
-    })).mockImplementationOnce(async () => ({
+    }) : name === 'export_my_period_data' ? ({
       data: [{
         id: 'period-1', start_date: '2026-12-10', end_date: null,
         period_days: [{ date: '2026-12-10', flow: 'heavy' }],
@@ -121,7 +129,7 @@ describe('app shell', () => {
         period_days: [], period_symptoms: [], note: null,
       }],
       error: null,
-    }));
+    }) : { data: null, error: null });
     await renderRouter(APP, { initialUrl: '/settings' });
 
     expect(await screen.findByText('The latest backup failed.')).toBeTruthy();
@@ -142,6 +150,27 @@ describe('app shell', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Confirm deletion' }));
     expect(mockDeleteMyPeriodData).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Your period data was deleted.')).toBeTruthy();
+  });
+
+  test('Settings saves a reminder time and follows or unfollows a housemate', async () => {
+    await renderRouter(APP, { initialUrl: '/settings' });
+    expect(await screen.findByText('Always on')).toBeTruthy();
+
+    const time = screen.getByLabelText('Reminder time (24-hour)');
+    await fireEvent.changeText(time, '25:00');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save time' }));
+    expect(screen.getByText('Enter a time in 24-hour format, such as 08:00.')).toBeTruthy();
+    expect(mockRpc).not.toHaveBeenCalledWith('set_my_reminder_time', expect.anything());
+    await fireEvent.changeText(time, '07:45');
+    await fireEvent.press(screen.getByRole('button', { name: 'Save time' }));
+    expect(mockRpc).toHaveBeenCalledWith('set_my_reminder_time', { p_time: '07:45' });
+
+    await fireEvent(screen.getByRole('switch', { name: 'Follow Lyn' }), 'valueChange', true);
+    expect(mockRpc).toHaveBeenCalledWith('set_my_reminder_follow', { p_followed_id: 'm-2', p_follow: true });
+    expect(screen.getByRole('switch', { name: 'Follow Lyn' }).props.value).toBe(true);
+    await fireEvent(screen.getByRole('switch', { name: 'Follow Lyn' }), 'valueChange', false);
+    expect(mockRpc).toHaveBeenCalledWith('set_my_reminder_follow', { p_followed_id: 'm-2', p_follow: false });
+    expect(screen.getByRole('switch', { name: 'Follow Lyn' }).props.value).toBe(false);
   });
 
   test('opens on Home and navigates to each section from the phone tab bar', async () => {

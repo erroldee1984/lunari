@@ -35,6 +35,7 @@ export type MemberCardAction =
 export type MemberCardStatus = {
   text: string;
   isEstimate: boolean;
+  remindersActive?: boolean;
   action: MemberCardAction;
   usualPeriodLength: number;
   lastLoggedByName: string | null;
@@ -50,6 +51,7 @@ export function getMemberCardStatus(params: {
   periods: readonly Period[];
   predictions: readonly Prediction[];
   today: string;
+  reminderToday?: string;
   membersById: ReadonlyMap<string, Member>;
   periodsLoading?: boolean;
   predictionsLoading?: boolean;
@@ -61,6 +63,7 @@ export function getMemberCardStatus(params: {
     periods,
     predictions,
     today,
+    reminderToday = today,
     membersById,
     periodsLoading = false,
     predictionsLoading = false,
@@ -110,11 +113,14 @@ export function getMemberCardStatus(params: {
     const range = formatEstimateRange(nextPrediction.predicted_start, nextPrediction.predicted_end);
     const daysUntil = diffCalendarDays(today, nextPrediction.predicted_start);
     const effectiveDaysLate = nextPrediction.days_late + Math.max(0, -daysUntil);
+    const remindersActive = nextPrediction.based_on_period_id === latestPeriod?.id &&
+      diffCalendarDays(reminderToday, nextPrediction.predicted_start) - nextPrediction.days_late <= 3;
 
     if (effectiveDaysLate > 0) {
       return {
         text: `About ${effectiveDaysLate} ${effectiveDaysLate === 1 ? 'day' : 'days'} past the estimate`,
         isEstimate: true,
+        remindersActive,
         action: { label: 'Log start', kind: 'start' },
         usualPeriodLength,
         lastLoggedByName,
@@ -125,6 +131,7 @@ export function getMemberCardStatus(params: {
       return {
         text: `Next period may start today · est. ${range}`,
         isEstimate: true,
+        remindersActive,
         action: { label: 'Log start', kind: 'start' },
         usualPeriodLength,
         lastLoggedByName,
@@ -134,6 +141,7 @@ export function getMemberCardStatus(params: {
     return {
       text: `Next period in about ${daysUntil} ${daysUntil === 1 ? 'day' : 'days'} · est. ${range}`,
       isEstimate: true,
+      remindersActive,
       action: { label: 'Log start', kind: 'start' },
       usualPeriodLength,
       lastLoggedByName,

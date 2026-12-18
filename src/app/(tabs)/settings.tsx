@@ -12,6 +12,7 @@ import { buildInviteShareMessage, buildInviteShareUrl } from '@/household/invite
 import { MemberColorSwatches, useMemberColorChange } from '@/household/member-color-swatches';
 import { usePeriods } from '@/periods/periods-context';
 import { learnPeriodLength } from '@/predictor/fixed-cycle-v1';
+import { RemindersSection } from '@/reminders/reminders-section';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex, getMemberColorLabel } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
@@ -315,6 +316,7 @@ export default function SettingsScreen() {
             </View>
           </View>
 
+          {member ? <RemindersSection key={member.id} member={member} /> : null}
           <DaysOffSection />
           {member ? <YourDataSection key={member.id} /> : null}
         </View>

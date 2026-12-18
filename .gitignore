@@ -14,6 +14,7 @@ web-build/
 
 # Secrets
 .env
+google-services.json
 .env.*
 !.env.example
 

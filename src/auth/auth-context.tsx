@@ -15,6 +15,7 @@ import { normalizeInviteCode } from '@/household/invite';
 import { readPendingInviteCode, writePendingInviteCode } from '@/household/pending-invite-storage';
 import type { Household, InvitePreview, Member } from '@/household/types';
 import { getSupabase } from '@/lib/supabase';
+import { signOutWithReminderCleanup } from '@/reminders/device';
 import type { MemberColorKey } from '@/theme/member-colors';
 
 export type AuthStatus = 'loading' | 'unconfigured' | 'signed-out' | 'needs-household' | 'error' | 'ready';
@@ -186,7 +187,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const client = getSupabase();
     if (!client) return;
     try {
-      await client.auth.signOut();
+      const { error: signOutError } = await signOutWithReminderCleanup(client);
+      if (signOutError) throw signOutError;
     } catch (err) {
       setError(formatHouseholdError(err));
     } finally {
