@@ -19,6 +19,7 @@ import { getTodayIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { usePredictions } from '@/predictions/predictions-context';
 import { getMemberCardStatus } from '@/predictions/status';
+import { formatUsualPeriodLength } from '@/predictions/usual-period-length';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
@@ -160,7 +161,7 @@ export default function HomeScreen() {
                   ) : null}
 
                   <Text style={styles.metaText}>
-                    Cycle {m.cycle_length} days · period ~{status.usualPeriodLength} days
+                    Cycle {m.cycle_length} days · {formatUsualPeriodLength(status.usualPeriodLength)}
                     {status.lastLoggedByName ? ` · last logged by ${status.lastLoggedByName}` : ''}
                   </Text>
 

@@ -80,6 +80,12 @@ async function prepareNotifications() {
   return notifications;
 }
 
+/** Whether this phone already allows Lunari notifications, without prompting. */
+export async function getReminderPermission(): Promise<boolean> {
+  const notifications = await import('expo-notifications');
+  return (await notifications.getPermissionsAsync()).granted;
+}
+
 export async function requestReminderPermission(): Promise<boolean> {
   const notifications = await prepareNotifications();
   const existing = await notifications.getPermissionsAsync();

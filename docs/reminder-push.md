@@ -1,9 +1,9 @@
 # Android reminder setup
 
-1. In Firebase, register the Android app with package `io.github.erroldee1984.lunari`. Enable Firebase Cloud Messaging and download its Android client config as `google-services.json`. Keep the file outside the public repository and put its absolute path in `GOOGLE_SERVICES_JSON` when building.
+1. In Firebase, register the Android app with package `io.github.erroldee1984.lunari`. Enable Firebase Cloud Messaging and download its Android client config as `google-services.json`. Keep the file outside the public repository, at `~/.config/lunari-firebase/google-services.json`, which the build script uses by default, or set `GOOGLE_SERVICES_JSON` to its path.
 2. Configure FCM V1 for the existing Expo project using `npx --yes eas-cli@28.1.1 credentials --platform android`. Upload the FCM service account key to Expo credentials. Keep the key out of the app and repository. [Expo FCM credentials](https://docs.expo.dev/push-notifications/fcm-credentials/)
 3. Apply the pending migrations in order with `npx supabase db push --remote` when authorized. The reminder migration schedules `lunari-reminder-push` every 15 minutes and uses the same private PostgreSQL HTTP extension as the holiday importer. An Edge Function deployment is unnecessary for reminders.
-4. Build with `GOOGLE_SERVICES_JSON=/absolute/path/google-services.json npm run build:android` and install with `npm run install:android`. Use a physical Android device signed into a test household. Enable notifications and follow the Battery settings prompt in onboarding or Settings.
+4. Build with `npm run build:android` and install with `npm run install:android`. The build script loads `.env` and the Firebase config itself. Use a physical Android device signed into a test household. Enable notifications and follow the Battery settings prompt in onboarding or Settings.
 
 ## Smoke test
 

@@ -32,7 +32,8 @@
       ],
       "expo-asset",
       "expo-web-browser",
-      "expo-notifications"
+      "expo-notifications",
+      "@react-native-community/datetimepicker"
     ],
     "scheme": "lunari",
     "experiments": {

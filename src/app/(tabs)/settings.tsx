@@ -11,7 +11,7 @@ import { formatHouseholdError } from '@/household/api';
 import { buildInviteShareMessage, buildInviteShareUrl } from '@/household/invite';
 import { MemberColorSwatches, useMemberColorChange } from '@/household/member-color-swatches';
 import { usePeriods } from '@/periods/periods-context';
-import { learnPeriodLength } from '@/predictor/fixed-cycle-v1';
+import { describeUsualPeriodLength } from '@/predictions/usual-period-length';
 import { RemindersSection } from '@/reminders/reminders-section';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex, getMemberColorLabel } from '@/theme/member-colors';
@@ -259,7 +259,6 @@ export default function SettingsScreen() {
               {members.map((item, idx) => {
                 const dotColor = getMemberColorHex(item.color);
                 const memberPeriods = periods.filter((p) => p.member_id === item.id);
-                const usualLen = learnPeriodLength(memberPeriods, item.period_length_override);
                 const isLast = idx === members.length - 1;
                 const busy = Boolean(savingCycleIds[item.id]);
 
@@ -270,7 +269,7 @@ export default function SettingsScreen() {
                         <View style={[styles.colorDot, { backgroundColor: dotColor }]} />
                         <Text style={styles.memberName}>{item.display_name}</Text>
                       </View>
-                      <Text style={styles.cycleSub}>period ~{usualLen} days (from history)</Text>
+                      <Text style={styles.cycleSub}>{describeUsualPeriodLength(memberPeriods, item.period_length_override)}</Text>
                     </View>
 
                     <View style={styles.stepper}>
