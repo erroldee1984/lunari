@@ -30,6 +30,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 **Issue #13** merged via PR #27 (`384fcc9`) and is closed. The eighth migration, for data rights and backup status, is pending production deployment. The weekly job is ready for setup in the owner's private repository.
 
+**Issue #10** merged via PR #28 (`290b67f`) and is closed. The ninth migration, for reminder push notifications, is pending production deployment. Notification actions (#11) are unblocked.
+
 **Production finding (2026-12-17):** `pg_cron` was not installed in production and no Edge Functions are deployed. Issue #4's nightly predictions recompute was therefore never scheduled; the #7 migration installs `pg_cron` and schedules it.
 
 ## Completed
@@ -190,21 +192,24 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `npm run check` passed (17 suites / 150 tests). The Expo web export and all seven SQL suites passed. The workflow passed `actionlint`.
 - No-mistakes verified the database behavior, encrypted restore and backup status writes on disposable PostgreSQL. Settings was exercised in Jest. Its Docs step added the README link to the backup guide.
 
-## In Progress
+### Issue #10: Reminder push notifications (merged)
 
-### Issue #10: Reminder push notifications (implemented locally)
-
-- Branch `issue-10-reminder-push-notifications`. Settings › Reminders saves the signed-in member's 24-hour reminder time and household follows. Own reminders are implicit. Android onboarding and Settings offer notification permission and battery settings. Home cards show when the next estimate is in its daily reminder window.
+- PR #28 merged into `main` (`290b67f`), automatically closed #10, and passed all GitHub CI checks. The local and remote feature branches were deleted.
+- Settings › Reminders saves the signed-in member's 24-hour reminder time and household follows. Own reminders are implicit. Android onboarding and Settings offer notification permission and battery settings. Home shows “Reminder window active until the start is logged” on applicable household cards regardless of who the viewer follows.
 - `supabase/migrations/20261218020000_reminder_push.sql` schedules a 15-minute pg_cron job using the private HTTP extension and Expo Push. Daily claims use the recipient's local date and are committed before sending. The job can catch up later that same day and leaves ambiguous sends claimed to avoid duplicates. Device registrations are private, scoped to the signed-in member and installation, and removed on Android sign-out or an Expo `DeviceNotRegistered` result.
 - The server uses the current first prediction and its original estimate date. A new logged start supersedes that estimate for all recipients. Registering on Android updates the member's time zone from the device. The last registering Android device determines the preference.
 - `npm run check` passed (17 suites / 153 tests). All eight SQL suites passed on scratch PostgreSQL with real HTTP and pg_cron extensions, and pg_cron successfully ran the top-level procedure. Simulated Expo requests verified separate household batches, deduplication and receipts. FCM credentials, the production migration, and a local Android build and device smoke test are pending. See `docs/reminder-push.md`.
-- Migrations #12 and #13, private backup setup, and their signed-in smoke tests remain pending. Notification actions (#11) are a separate ticket.
+- No-mistakes verified the full app check and the scheduler against scratch PostgreSQL with simulated Expo delivery. The housekeeping checkout lacked dependencies for its separate lint step, and lint passed in the full check and in CI.
+
+## In Progress
+
+- No active feature branch. Notification actions (#11), production migrations #12, #13 and #10, the private backup setup, and signed-in smoke tests remain pending.
 
 ## Next Steps
 
 1. Owner smoke-tests the Home calendar, day panel, member colour picker, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
 2. Deploy the pending #12 and #13 migrations when authorized, then test day logs, export and deletion with a test household on web and Android. Activate and verify the private backup workflow using `docs/data-backups.md`.
-3. Review #10, then configure Firebase, apply the reminder migration and test it on a local Android build. #10 unblocks **#11 Notification actions** after merge.
+3. Configure Firebase, apply the reminder migration when authorized, and smoke-test push delivery on a local Android build. **#11 Notification actions** is unblocked.
 4. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
@@ -248,7 +253,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Reminders (#10) are implemented locally and await deployment and device verification. Notification actions (#11) remain outstanding. Day logs (#12) and data rights (#13) are merged and await deployment and live verification. The scheduled backup also requires private-infrastructure setup.
+- Reminders (#10) are merged and await deployment and device verification. Notification actions (#11) remain outstanding. Day logs (#12) and data rights (#13) are merged and await deployment and live verification. The scheduled backup also requires private-infrastructure setup.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - Production reminder scheduling/push delivery and AI prediction are still pending.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. The weekly backup workflow is ready to configure in the owner's private repository. The public source repository holds only the template and documentation.
