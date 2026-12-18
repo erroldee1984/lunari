@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-18 22:49 (Asia/Manila)
+Last updated: 2026-12-19 00:22 (Asia/Manila)
 
 ## Goal
 
@@ -208,7 +208,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Push test, passed:** the device registered. A direct Expo test push arrived through FCM. The real 22:14 Manila scheduler run sent "Your period is about 2 days past the estimate. Has it started?". The 22:29 run sent nothing more: one `reminder_log` row, and the Expo receipt was processed. After a new start was logged, nothing was due for today or tomorrow. Signing out removed the device registration. Not tested: a second recipient following on another phone (only one phone was available).
 - **Android smoke test, passed:** the Home calendar (free-day shading, logged dot, legend), the day panel, the colour picker sheet (Teal applied at once, then restored to Berry), Planner Free days and Vacation finder, Settings › Days off (added and removed a test day off), backup status ("Last backup Dec 18, 2026"), the CSV export to Documents via the folder picker (both periods present), day logs (flow, symptoms and note saved and shown in History), and Delete my data. The deletion removed Errol's periods, day logs and predictions, and kept the membership, colour and device.
 - **Test household state afterwards:** Errol and Jendric have no periods. The test periods (20 Nov and 18 Dec) were deleted by the deletion check. The phone was later signed back in as Errol with the follow-up build installed; the reminder time is still 08:00.
-- **Web smoke test not done:** Google refuses sign-in inside an embedded or automated browser ("This browser or app may not be secure"). The owner will run it later from the Claude Desktop app. See Next Steps, step 1.
+- **Web smoke test deferred that day:** Google refuses sign-in inside an embedded or automated browser ("This browser or app may not be secure"). It was done on 2026-12-19 through the Claude in Chrome extension; see "Web smoke test (2026-12-19)".
 
 ### Smoke-test follow-ups (merged)
 
@@ -220,25 +220,40 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Self-contained local build:** `npm run build:android` runs `scripts/build-android.sh`. It loads `.env`, defaults `ANDROID_HOME` to `~/Android/Sdk`, and defaults `GOOGLE_SERVICES_JSON` to `~/.config/lunari-firebase/google-services.json`. If the Supabase values are missing it stops; without the Firebase file it warns.
 - **Checks:** `npm run check` passed (19 suites / 164 tests). New tests: `__tests__/date-field-test.tsx` (Android pickers through a mocked `DateTimePickerAndroid`), `__tests__/usual-period-length-test.ts`, and two notification-state tests in `__tests__/auth-onboarding-test.tsx`.
 
+### Web smoke test (2026-12-19)
+
+- **How it ran:** `npm run web` on `main` (`4f8589d`) in WSL, opened in the owner's normal Chrome on Windows. The owner signed in with Google as **Jendric**. Claude drove the page through the Claude in Chrome extension, which avoids Google's block on automated browsers. Desktop layout at about 960 px and 1570 px wide, compared with renders of `docs/lunari-visual.html` (Desktop web).
+- **Passed:**
+  - Home: sidebar, month calendar (holiday names, free-day shading, today outlined) and member cards.
+  - Colour picker dialog (Teal applied at once, then restored to Plum; Berry shown as used by Errol Dee).
+  - Day panel as a centred desktop dialog.
+  - Planner Free days: the plan and who's coming change the list.
+  - Vacation finder: ranking, and typed dates update the windows.
+  - History: logged Dec 17–19 for Jendric with flow Medium / Heavy / Light, Cramps and a note. It appeared in History, as dots on Home and as estimates Jan 12–14 with buffer days Jan 11 and 15. The owner confirmed it on the phone as Errol (household sharing).
+  - Settings › Members & colours.
+  - Settings › Reminders: web shows only time and follows, with no push. Save time is needed to confirm the time; 09:15 saved and was set back to 08:00. Follow Errol Dee switched on and off.
+  - Days off: added Dec 22 (shown on the calendar) and removed it.
+  - Your data: "Last backup Dec 18, 2026"; Export started a CSV download (one row per flow day, with symptoms and the note).
+  - Delete my data: the owner confirmed it in their own tab. It removed Jendric's periods, day logs, symptoms and predictions. Both memberships and colours (Errol Berry, Jendric Plum), both 08:00 reminder times and Errol's device registration were unchanged. Limit: Errol had no periods, so the test did not show live that another member's periods survive. `delete_my_period_data` deletes only rows for `private.current_member_id()`.
+- **Issues found** (none blocking; nothing has been fixed yet):
+  1. Settings shows a dev-only red banner, "Encountered two children with the same key". `RemindersSection` and `YourDataSection` are siblings that both use `key={member.id}` (`src/app/(tabs)/settings.tsx`). Both sections still render.
+  2. The Vacation finder From / To date inputs cut off the year ("12/19/20…") at about 960 px.
+  3. Web date inputs have no −1d / Today / +1d shortcuts. `DateField` adds them only on Android and the text fallback. The previous checklist expected them on web, so decide which is right.
+  4. On web, switches ("Still going" in the period sheet, follows in Reminders) show a teal thumb when on. The code sets `thumbColor`; react-native-web needs `activeThumbColor`.
+  5. Wide windows (about 1570 px): the content stays narrow and left-aligned, leaving the right side empty, whereas the prototype fills the width. Settings leaves its left column mostly empty.
+  6. The colour picker's "… is now <colour>." line pushes the swatches down, so a quick second click can land on the wrong colour.
+  7. Small differences: a calendar day that was clicked keeps a berry outline like today's; the reminder time shows "08:00 AM" (browser locale) where the prototype shows 08:00; no "saved" message after Save time; the Home title reads "Home" where the prototype shows "Lunari" with an avatar.
+- **Expected behaviour, not a bug:** a change made in another tab or device shows after Refresh, as with colours.
+- **Test household state afterwards:** no periods, predictions, follows or days off. Both members are on 08:00 reminders. Errol's phone is still registered.
+
 ## In Progress
 
-- Nothing is in progress. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). Pending: the web smoke test and notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- Nothing is in progress. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Pending: those web fixes and notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
-1. **Web smoke test from the Claude Desktop app.** Start the web app with `npm run web` (http://localhost:8081; the Google redirect allows `http://localhost:8081/auth/callback`). Have the owner sign in with Google in a normal browser, not an embedded or automated one, which Google blocks. Sign in as **Jendric** (second account in "Test Family") and check:
-   - **Home:** desktop sidebar layout, month calendar, member cards and the colour picker dialog (tap a ring).
-   - **Day panel:** opens as a desktop dialog.
-   - **Planner:** Free days and Vacation finder.
-   - **History:** log a period with flow, a symptom and a note, and confirm it shows. Then sign in as Errol on the phone and confirm it is visible there too (household sharing).
-   - **Settings:**
-     - Members & colours.
-     - Reminders: on web, only time and follows; no push.
-     - Days off: add and remove one.
-     - Your data: "Last backup" date, Export (CSV download) and Delete my data. The deletion must remove only Jendric's data.
-   - **Date and time inputs (from PR #30):** the period sheet, Days off and vacation dates use the browser's date input with −1d / Today / +1d; the reminder time uses the browser's time input, and Save time still confirms it.
-   - Compare each screen with `docs/lunari-visual.html` (desktop).
-2. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
+1. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
+2. **Web smoke-test fixes** (see "Web smoke test (2026-12-19)"): the duplicate Settings key, the cut-off vacation dates, the teal web switches, the wide-window layout and the colour status shift. Decide with the owner whether web date inputs should get −1d / Today / +1d. Re-check on web afterwards. To repeat the web test: run `npm run web`, have the owner sign in in their normal Chrome, and drive it through the Claude in Chrome extension.
 3. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
 4. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
@@ -282,7 +297,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Reminders (#10), day logs (#12) and data rights (#13) are deployed. They passed the Android smoke test on 2026-12-18; the web smoke test is pending. Notification actions (#11) remain outstanding.
+- Reminders (#10), day logs (#12) and data rights (#13) are deployed. They passed the Android smoke test on 2026-12-18 and the web smoke test on 2026-12-19. The web test found seven minor issues, listed in its section. Notification actions (#11) remain outstanding.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - Production push delivery was verified on a real Android phone on 2026-12-18. AI prediction is still pending.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. The weekly backup workflow runs in the owner's private repository. The public source repository holds only the template and documentation.
