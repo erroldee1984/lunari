@@ -192,13 +192,19 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- No active feature branch. Both migrations (#12 and #13), private-repository and S3 setup, the first hosted backup and restore, and signed-in web/Android smoke tests are pending. Reminders (#10–#11) are also pending.
+### Issue #10: Reminder push notifications (implemented locally)
+
+- Branch `issue-10-reminder-push-notifications`. Settings › Reminders saves the signed-in member's 24-hour reminder time and household follows. Own reminders are implicit. Android onboarding and Settings offer notification permission and battery settings. Home cards show when the next estimate is in its daily reminder window.
+- `supabase/migrations/20261218020000_reminder_push.sql` schedules a 15-minute pg_cron job using the private HTTP extension and Expo Push. Daily claims use the recipient's local date and are committed before sending. The job can catch up later that same day and leaves ambiguous sends claimed to avoid duplicates. Device registrations are private, scoped to the signed-in member and installation, and removed on Android sign-out or an Expo `DeviceNotRegistered` result.
+- The server uses the current first prediction and its original estimate date. A new logged start supersedes that estimate for all recipients. Registering on Android updates the member's time zone from the device. The last registering Android device determines the preference.
+- The SQL suites passed on scratch PostgreSQL with real HTTP and pg_cron extensions, and pg_cron successfully ran the top-level procedure. A simulated Expo request verified the full send, deduplication and receipt path. FCM credentials, the production migration, and a local Android build and device smoke test are pending. See `docs/reminder-push.md`.
+- Migrations #12 and #13, private backup setup, and their signed-in smoke tests remain pending. Notification actions (#11) are a separate ticket.
 
 ## Next Steps
 
 1. Owner smoke-tests the Home calendar, day panel, member colour picker, Settings › Days off and the Planner (Free days and Vacation finder) on web and Android.
 2. Deploy the pending #12 and #13 migrations when authorized, then test day logs, export and deletion with a test household on web and Android. Activate and verify the private backup workflow using `docs/data-backups.md`.
-3. The next unstarted ticket is **#10 Reminder push notifications**, which unblocks #11.
+3. Review #10, then configure Firebase, apply the reminder migration and test it on a local Android build. #10 unblocks **#11 Notification actions** after merge.
 4. Implement each remaining ticket as a complete vertical slice (database, server logic, UI matching `docs/lunari-visual.html`, and tests), following `docs/lunari-design.md` and the issue dependency graph.
 5. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
@@ -242,7 +248,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Reminders (#10–#11) remain outstanding. Day logs (#12) and data rights (#13) are merged and await deployment and live verification. The scheduled backup also requires private-infrastructure setup.
+- Reminders (#10) are implemented locally and await deployment and device verification. Notification actions (#11) remain outstanding. Day logs (#12) and data rights (#13) are merged and await deployment and live verification. The scheduled backup also requires private-infrastructure setup.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - Production reminder scheduling/push delivery and AI prediction are still pending.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. The weekly backup workflow is ready to configure in the owner's private repository. The public source repository holds only the template and documentation.

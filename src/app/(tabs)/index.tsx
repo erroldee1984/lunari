@@ -30,6 +30,7 @@ export default function HomeScreen() {
     usePredictions();
   const desktop = useShellLayout() === 'desktop';
   const today = getTodayIsoDate();
+  const reminderToday = getTodayIsoDate(undefined, member?.timezone);
   const [visibleMonth, setVisibleMonth] = useState(() => monthOf(today));
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
@@ -101,6 +102,7 @@ export default function HomeScreen() {
               periods: periodsByMember.get(m.id) ?? [],
               predictions: predictionsByMember.get(m.id) ?? [],
               today,
+              reminderToday,
               membersById,
               periodsLoading,
               predictionsLoading,
@@ -153,6 +155,10 @@ export default function HomeScreen() {
                     {status.isEstimate ? <Text style={styles.estTag}>estimate</Text> : null}
                   </View>
 
+                  {status.remindersActive ? (
+                    <Text style={styles.reminderText}>🔔 Daily reminders on until the start is logged</Text>
+                  ) : null}
+
                   <Text style={styles.metaText}>
                     Cycle {m.cycle_length} days · period ~{status.usualPeriodLength} days
                     {status.lastLoggedByName ? ` · last logged by ${status.lastLoggedByName}` : ''}
@@ -192,6 +198,7 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  reminderText: { fontFamily: fonts.body.semiBold, fontSize: 11, color: colors.berry },
   sectionTitle: {
     fontFamily: fonts.display.extraBold,
     fontSize: 16,

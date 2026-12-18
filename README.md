@@ -56,6 +56,7 @@ These steps need logins that can't live in the repository:
    Enable the **Google** provider in Supabase Auth and add `lunari://auth/callback` and your web `/auth/callback` URL (for example `http://localhost:8081/auth/callback`) to the allowed redirect URLs.
 2. **Weekly backups.** Follow [docs/data-backups.md](docs/data-backups.md) to run the encrypted backup workflow from a private repository.
 3. **Expo account.** Log in once on the machine that builds (`npx eas-cli@latest login`). The project is already registered (`app.json` holds its id).
+4. **Android reminders.** Follow [docs/reminder-push.md](docs/reminder-push.md) to configure Firebase and test push delivery with a local build.
 
 ## Android builds (local for now)
 

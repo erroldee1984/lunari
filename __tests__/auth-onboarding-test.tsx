@@ -3,11 +3,12 @@ import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
-import { Share } from 'react-native';
+import { Platform, Share } from 'react-native';
 
 import type { AuthContextValue } from '@/auth/auth-context';
 import { FULL_SHARING_NOTICE } from '@/household/invite';
 import * as supabaseModule from '@/lib/supabase';
+import { openReminderBatterySettings, requestReminderPermission } from '@/reminders/device';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -89,6 +90,11 @@ jest.mock('expo-clipboard', () => ({
   setStringAsync: jest.fn(async () => true),
 }));
 
+jest.mock('@/reminders/device', () => ({
+  requestReminderPermission: jest.fn(async () => true),
+  openReminderBatterySettings: jest.fn(async () => {}),
+}));
+
 const APP = './src/app';
 
 describe('auth, onboarding, and settings flows', () => {
@@ -139,6 +145,21 @@ describe('auth, onboarding, and settings flows', () => {
       inviteCode: 'K7M2XP',
       displayName: 'Lyn',
     });
+  });
+
+  test('Android onboarding offers notification permission and battery settings before joining', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    mockAuthState.current = makeAuthState({ status: 'needs-household' });
+    await renderRouter(APP, { initialUrl: '/onboarding' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Allow notifications' }));
+    expect(await screen.findByText('Notifications allowed.')).toBeTruthy();
+    expect(requestReminderPermission).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Battery settings' }));
+    await waitFor(() => {
+      expect(openReminderBatterySettings).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByRole('button', { name: 'Create household' })).toBeTruthy();
   });
 
   test('invite link saves pending code before redirecting signed-out users to sign in', async () => {

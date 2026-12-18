@@ -304,6 +304,7 @@ describe('Home member cards and Settings cycle lengths', () => {
     expect(screen.getAllByText('estimate').length).toBe(2);
     expect(screen.getByText('On period · day 3 · started Dec 3')).toBeTruthy();
     expect(screen.getByText(/About 3 days past the estimate/)).toBeTruthy();
+    expect(screen.getAllByText(/Daily reminders on until the start is logged/)).toHaveLength(1);
     expect(screen.getByText('Cycle 28 days · period ~4 days · last logged by Lyn')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Log start for Dani' }));
