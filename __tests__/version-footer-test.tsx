@@ -233,6 +233,7 @@ describe('app version formatting and reading', () => {
 
     expect(screen.getByText('Lunari 1.0.0 · Updated Dec 19, 2026')).toBeTruthy();
     const serialized = JSON.stringify(toJSON());
+    expect(serialized.indexOf('Your data')).toBeGreaterThan(-1);
     expect(serialized.indexOf('settings-version-footer')).toBeGreaterThan(
       serialized.indexOf('Your data'),
     );
