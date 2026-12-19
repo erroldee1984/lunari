@@ -21,4 +21,4 @@ if [[ -z "${GOOGLE_SERVICES_JSON:-}" ]]; then
 fi
 
 echo "Checklist: if this update needs a Supabase migration, apply it first (npx supabase db push --remote) and keep it backward compatible with phones still on older code."
-exec npx --yes eas-cli@28.1.1 update --channel production --platform android --message "$message" "$@"
+exec npx --yes eas-cli@28.1.1 update --channel production --environment production --platform android --message "$message" "$@"

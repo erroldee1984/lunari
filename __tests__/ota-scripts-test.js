@@ -189,6 +189,8 @@ describe('OTA update and rollback scripts', () => {
       'update',
       '--channel',
       'production',
+      '--environment',
+      'production',
       '--platform',
       'android',
       '--message',

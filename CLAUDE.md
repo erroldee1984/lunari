@@ -7,7 +7,8 @@
 - Run `npm run check` (typecheck, lint, tests) before declaring work done.
 - Never create or edit `android/` or `ios/` by hand; configure native behaviour in `app.json` and config plugins.
 - Android builds are local permanently (`npm run build:android`, i.e. `eas build --local`). Never start a cloud Expo build (`eas build` without `--local`).
-- OTA updates (Android only) go through `npm run update -- "message"` on the `production` channel, and `npm run update:rollback` undoes a bad update; both require a clean, up-to-date `main`.
+- APK releases are built locally and distributed through GitHub Releases (`npm run release:android -- <patch|minor|major|X.Y.Z>`) at `https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk`. Never commit APKs to git.
+- OTA updates (Android only) go through `npm run update -- "message"` on the `production` channel, and `npm run update:rollback` undoes a bad update; all release and OTA scripts require a clean, up-to-date `main`.
 - **Supabase migrations before OTA updates:** apply migrations (`npx supabase db push --remote`) **before** publishing the OTA update that needs them. Migrations may only add things (tables, columns, functions, new versions). Never remove, rename, or change the signature of anything that code still running on phones calls; removals wait for a later release once no supported code calls the old thing.
 - Brand values come from `src/theme/tokens.ts`, which must match `lunari_brand_pack/tokens/`.
 - Match the visual layout, styling, and interaction behaviour of `docs/lunari-visual.html` on every screen (phone and desktop).
