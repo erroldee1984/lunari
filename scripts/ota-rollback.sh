@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Roll back the latest Android OTA update on the `production` channel.
+# Roll back an Android OTA update (`eas update:rollback` lets you pick the
+# `production` branch/update interactively, or pass a specific [GROUPID]).
 # Refuses to run unless on a clean, up-to-date `main`.
 set -euo pipefail
 cd "$(dirname "$0")/.."

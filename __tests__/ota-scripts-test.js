@@ -75,7 +75,7 @@ function createSandbox() {
   };
 }
 
-function runScript(sandbox, scriptName, args = []) {
+function runScript(sandbox, scriptName, args = [], envOverrides = {}) {
   return spawnSync('bash', [path.join(sandbox.repoDir, 'scripts', scriptName), ...args], {
     cwd: sandbox.repoDir,
     encoding: 'utf8',
@@ -85,6 +85,7 @@ function runScript(sandbox, scriptName, args = []) {
       EXPO_PUBLIC_SUPABASE_URL: '',
       EXPO_PUBLIC_SUPABASE_ANON_KEY: '',
       GOOGLE_SERVICES_JSON: sandbox.fakeGoogleServicesPath,
+      ...envOverrides,
     },
   });
 }
@@ -161,6 +162,17 @@ describe('OTA update and rollback scripts', () => {
     const result = runScript(sandbox, script, args);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('not level with origin/main (ahead 0, behind 1)');
+    expect(fs.existsSync(sandbox.npxLogPath)).toBe(false);
+  });
+
+  test('ota-update refuses when GOOGLE_SERVICES_JSON file is missing', () => {
+    const missingPath = path.join(sandbox.root, 'missing-google-services.json');
+    const result = runScript(sandbox, 'ota-update.sh', ['Fix calendar'], {
+      GOOGLE_SERVICES_JSON: missingPath,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(missingPath);
+    expect(result.stderr).toContain('Refusing to publish OTA update');
     expect(fs.existsSync(sandbox.npxLogPath)).toBe(false);
   });
 

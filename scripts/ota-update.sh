@@ -15,6 +15,10 @@ bash scripts/require-clean-main.sh
 
 # shellcheck disable=SC1091
 . ./scripts/load-android-env.sh
+if [[ -z "${GOOGLE_SERVICES_JSON:-}" ]]; then
+  echo "Refusing to publish OTA update: missing Firebase config (GOOGLE_SERVICES_JSON)." >&2
+  exit 1
+fi
 
 echo "Checklist: if this update needs a Supabase migration, apply it first (npx supabase db push --remote) and keep it backward compatible with phones still on older code."
 exec npx --yes eas-cli@28.1.1 update --channel production --platform android --message "$message" "$@"

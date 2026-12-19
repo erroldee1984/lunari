@@ -1,5 +1,5 @@
 import * as Updates from 'expo-updates';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, spacing } from '@/theme/tokens';
@@ -15,6 +15,7 @@ export function VersionFooter() {
 function NativeVersionFooter() {
   const { currentlyRunning, isUpdatePending } = Updates.useUpdates();
   const [restarting, setRestarting] = useState(false);
+  const restartingRef = useRef(false);
 
   const baseInfo = readAppVersionInfo();
   const updatedAt =
@@ -24,11 +25,13 @@ function NativeVersionFooter() {
   const line = formatVersionLine({ version: baseInfo.version, updatedAt });
 
   const handleRestart = async () => {
-    if (restarting) return;
+    if (restartingRef.current) return;
+    restartingRef.current = true;
     setRestarting(true);
     try {
       await Updates.reloadAsync();
     } catch {
+      restartingRef.current = false;
       setRestarting(false);
     }
   };
@@ -54,20 +57,20 @@ function VersionFooterView({
   restarting?: boolean;
   onRestart?: () => void;
 }) {
+  const actionLabel = restarting ? 'Restarting…' : 'Update ready · Restart';
+
   return (
     <View testID="settings-version-footer" style={styles.footer}>
       <Text style={styles.text}>{line}</Text>
       {updatePending && onRestart ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Update ready · Restart"
+          accessibilityLabel={actionLabel}
           disabled={restarting}
           onPress={onRestart}
           style={({ pressed }) => [styles.actionButton, (pressed || restarting) && styles.pressed]}
         >
-          <Text style={styles.actionText}>
-            {restarting ? 'Restarting…' : 'Update ready · Restart'}
-          </Text>
+          <Text style={styles.actionText}>{actionLabel}</Text>
         </Pressable>
       ) : null}
     </View>

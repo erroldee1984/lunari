@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -317,6 +317,55 @@ describe('app version formatting and reading', () => {
     const restartButton = screen.getByRole('button', { name: 'Update ready · Restart' });
     await fireEvent.press(restartButton);
     expect(mockReloadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test('guards rapid restart presses with a ref, updates accessibility label, and recovers on error', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    mockNativeApplicationVersion.current = '1.1.0';
+    mockExpoConfig.current = {
+      version: '1.1.0',
+      extra: { builtAt: '2026-12-19T12:00:00.000Z' },
+    };
+    mockUpdatesState.current = {
+      currentlyRunning: {
+        isEmbeddedLaunch: true,
+        createdAt: new Date(2026, 11, 25, 9, 0),
+      },
+      isUpdatePending: true,
+    };
+
+    let rejectReload!: (reason?: unknown) => void;
+    mockReloadAsync.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectReload = reject;
+        }),
+    );
+
+    await renderSettings();
+
+    const restartButton = screen.getByRole('button', { name: 'Update ready · Restart' });
+    await act(async () => {
+      await Promise.all([
+        fireEvent.press(restartButton),
+        fireEvent.press(restartButton),
+      ]);
+    });
+
+    expect(mockReloadAsync).toHaveBeenCalledTimes(1);
+    const restartingButton = screen.getByRole('button', { name: 'Restarting…' });
+    expect(restartingButton.props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByText('Restarting…')).toBeTruthy();
+
+    await act(async () => {
+      rejectReload(new Error('reload failed'));
+    });
+
+    const recoveredButton = screen.getByRole('button', { name: 'Update ready · Restart' });
+    expect(recoveredButton.props.accessibilityState?.disabled).toBeFalsy();
+    await fireEvent.press(recoveredButton);
+    expect(mockReloadAsync).toHaveBeenCalledTimes(2);
   });
 });
 
