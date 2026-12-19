@@ -36,8 +36,10 @@ function loadTaskOn(os: 'android' | 'web') {
   registeredTask = null;
   jest.resetModules();
   jest.isolateModules(() => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- load the isolated react-native instance for this module registry
     const { Platform: isolatedPlatform } = require('react-native');
     jest.replaceProperty(isolatedPlatform, 'OS', os);
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- re-evaluate top-level Platform.OS task registration
     require('@/reminders/reminder-action-task');
   });
 }
