@@ -5,6 +5,8 @@ import { Platform } from 'react-native';
 
 import { getDeviceTimezone } from '@/household/api';
 import { getSupabase } from '@/lib/supabase';
+import { loadNotifications } from '@/reminders/load-notifications';
+import { loadStorage } from '@/reminders/load-storage';
 import { registerReminderCategory, REMINDER_ACTION_TASK } from '@/reminders/notification-actions';
 
 const INSTALLATION_KEY = 'lunari.reminder-installation-id';
@@ -22,7 +24,7 @@ function serialize<T>(run: () => Promise<T>): Promise<T> {
 }
 
 async function readInstallationId() {
-  const { default: storage } = await import('@react-native-async-storage/async-storage');
+  const storage = await loadStorage();
   return storage.getItem(INSTALLATION_KEY);
 }
 
@@ -32,7 +34,7 @@ function getInstallationId(): Promise<string> {
     if (existing) return existing;
 
     const { randomUUID } = await import('expo-crypto');
-    const { default: storage } = await import('@react-native-async-storage/async-storage');
+    const storage = await loadStorage();
     const id = randomUUID();
     await storage.setItem(INSTALLATION_KEY, id);
     return id;
@@ -72,26 +74,28 @@ export async function signOutWithReminderCleanup(client: SupabaseClient) {
 }
 
 async function prepareNotifications() {
-  const notifications = await import('expo-notifications');
+  const notifications = await loadNotifications();
   await notifications.setNotificationChannelAsync(CHANNEL, {
     name: 'Period reminders',
     importance: notifications.AndroidImportance.HIGH,
     lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE,
   });
   // Android keeps both between launches; registering again is harmless. A
-  // failure here only loses the buttons, so it must not stop registration.
+  // category failure only loses the buttons, so it must not stop registration.
   try {
     await registerReminderCategory(notifications);
-    await notifications.registerTaskAsync(REMINDER_ACTION_TASK);
   } catch {
-    // Reminders still arrive; the next sync tries again.
+    // The next sync tries again.
   }
+  // Reminders arrive as silent pushes that the background task presents, so a
+  // failure here must stop device setup rather than dropping reminders.
+  await notifications.registerTaskAsync(REMINDER_ACTION_TASK);
   return notifications;
 }
 
 /** Whether this phone already allows Lunari notifications, without prompting. */
 export async function getReminderPermission(): Promise<boolean> {
-  const notifications = await import('expo-notifications');
+  const notifications = await loadNotifications();
   return (await notifications.getPermissionsAsync()).granted;
 }
 

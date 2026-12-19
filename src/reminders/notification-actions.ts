@@ -1,10 +1,14 @@
 import { formatShortDate } from '@/periods/dates';
 
-/** Category sent with every reminder push (expo-notifications rejects ':' and '-'). */
+/** Category of the reminder notification Lunari shows (expo-notifications rejects ':' and '-'). */
 export const REMINDER_CATEGORY = 'periodreminder';
 export const STARTED_TODAY = 'started-today';
 export const NOT_YET = 'not-yet';
-/** Android runs this task when a reminder button is pressed while Lunari is not in front. */
+/**
+ * Android runs this task for every reminder push (a silent data push, so the
+ * task can show the reminder with its buttons even when Lunari is closed) and
+ * when a reminder button is pressed while Lunari is not in front.
+ */
 export const REMINDER_ACTION_TASK = 'lunari-reminder-actions';
 const CHANNEL = 'lunari-reminders';
 
@@ -18,7 +22,7 @@ type NotificationsApi = {
   dismissNotificationAsync: (identifier: string) => Promise<void>;
   scheduleNotificationAsync: (request: {
     identifier: string;
-    content: { title: string; body: string; data: Record<string, string> };
+    content: { title: string; body: string; data: Record<string, string>; categoryIdentifier?: string };
     trigger: { channelId: string };
   }) => Promise<string>;
   setNotificationCategoryAsync: (
@@ -42,18 +46,59 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+function parseJson(text: unknown): Record<string, unknown> | null {
+  if (typeof text !== 'string') return null;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return isRecord(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+export type ReminderPush = { memberId: string; reminderId: string; title: string; body: string };
+
+/**
+ * Reads a reminder from a push handed to the background task, or null when the
+ * payload is not one (for example a button press). Reminders are sent as
+ * silent data pushes because Android shows a push with a title itself while
+ * Lunari is closed, without the category's buttons.
+ */
+export function parseReminderPush(payload: unknown): ReminderPush | null {
+  if (!isRecord(payload) || 'actionIdentifier' in payload || !isRecord(payload.data)) return null;
+  // Expo delivers the push `data` as a JSON string.
+  const data = parseJson(payload.data.dataString) ?? parseJson(payload.data.body);
+  if (!data || data.type !== 'period-reminder') return null;
+  const { memberId, reminderId, reminderTitle, reminderBody } = data;
+  if (
+    typeof memberId !== 'string' || !memberId ||
+    typeof reminderId !== 'string' || !reminderId ||
+    typeof reminderTitle !== 'string' || !reminderTitle ||
+    typeof reminderBody !== 'string' || !reminderBody
+  ) {
+    return null;
+  }
+  return { memberId, reminderId, title: reminderTitle, body: reminderBody };
+}
+
+/** Shows a reminder with the Started today / Not yet buttons. Showing it again replaces it. */
+export function showReminder(reminder: ReminderPush, notifications: Pick<NotificationsApi, 'scheduleNotificationAsync'>) {
+  return notifications.scheduleNotificationAsync({
+    identifier: `reminder-${reminder.reminderId}`,
+    content: {
+      title: reminder.title,
+      body: reminder.body,
+      data: { type: 'period-reminder', memberId: reminder.memberId, reminderId: reminder.reminderId },
+      categoryIdentifier: REMINDER_CATEGORY,
+    },
+    trigger: { channelId: CHANNEL },
+  });
+}
+
 function contentData(content: Record<string, unknown>): Record<string, unknown> | null {
   if (isRecord(content.data)) return content.data;
   // Android's background task gets the push data as a JSON string.
-  if (typeof content.dataString === 'string') {
-    try {
-      const parsed: unknown = JSON.parse(content.dataString);
-      return isRecord(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
+  return parseJson(content.dataString);
 }
 
 /**

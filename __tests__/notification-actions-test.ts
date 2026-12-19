@@ -1,9 +1,11 @@
 import {
   answerReminder,
+  parseReminderPush,
   NOT_YET,
   parseReminderResponse,
   registerReminderCategory,
   REMINDER_CATEGORY,
+  showReminder,
   STARTED_TODAY,
 } from '@/reminders/notification-actions';
 
@@ -155,5 +157,57 @@ describe('answerReminder', () => {
     const outcome = await answerReminder(startedToday, { client: null, notifications, today: '2026-12-19' });
     expect(outcome).toBe('failed');
     expect(notifications.dismissNotificationAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe('reminders sent as silent pushes', () => {
+  // As expo-notifications hands a data-only push to the background task on
+  // Android: the Expo push `data` arrives as a JSON string in data.dataString.
+  function silentPush(data: Record<string, unknown>) {
+    return { data: { dataString: JSON.stringify(data), body: JSON.stringify(data) }, notification: null, messageId: 'm1' };
+  }
+  const pushData = {
+    type: 'period-reminder',
+    memberId: 'member-jen',
+    reminderId: 'rem-1',
+    reminderTitle: 'Lunari reminder',
+    reminderBody: "Jendric's period may start today (estimate).",
+  };
+
+  it('reads the reminder from the push data', () => {
+    expect(parseReminderPush(silentPush(pushData))).toEqual({
+      memberId: 'member-jen',
+      reminderId: 'rem-1',
+      title: 'Lunari reminder',
+      body: "Jendric's period may start today (estimate).",
+    });
+  });
+
+  it('ignores button presses, other pushes and malformed data', () => {
+    expect(parseReminderPush(response(STARTED_TODAY, { data: reminderData }))).toBeNull();
+    expect(parseReminderPush(silentPush({ ...pushData, type: 'something-else' }))).toBeNull();
+    expect(parseReminderPush(silentPush({ ...pushData, reminderBody: '' }))).toBeNull();
+    expect(parseReminderPush({ data: { dataString: '{oops' }, notification: null })).toBeNull();
+    expect(parseReminderPush(null)).toBeNull();
+  });
+
+  it('shows the reminder with the Started today / Not yet category, once per reminder', async () => {
+    const notifications = fakeNotifications();
+    await showReminder(parseReminderPush(silentPush(pushData))!, notifications);
+    expect(notifications.scheduleNotificationAsync).toHaveBeenCalledWith({
+      identifier: 'reminder-rem-1',
+      content: {
+        title: 'Lunari reminder',
+        body: "Jendric's period may start today (estimate).",
+        data: { type: 'period-reminder', memberId: 'member-jen', reminderId: 'rem-1' },
+        categoryIdentifier: REMINDER_CATEGORY,
+      },
+      trigger: { channelId: 'lunari-reminders' },
+    });
+  });
+
+  it('a shown reminder parses back into button answers', () => {
+    const shown = response(NOT_YET, { data: { type: 'period-reminder', memberId: 'member-jen', reminderId: 'rem-1' } });
+    expect(parseReminderResponse(shown)).toEqual({ action: 'not-yet', memberId: 'member-jen', notificationId: 'notif-1' });
   });
 });

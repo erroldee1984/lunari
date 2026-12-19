@@ -276,9 +276,14 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Not issues:** at 960 px "Remind me at" wraps onto two lines and the Planner's results column is narrower than the Plan card. Both read fine and predate the PR.
 - **Test household state afterwards:** unchanged. Errol Berry, Jendric Plum, both reminders at 08:00; no periods, predictions, follows or days off; Errol's phone still registered.
 
-### Issue #11: Notification actions (committed locally, not yet merged)
+### Issue #11: Notification actions (merged via PR #32)
 
-- Branch `issue-11-notification-actions`, from `main` (`340e79d`). It also has the alignment fixes the owner asked for in the same request.
+- Branch `issue-11-notification-actions`, from `main` (`340e79d`). It also has the alignment fixes the owner asked for in the same request. Merged via PR #32 (`36d0fad`) on 2026-12-19; its branches (local and remote) were deleted.
+- **no-mistakes:**
+  - Review found nothing.
+  - Test was inconclusive (nothing could be driven live). The owner approved it, to be tested on the phone after merge.
+  - Document updated `docs/reminder-push.md`.
+  - CI found that the security-invoker RPC could not call `private.current_member_id()`. The pipeline made it `security definer`, with an explicit `private.member_in_current_household` check first, and CI then passed.
 - **Buttons:** reminder pushes now carry `categoryId: periodreminder`. The app registers that category with *Started today* and *Not yet* buttons when it sets up notifications. Neither button opens the app. The prototype shows only those two buttons, so "Started on another day" lives on the member card.
 - **Started today:** Android runs a background task (`expo-task-manager`, defined in the new entry `index.ts`) that calls `log_period_start_from_reminder` with the presser's local date. The function:
   - logs an open start (the audit trigger records who pressed it; prediction triggers move the estimate, so reminders stop for everyone);
@@ -302,20 +307,41 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - a failure to set up the buttons no longer blocks device registration;
   - the card outline now ends on a timer instead of changing the route.
   The 10-day "already logged" window stays: cycles are at least 18 days, and any logged start moves the prediction on.
-- **Migration:** `20261219000000_notification_actions.sql`, with tests in `supabase/tests/notification_actions.sql` (run in CI). **Not applied to production yet.** Apply it after the merge, together with a new local APK (`expo-task-manager` is a new native module).
+- **Migration:** `20261219000000_notification_actions.sql`, with tests in `supabase/tests/notification_actions.sql` (run in CI). Applied to production on 2026-12-19, together with a new local APK (`expo-task-manager` is a new native module).
 - **Checks:** `npm run check` passed (22 suites / 191 tests). Web and Android bundles export from `index.ts`. New tests cover parsing, the buttons, the answers and confirmations, the in-app listener (tap, launch tap once, foreground press, replayed press, background press), the member card link and the card outline.
+
+### Phone test of #11 and the silent-push fix (2026-12-19)
+
+- **Setup:**
+  - `20261219000000_notification_actions.sql` was applied to production (`db push --remote`). The function, its grants and the push category were checked live.
+  - A local APK was built and installed on the Galaxy A06 over wireless adb.
+  - A test period for Errol (Nov 26–30) put him in the reminder window.
+- **Passed:**
+  - **Started today with Lunari closed:** the press ran in the background task. The start was logged for Dec 19 by Errol, the reminder was dismissed and "Period start logged" appeared. The estimate moved to Jan 14, so no reminder was due any more.
+  - **Tapping the confirmation:** it opened Home, scrolled to Errol's card and outlined it.
+  - **Started on another day:** it opened the log form for Errol, starting Dec 18.
+- **Failed:**
+  - The 11:44 reminder arrived while Lunari was closed and had **no buttons**. It carried the tag `FCM-Notification`: Android shows a push with a title itself while the app is in the background or closed, so the category is never applied. The 11:29 reminder only had buttons because Lunari was running.
+  - Two test pushes confirmed it. A title in `data` plus top-level `channelId` / `categoryId` was still shown by Android, with an empty title.
+  - A silent push (`data` and `contentAvailable` only) woke the background task with Lunari closed (`TaskService: Finished task 'lunari-reminder-actions'`), with the Expo data in `data.dataString`.
+- **Fix:** on branch `reminder-silent-push`, committed locally and not yet merged.
+  - Migration `20261219010000_reminder_silent_push.sql` sends reminders as silent data pushes, with the text in `data.reminderTitle` and `data.reminderBody`.
+  - The background task shows the reminder as a local notification with the `periodreminder` category, identified as `reminder-<reminderId>`.
+  - The in-app notification handler hides the empty silent push.
+  - Device setup still tolerates a category registration failure (retrying on the next sync), but now fails if registering the background task fails so reminders are not silently dropped.
+  - New tests cover reading the push, showing it with the category, the handler, and task registration failure during device setup.
+  - Phones need the matching build: an older build receives the push but shows nothing.
+- **Verified on the Galaxy A06 (APK from this branch):** reminder with buttons while killed; *Not yet* while killed (dismissed, app stays closed, nothing logged); app open shows one notification with buttons and no blank one; *Started today* logs one period.
+- **Still to test after the fix:** a real cron reminder after applying `20261219010000_reminder_silent_push.sql`, buttons while Lunari is in the background, and the Settings alignment on web.
+- **Test data in production:** Errol's Nov 26–30 test period and his reminder time of 11:28 are still set. Today's `reminder_log` rows were cleared once, to allow resends. Before finishing: delete the test period, set the reminder time back to 08:00 and clear the test reminder logs.
 
 ## In Progress
 
-- #11 Notification actions is committed locally and awaits `/no-mistakes` (see above). The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- #11 Notification actions merged via PR #32 (see above). Its migration is applied. The phone test found the buttons missing while Lunari is closed; the fix is on `reminder-silent-push` (see above). The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
-1. **#11 Notification actions:** run `/no-mistakes` on `issue-11-notification-actions` and merge. Then apply `20261219000000_notification_actions.sql` to production, build and install a local APK (`npm run build:android`), and test on the Galaxy A06:
-   - both buttons, with Lunari open, in the background and closed;
-   - a reminder tap opening the member card;
-   - Started on another day.
-   Also check the Settings alignment on web.
+1. **#11 Notification actions (silent-push fix):** after merge, apply `20261219010000_reminder_silent_push.sql` to production (`npx supabase db push --remote`), then check that a real cron reminder arrives with buttons while Lunari is closed. Also check the Settings alignment on web.
 2. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
 3. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
