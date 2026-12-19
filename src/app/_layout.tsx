@@ -14,6 +14,7 @@ import { useNotificationResponses } from '@/reminders/use-notification-responses
 import { useReminderDevice } from '@/reminders/use-reminder-device';
 import { fontFiles } from '@/theme/fonts';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
+import { useApkReleaseCheckOnStartup } from '@/updates/use-new-apk-notice';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -24,6 +25,7 @@ export const unstable_settings = {
 function AppNavigator() {
   useReminderDevice();
   useNotificationResponses();
+  useApkReleaseCheckOnStartup();
   const { status, error, refreshHousehold, signOut } = useAuth();
   const segments = useSegments();
   const topSegment = segments[0];
