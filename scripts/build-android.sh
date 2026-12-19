@@ -5,28 +5,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-if [[ -f .env ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  . ./.env
-  set +a
-fi
-if [[ -z "${EXPO_PUBLIC_SUPABASE_URL:-}" || -z "${EXPO_PUBLIC_SUPABASE_ANON_KEY:-}" ]]; then
-  echo 'Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env first; without them the app cannot connect.' >&2
-  exit 1
-fi
+# shellcheck disable=SC1091
+. ./scripts/load-android-env.sh
 
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
 if [[ ! -d "$ANDROID_HOME" ]]; then
   echo "Android SDK not found at $ANDROID_HOME. Set ANDROID_HOME." >&2
   exit 1
-fi
-
-export GOOGLE_SERVICES_JSON="${GOOGLE_SERVICES_JSON:-$HOME/.config/lunari-firebase/google-services.json}"
-if [[ ! -f "$GOOGLE_SERVICES_JSON" ]]; then
-  echo "Warning: no Firebase config at $GOOGLE_SERVICES_JSON; this build cannot receive push reminders." >&2
-  unset GOOGLE_SERVICES_JSON
 fi
 
 export EAS_LOCAL_BUILD_WORKINGDIR="$HOME/.cache/lunari-eas-build"

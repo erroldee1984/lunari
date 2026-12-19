@@ -49,6 +49,12 @@
       ]
     ],
     "scheme": "lunari",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ce8eeb8e-cb28-4371-831f-be9dabffaff3"
+    },
     "experiments": {
       "typedRoutes": true
     },

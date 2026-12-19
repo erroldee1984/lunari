@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -18,11 +18,27 @@ const mockExpoConfig = {
     extra: { builtAt: '2026-12-19T06:00:00.000Z' },
   } as { version?: string; extra?: Record<string, unknown> } | null,
 };
+const mockUpdatesState = {
+  current: {
+    currentlyRunning: {
+      isEmbeddedLaunch: true,
+      createdAt: undefined as Date | undefined,
+    },
+    isUpdatePending: false,
+  },
+};
+const mockUseUpdates = jest.fn(() => mockUpdatesState.current);
+const mockReloadAsync = jest.fn(async () => {});
 
 jest.mock('expo-application', () => ({
   get nativeApplicationVersion() {
     return mockNativeApplicationVersion.current;
   },
+}));
+
+jest.mock('expo-updates', () => ({
+  useUpdates: () => mockUseUpdates(),
+  reloadAsync: () => mockReloadAsync(),
 }));
 
 jest.mock('expo-constants', () => ({
@@ -138,10 +154,18 @@ describe('app version formatting and reading', () => {
   const originalPlatform = Platform.OS;
 
   beforeEach(() => {
+    jest.clearAllMocks();
     mockNativeApplicationVersion.current = '1.2.3';
     mockExpoConfig.current = {
       version: '1.0.0',
       extra: { builtAt: '2026-12-19T06:00:00.000Z' },
+    };
+    mockUpdatesState.current = {
+      currentlyRunning: {
+        isEmbeddedLaunch: true,
+        createdAt: undefined,
+      },
+      isUpdatePending: false,
     };
   });
 
@@ -220,7 +244,7 @@ describe('app version formatting and reading', () => {
     );
   });
 
-  test('renders Settings on desktop web with the app config version and build date below Your data', async () => {
+  test('renders Settings on desktop web with the app config version and build date below Your data without calling expo-updates', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
     mockNativeApplicationVersion.current = '9.9.9';
@@ -228,15 +252,142 @@ describe('app version formatting and reading', () => {
       version: '1.0.0',
       extra: { builtAt: '2026-12-19T12:00:00.000Z' },
     };
+    mockUpdatesState.current = {
+      currentlyRunning: {
+        isEmbeddedLaunch: false,
+        createdAt: new Date(2026, 11, 25, 10, 0),
+      },
+      isUpdatePending: true,
+    };
 
     const { toJSON } = await renderSettings();
 
     expect(screen.getByText('Lunari 1.0.0 · Updated Dec 19, 2026')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Update ready · Restart' })).toBeNull();
+    expect(mockUseUpdates).not.toHaveBeenCalled();
     const serialized = JSON.stringify(toJSON());
     expect(serialized.indexOf('Your data')).toBeGreaterThan(-1);
     expect(serialized.indexOf('settings-version-footer')).toBeGreaterThan(
       serialized.indexOf('Your data'),
     );
+  });
+
+  test('renders OTA publish time when running an OTA update on Android', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    mockNativeApplicationVersion.current = '1.1.0';
+    mockExpoConfig.current = {
+      version: '1.1.0',
+      extra: { builtAt: '2026-12-19T12:00:00.000Z' },
+    };
+    mockUpdatesState.current = {
+      currentlyRunning: {
+        isEmbeddedLaunch: false,
+        createdAt: new Date(2026, 11, 22, 9, 0),
+      },
+      isUpdatePending: false,
+    };
+
+    await renderSettings();
+
+    expect(screen.getByText('Lunari 1.1.0 · Updated Dec 22, 2026')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Update ready · Restart' })).toBeNull();
+  });
+
+  test('renders Update ready · Restart when an OTA update is pending and calls reloadAsync on press', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    mockNativeApplicationVersion.current = '1.1.0';
+    mockExpoConfig.current = {
+      version: '1.1.0',
+      extra: { builtAt: '2026-12-19T12:00:00.000Z' },
+    };
+    mockUpdatesState.current = {
+      currentlyRunning: {
+        isEmbeddedLaunch: true,
+        createdAt: new Date(2026, 11, 25, 9, 0),
+      },
+      isUpdatePending: true,
+    };
+
+    await renderSettings();
+
+    // Embedded launch still uses the APK build time, not currentlyRunning.createdAt.
+    expect(screen.getByText('Lunari 1.1.0 · Updated Dec 19, 2026')).toBeTruthy();
+    const restartButton = screen.getByRole('button', { name: 'Update ready · Restart' });
+    await fireEvent.press(restartButton);
+    expect(mockReloadAsync).toHaveBeenCalledTimes(1);
+  });
+
+  test('guards rapid restart presses with a ref, updates accessibility label, and recovers on error', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    mockNativeApplicationVersion.current = '1.1.0';
+    mockExpoConfig.current = {
+      version: '1.1.0',
+      extra: { builtAt: '2026-12-19T12:00:00.000Z' },
+    };
+    mockUpdatesState.current = {
+      currentlyRunning: {
+        isEmbeddedLaunch: true,
+        createdAt: new Date(2026, 11, 25, 9, 0),
+      },
+      isUpdatePending: true,
+    };
+
+    let rejectReload!: (reason?: unknown) => void;
+    mockReloadAsync.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectReload = reject;
+        }),
+    );
+
+    await renderSettings();
+
+    const restartButton = screen.getByRole('button', { name: 'Update ready · Restart' });
+    // RNTL v14 wraps every fireEvent.press in async act(), so calling two in
+    // Promise.all overlaps React 19 act() scopes. Invoke the Pressable's own
+    // onPress handler twice synchronously inside one act() to hit the pre-rerender race.
+    let fiber = (
+      restartButton as unknown as {
+        unstable_fiber?: {
+          memoizedProps?: { onPress?: () => unknown };
+          return?: unknown;
+        } | null;
+      }
+    ).unstable_fiber;
+    let onPress: (() => unknown) | undefined;
+    while (fiber) {
+      if (typeof fiber.memoizedProps?.onPress === 'function') {
+        onPress = fiber.memoizedProps.onPress;
+        break;
+      }
+      fiber = fiber.return as typeof fiber;
+    }
+    expect(onPress).toBeDefined();
+    if (!onPress) {
+      throw new Error('Expected Pressable onPress handler');
+    }
+
+    await act(async () => {
+      onPress();
+      onPress();
+    });
+
+    expect(mockReloadAsync).toHaveBeenCalledTimes(1);
+    const restartingButton = screen.getByRole('button', { name: 'Restarting…' });
+    expect(restartingButton.props.accessibilityState?.disabled).toBe(true);
+    expect(screen.getByText('Restarting…')).toBeTruthy();
+
+    await act(async () => {
+      rejectReload(new Error('reload failed'));
+    });
+
+    const recoveredButton = screen.getByRole('button', { name: 'Update ready · Restart' });
+    expect(recoveredButton.props.accessibilityState?.disabled).toBeFalsy();
+    await fireEvent.press(recoveredButton);
+    expect(mockReloadAsync).toHaveBeenCalledTimes(2);
   });
 });
 
