@@ -2,7 +2,7 @@ import {
   APK_RELEASE_CACHE_KEY,
   APK_RELEASE_CHECK_INTERVAL_MS,
   checkForNewerApk,
-  isNewerVersion,
+  getNewerVersion,
   LATEST_RELEASE_API_URL,
   parseReleaseTag,
 } from '@/updates/apk-release-check';
@@ -38,18 +38,18 @@ describe('APK release version comparison', () => {
   });
 
   test('returns latest version only when strictly greater than installed version', () => {
-    expect(isNewerVersion('v1.2.0', '1.1.0')).toBe('1.2.0');
-    expect(isNewerVersion('v1.10.0', '1.2.0')).toBe('1.10.0');
-    expect(isNewerVersion('v2.0.0', '1.9.9')).toBe('2.0.0');
-    expect(isNewerVersion('v1.1.1', '1.1.0')).toBe('1.1.1');
+    expect(getNewerVersion('v1.2.0', '1.1.0')).toBe('1.2.0');
+    expect(getNewerVersion('v1.10.0', '1.2.0')).toBe('1.10.0');
+    expect(getNewerVersion('v2.0.0', '1.9.9')).toBe('2.0.0');
+    expect(getNewerVersion('v1.1.1', '1.1.0')).toBe('1.1.1');
 
     // Equal, older, or malformed return null
-    expect(isNewerVersion('v1.1.0', '1.1.0')).toBeNull();
-    expect(isNewerVersion('v1.0.9', '1.1.0')).toBeNull();
-    expect(isNewerVersion('v0.9.0', '1.0.0')).toBeNull();
-    expect(isNewerVersion('bad-tag', '1.0.0')).toBeNull();
-    expect(isNewerVersion('v1.2.0', 'bad-installed')).toBeNull();
-    expect(isNewerVersion('v1.2.0', null)).toBeNull();
+    expect(getNewerVersion('v1.1.0', '1.1.0')).toBeNull();
+    expect(getNewerVersion('v1.0.9', '1.1.0')).toBeNull();
+    expect(getNewerVersion('v0.9.0', '1.0.0')).toBeNull();
+    expect(getNewerVersion('bad-tag', '1.0.0')).toBeNull();
+    expect(getNewerVersion('v1.2.0', 'bad-installed')).toBeNull();
+    expect(getNewerVersion('v1.2.0', null)).toBeNull();
   });
 });
 
@@ -185,7 +185,7 @@ describe('checkForNewerApk', () => {
     ).toBe('1.2.0');
     expect(secondFetch).not.toHaveBeenCalled();
 
-    // Same day, after user installed 1.2.0: cached 1.2.0 is no longer newer
+    // Same day, after member installed 1.2.0: cached 1.2.0 is no longer newer
     expect(
       await checkForNewerApk({
         platform: 'android',

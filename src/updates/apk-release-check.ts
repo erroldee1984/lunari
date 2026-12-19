@@ -18,22 +18,20 @@ export type ReleaseCheckStorage = {
 
 type CachedReleaseCheck = {
   checkedAt: number;
-  latestVersion: string | null;
+  latest: SemverTuple | null;
 };
 
-export function parseReleaseTag(tag: unknown): SemverTuple | null {
-  if (typeof tag !== 'string') return null;
-  const normalized = tag.trim().replace(/^v/, '');
+function parseSemver(value: unknown, allowLeadingV: boolean): SemverTuple | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  const normalized = allowLeadingV ? trimmed.replace(/^v/, '') : trimmed;
   const match = SEMVER_RE.exec(normalized);
   if (!match) return null;
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
-function parseInstalledVersion(version: unknown): SemverTuple | null {
-  if (typeof version !== 'string') return null;
-  const match = SEMVER_RE.exec(version.trim());
-  if (!match) return null;
-  return [Number(match[1]), Number(match[2]), Number(match[3])];
+function formatSemver(tuple: SemverTuple): string {
+  return `${tuple[0]}.${tuple[1]}.${tuple[2]}`;
 }
 
 function compareSemver(a: SemverTuple, b: SemverTuple): number {
@@ -43,25 +41,33 @@ function compareSemver(a: SemverTuple, b: SemverTuple): number {
   return 0;
 }
 
-export function isNewerVersion(latestTag: unknown, installedVersion: unknown): string | null {
-  const latest = parseReleaseTag(latestTag);
-  const installed = parseInstalledVersion(installedVersion);
-  if (!latest || !installed) return null;
-  return compareSemver(latest, installed) > 0 ? `${latest[0]}.${latest[1]}.${latest[2]}` : null;
+export function parseReleaseTag(tag: unknown): SemverTuple | null {
+  return parseSemver(tag, true);
+}
+
+function newerOf(latest: SemverTuple | null, installed: SemverTuple): string | null {
+  if (!latest) return null;
+  return compareSemver(latest, installed) > 0 ? formatSemver(latest) : null;
+}
+
+export function getNewerVersion(latestTag: unknown, installedVersion: unknown): string | null {
+  const latest = parseSemver(latestTag, true);
+  const installed = parseSemver(installedVersion, false);
+  if (!installed) return null;
+  return newerOf(latest, installed);
 }
 
 function parseCache(raw: string | null): CachedReleaseCheck | null {
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as Partial<CachedReleaseCheck>;
+    const parsed = JSON.parse(raw) as { checkedAt?: unknown; latestVersion?: unknown };
     if (typeof parsed.checkedAt !== 'number' || !Number.isFinite(parsed.checkedAt)) {
       return null;
     }
-    const latestVersion =
-      typeof parsed.latestVersion === 'string' && parseReleaseTag(parsed.latestVersion) !== null
-        ? parsed.latestVersion
-        : null;
-    return { checkedAt: parsed.checkedAt, latestVersion };
+    return {
+      checkedAt: parsed.checkedAt,
+      latest: parseSemver(parsed.latestVersion, false),
+    };
   } catch {
     return null;
   }
@@ -85,7 +91,9 @@ export async function checkForNewerApk(options: {
 }): Promise<string | null> {
   const platform = options.platform ?? Platform.OS;
   if (platform !== 'android') return null;
-  if (!parseInstalledVersion(options.installedVersion)) return null;
+
+  const installed = parseSemver(options.installedVersion, false);
+  if (!installed) return null;
 
   const nowMs = (options.now ?? Date.now)();
   const storage = options.storage !== undefined ? options.storage : await loadDefaultStorage();
@@ -94,14 +102,14 @@ export async function checkForNewerApk(options: {
     try {
       const cached = parseCache(await storage.getItem(APK_RELEASE_CACHE_KEY));
       if (cached && nowMs >= cached.checkedAt && nowMs - cached.checkedAt < APK_RELEASE_CHECK_INTERVAL_MS) {
-        return isNewerVersion(cached.latestVersion, options.installedVersion);
+        return newerOf(cached.latest, installed);
       }
     } catch {
       // Ignore storage read failures and proceed safely.
     }
   }
 
-  let latestVersion: string | null = null;
+  let latest: SemverTuple | null = null;
   const fetchFn = options.fetchFn ?? globalThis.fetch;
   if (typeof fetchFn === 'function') {
     try {
@@ -110,24 +118,26 @@ export async function checkForNewerApk(options: {
       });
       if (response.ok) {
         const body = (await response.json()) as { tag_name?: unknown };
-        const parsed = parseReleaseTag(body?.tag_name);
-        if (parsed) {
-          latestVersion = `${parsed[0]}.${parsed[1]}.${parsed[2]}`;
-        }
+        latest = parseSemver(body?.tag_name, true);
       }
     } catch {
-      latestVersion = null;
+      latest = null;
     }
   }
 
   if (storage) {
     try {
-      const entry: CachedReleaseCheck = { checkedAt: nowMs, latestVersion };
-      await storage.setItem(APK_RELEASE_CACHE_KEY, JSON.stringify(entry));
+      await storage.setItem(
+        APK_RELEASE_CACHE_KEY,
+        JSON.stringify({
+          checkedAt: nowMs,
+          latestVersion: latest ? formatSemver(latest) : null,
+        }),
+      );
     } catch {
       // Ignore storage write failures.
     }
   }
 
-  return isNewerVersion(latestVersion, options.installedVersion);
+  return newerOf(latest, installed);
 }

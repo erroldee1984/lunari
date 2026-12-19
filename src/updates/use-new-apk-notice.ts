@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import { checkForNewerApk } from '@/updates/apk-release-check';
-import { readAppVersionInfo } from '@/updates/app-version';
+import { readInstalledApkVersion } from '@/updates/app-version';
 
 let cachedNewerVersion: string | null = null;
 let startedForVersion: string | null = null;
@@ -42,7 +42,7 @@ function ensureCheckStarted(installedVersion: string | null) {
 export function useApkReleaseCheckOnStartup() {
   useEffect(() => {
     if (Platform.OS !== 'android') return;
-    ensureCheckStarted(readAppVersionInfo().version);
+    ensureCheckStarted(readInstalledApkVersion());
   }, []);
 }
 

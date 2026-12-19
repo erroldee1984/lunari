@@ -4,7 +4,11 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { colors, fonts, spacing } from '@/theme/tokens';
 import { STABLE_APK_DOWNLOAD_URL } from '@/updates/apk-release-check';
-import { formatVersionLine, readAppVersionInfo } from '@/updates/app-version';
+import {
+  formatVersionLine,
+  readAppVersionInfo,
+  readInstalledApkVersion,
+} from '@/updates/app-version';
 import { useNewApkNotice } from '@/updates/use-new-apk-notice';
 
 export function VersionFooter() {
@@ -20,7 +24,7 @@ function NativeVersionFooter() {
   const restartingRef = useRef(false);
 
   const baseInfo = readAppVersionInfo();
-  const newerApkVersion = useNewApkNotice(baseInfo.version);
+  const newerApkVersion = useNewApkNotice(readInstalledApkVersion());
   const updatedAt =
     !currentlyRunning.isEmbeddedLaunch && currentlyRunning.createdAt != null
       ? currentlyRunning.createdAt
