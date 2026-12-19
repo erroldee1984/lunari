@@ -307,7 +307,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - a failure to set up the buttons no longer blocks device registration;
   - the card outline now ends on a timer instead of changing the route.
   The 10-day "already logged" window stays: cycles are at least 18 days, and any logged start moves the prediction on.
-- **Migration:** `20261219000000_notification_actions.sql`, with tests in `supabase/tests/notification_actions.sql` (run in CI). **Not applied to production yet.** Apply it after the merge, together with a new local APK (`expo-task-manager` is a new native module).
+- **Migration:** `20261219000000_notification_actions.sql`, with tests in `supabase/tests/notification_actions.sql` (run in CI). Applied to production on 2026-12-19, together with a new local APK (`expo-task-manager` is a new native module).
 - **Checks:** `npm run check` passed (22 suites / 191 tests). Web and Android bundles export from `index.ts`. New tests cover parsing, the buttons, the answers and confirmations, the in-app listener (tap, launch tap once, foreground press, replayed press, background press), the member card link and the card outline.
 
 ### Phone test of #11 and the silent-push fix (2026-12-19)
@@ -339,11 +339,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Next Steps
 
-1. **#11 Notification actions (merged):** apply `20261219000000_notification_actions.sql` to production, build and install a local APK (`npm run build:android`), and test on the Galaxy A06:
-   - both buttons, with Lunari open, in the background and closed;
-   - a reminder tap opening the member card;
-   - Started on another day.
-   Also check the Settings alignment on web.
+1. **#11 Notification actions (silent-push fix):** after merge, apply `20261219010000_reminder_silent_push.sql` to production (`npx supabase db push --remote`), then check that a real cron reminder arrives with buttons while Lunari is closed. Also check the Settings alignment on web.
 2. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
 3. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 

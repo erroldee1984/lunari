@@ -79,13 +79,15 @@ async function prepareNotifications() {
     lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE,
   });
   // Android keeps both between launches; registering again is harmless. A
-  // failure here only loses the buttons, so it must not stop registration.
+  // category failure only loses the buttons, so it must not stop registration.
   try {
     await registerReminderCategory(notifications);
-    await notifications.registerTaskAsync(REMINDER_ACTION_TASK);
   } catch {
-    // Reminders still arrive; the next sync tries again.
+    // The next sync tries again.
   }
+  // Reminders arrive as silent pushes that the background task presents, so a
+  // failure here must stop device setup rather than dropping reminders.
+  await notifications.registerTaskAsync(REMINDER_ACTION_TASK);
   return notifications;
 }
 
