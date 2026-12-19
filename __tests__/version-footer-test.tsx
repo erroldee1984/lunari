@@ -1,0 +1,269 @@
+import { render, screen } from '@testing-library/react-native';
+import { Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import type { AuthContextValue } from '@/auth/auth-context';
+import SettingsScreen from '@/app/(tabs)/settings';
+import * as layoutHook from '@/shell/use-shell-layout';
+import {
+  formatUpdatedDate,
+  formatVersionLine,
+  readAppVersionInfo,
+} from '@/updates/app-version';
+
+const mockNativeApplicationVersion = { current: '1.2.3' as string | null };
+const mockExpoConfig = {
+  current: {
+    version: '1.0.0',
+    extra: { builtAt: '2026-12-19T06:00:00.000Z' },
+  } as { version?: string; extra?: Record<string, unknown> } | null,
+};
+
+jest.mock('expo-application', () => ({
+  get nativeApplicationVersion() {
+    return mockNativeApplicationVersion.current;
+  },
+}));
+
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: {
+    get expoConfig() {
+      return mockExpoConfig.current;
+    },
+  },
+}));
+
+const MEMBER = {
+  id: 'm-1',
+  household_id: 'h-1',
+  auth_user_id: 'u-1',
+  display_name: 'Errol',
+  color: 'berry' as const,
+  cycle_length: 26,
+  period_length_override: null,
+  reminder_time: '08:00',
+  timezone: 'Asia/Manila',
+  created_at: '2026-12-12T00:00:00Z',
+};
+
+const mockAuthState: AuthContextValue = {
+  status: 'ready',
+  session: null,
+  user: {
+    id: 'u-1',
+    email: 'errol@example.test',
+    app_metadata: {},
+    aud: 'authenticated',
+    created_at: '2026-12-12T00:00:00Z',
+    user_metadata: { full_name: 'Errol' },
+  },
+  household: {
+    id: 'h-1',
+    name: 'Dee Family',
+    invite_code: 'K7M2XP',
+    holiday_country: 'PH',
+    created_at: '2026-12-12T00:00:00Z',
+  },
+  member: MEMBER,
+  members: [MEMBER],
+  pendingInviteCode: null,
+  error: null,
+  setPendingInviteCode: jest.fn(async () => {}),
+  signInWithGoogle: jest.fn(async () => ({ ok: true })),
+  signOut: jest.fn(async () => {}),
+  refreshHousehold: jest.fn(async () => {}),
+  createHousehold: jest.fn(async () => {}),
+  previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Dee Family', member_count: 1 })),
+  joinHousehold: jest.fn(async () => {}),
+  updateMemberCycleLength: jest.fn(async () => {}),
+  updateMemberColor: jest.fn(async () => {}),
+};
+
+jest.mock('@/auth/auth-context', () => ({
+  useAuth: () => mockAuthState,
+}));
+
+jest.mock('@/periods/periods-context', () => ({
+  usePeriods: () => ({
+    periods: [],
+    loading: false,
+    error: null,
+    refreshPeriods: jest.fn(async () => {}),
+    createPeriod: jest.fn(),
+    updatePeriod: jest.fn(),
+    deleteMyPeriodData: jest.fn(),
+  }),
+}));
+
+jest.mock('@/days-off/days-off-context', () => ({
+  useDaysOff: () => ({
+    country: 'PH',
+    holidays: [],
+    customDaysOff: [],
+    loading: false,
+    error: null,
+    reloadDaysOff: jest.fn(),
+    refreshHolidays: jest.fn(),
+    addCustomDayOff: jest.fn(),
+    removeCustomDayOff: jest.fn(),
+  }),
+}));
+
+jest.mock('@/reminders/reminders-section', () => ({
+  RemindersSection: () => null,
+}));
+
+jest.mock('@/data-rights/your-data-section', () => {
+  const { Text } = jest.requireActual<typeof import('react-native')>('react-native');
+  return {
+    YourDataSection: () => <Text>Your data</Text>,
+  };
+});
+
+const INITIAL_METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 0, left: 0, right: 0, bottom: 0 },
+};
+
+function renderSettings() {
+  return render(
+    <SafeAreaProvider initialMetrics={INITIAL_METRICS}>
+      <SettingsScreen />
+    </SafeAreaProvider>,
+  );
+}
+
+describe('app version formatting and reading', () => {
+  const originalPlatform = Platform.OS;
+
+  beforeEach(() => {
+    mockNativeApplicationVersion.current = '1.2.3';
+    mockExpoConfig.current = {
+      version: '1.0.0',
+      extra: { builtAt: '2026-12-19T06:00:00.000Z' },
+    };
+  });
+
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: originalPlatform, configurable: true });
+    jest.restoreAllMocks();
+  });
+
+  test('formats ISO timestamps and Date instances as calendar dates', () => {
+    expect(formatUpdatedDate('2026-12-19T12:00:00.000Z')).toBe('Dec 19, 2026');
+    expect(formatUpdatedDate(new Date(2026, 11, 19, 9, 30))).toBe('Dec 19, 2026');
+    expect(formatUpdatedDate('')).toBeNull();
+    expect(formatUpdatedDate('not-a-date')).toBeNull();
+    expect(formatUpdatedDate(null)).toBeNull();
+  });
+
+  test('formats the quiet footer line with version and updated date', () => {
+    expect(
+      formatVersionLine({ version: '1.1.0', updatedAt: '2026-12-19T12:00:00.000Z' }),
+    ).toBe('Lunari 1.1.0 · Updated Dec 19, 2026');
+    expect(formatVersionLine({ version: '1.1.0', updatedAt: null })).toBe('Lunari 1.1.0');
+    expect(
+      formatVersionLine({ version: null, updatedAt: '2026-12-19T12:00:00.000Z' }),
+    ).toBe('Lunari · Updated Dec 19, 2026');
+    expect(formatVersionLine({ version: '  ', updatedAt: 'bad' })).toBe('Lunari');
+  });
+
+  test('reads nativeApplicationVersion on Android and app config version on web', () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    expect(readAppVersionInfo()).toEqual({
+      version: '1.2.3',
+      updatedAt: '2026-12-19T06:00:00.000Z',
+    });
+
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    expect(readAppVersionInfo()).toEqual({
+      version: '1.0.0',
+      updatedAt: '2026-12-19T06:00:00.000Z',
+    });
+  });
+
+  test('falls back to app config version on Android when nativeApplicationVersion is null', () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    mockNativeApplicationVersion.current = null;
+    expect(readAppVersionInfo()).toEqual({
+      version: '1.0.0',
+      updatedAt: '2026-12-19T06:00:00.000Z',
+    });
+  });
+
+  test('returns null updatedAt when extra.builtAt is missing or blank', () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    mockExpoConfig.current = { version: '1.0.0', extra: { builtAt: '  ' } };
+    expect(readAppVersionInfo()).toEqual({
+      version: '1.0.0',
+      updatedAt: null,
+    });
+  });
+
+  test('renders Settings on Android phone with the APK version and build date below Your data', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    mockNativeApplicationVersion.current = '1.1.0';
+    mockExpoConfig.current = {
+      version: '1.0.0',
+      extra: { builtAt: '2026-12-19T12:00:00.000Z' },
+    };
+
+    const { toJSON } = await renderSettings();
+
+    expect(screen.getByText('Lunari 1.1.0 · Updated Dec 19, 2026')).toBeTruthy();
+    const serialized = JSON.stringify(toJSON());
+    expect(serialized.indexOf('Your data')).toBeGreaterThan(-1);
+    expect(serialized.indexOf('settings-version-footer')).toBeGreaterThan(
+      serialized.indexOf('Your data'),
+    );
+  });
+
+  test('renders Settings on desktop web with the app config version and build date below Your data', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    mockNativeApplicationVersion.current = '9.9.9';
+    mockExpoConfig.current = {
+      version: '1.0.0',
+      extra: { builtAt: '2026-12-19T12:00:00.000Z' },
+    };
+
+    const { toJSON } = await renderSettings();
+
+    expect(screen.getByText('Lunari 1.0.0 · Updated Dec 19, 2026')).toBeTruthy();
+    const serialized = JSON.stringify(toJSON());
+    expect(serialized.indexOf('Your data')).toBeGreaterThan(-1);
+    expect(serialized.indexOf('settings-version-footer')).toBeGreaterThan(
+      serialized.indexOf('Your data'),
+    );
+  });
+});
+
+describe('app.config.js build timestamp', () => {
+  const originalGoogleServices = process.env.GOOGLE_SERVICES_JSON;
+
+  afterEach(() => {
+    if (originalGoogleServices === undefined) delete process.env.GOOGLE_SERVICES_JSON;
+    else process.env.GOOGLE_SERVICES_JSON = originalGoogleServices;
+  });
+
+  test('stamps extra.builtAt while preserving existing extra and android config', () => {
+    delete process.env.GOOGLE_SERVICES_JSON;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const appConfig = require('../app.config.js');
+    const result = appConfig({
+      config: {
+        name: 'Lunari',
+        version: '1.0.0',
+        android: { package: 'io.github.erroldee1984.lunari' },
+        extra: { eas: { projectId: 'test-id' } },
+      },
+    });
+
+    expect(result.extra.eas).toEqual({ projectId: 'test-id' });
+    expect(typeof result.extra.builtAt).toBe('string');
+    expect(Number.isNaN(new Date(result.extra.builtAt).getTime())).toBe(false);
+    expect(result.android).toEqual({ package: 'io.github.erroldee1984.lunari' });
+  });
+});

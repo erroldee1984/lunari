@@ -16,6 +16,7 @@ import { RemindersSection } from '@/reminders/reminders-section';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex, getMemberColorLabel } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
+import { VersionFooter } from '@/updates/version-footer';
 
 export default function SettingsScreen() {
   const { household, member, members, user, error, refreshHousehold, signOut, updateMemberCycleLength } =
@@ -321,6 +322,7 @@ export default function SettingsScreen() {
           {member ? <YourDataSection key={`your-data-${member.id}`} /> : null}
         </View>
       </View>
+      <VersionFooter />
     </Screen>
   );
 }

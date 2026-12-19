@@ -1,6 +1,17 @@
-// Supply the Firebase Android config from outside the public repository.
+// Supply the Firebase Android config from outside the public repository, and
+// stamp the build time into extra.builtAt so Settings can show when this APK
+// or web bundle was built.
 module.exports = ({ config }) => {
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
-  if (!googleServicesFile) return config;
-  return { ...config, android: { ...config.android, googleServicesFile } };
+
+  return {
+    ...config,
+    ...(googleServicesFile
+      ? { android: { ...config.android, googleServicesFile } }
+      : {}),
+    extra: {
+      ...config.extra,
+      builtAt: new Date().toISOString(),
+    },
+  };
 };
