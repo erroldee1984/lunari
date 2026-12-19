@@ -83,7 +83,7 @@ npm run android:dev       # debug build + live reload on an emulator or device (
 - `android:dev` signs with a debug key, so it can't install over the family build on the same phone. Use an emulator for it, or uninstall Lunari first.
 - Never run `eas build` without `--local`.
 
-## Releasing updates (owner)
+## Releases and OTA updates (owner)
 
 All release and OTA scripts require a clean working tree on `main`, level with `origin/main`. Design: [docs/ota-updates-design.md](docs/ota-updates-design.md).
 
@@ -96,5 +96,5 @@ npm run release:android -- <patch|minor|major|X.Y.Z>  # bump version, build APK 
 - **OTA updates (`npm run update`):** use for JavaScript and asset changes. Loads `.env` and `GOOGLE_SERVICES_JSON` via `scripts/load-android-env.sh` and stops if `GOOGLE_SERVICES_JSON` is missing so the runtime fingerprint matches local APK builds. Passes `--environment production` for Expo SDK 58.
 - **Rolling back (`npm run update:rollback`):** passes `--platform android` only; pick the `production` branch interactively or pass a specific `[GROUPID]`.
 - **APK releases (`npm run release:android`):** use only when native code, native dependencies, or `app.json` native config changes (or for the first v1.1.0 release with `expo-updates`). Bumps `version` in `app.json` and `package.json`, runs `scripts/build-android.sh`, commits `Release v<version>`, tags `v<version>`, pushes `main` and the tag, and creates a GitHub Release with the APK uploaded as `lunari.apk` (so https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk always serves the latest APK). Leaves the APK out of git and publishes no OTA update (the new code is already in the APK).
-- **Version codes:** `eas.json` uses `appVersionSource: "remote"`, which manages Android `versionCode` remotely on EAS (separate from `app.json`'s `expo.version` / `versionName`), so bumping `version` does not conflict with EAS.
+- **Version codes & fingerprints:** `eas.json` uses `appVersionSource: "remote"`, which manages Android `versionCode` remotely on EAS (separate from `app.json`'s `expo.version` / `versionName`), so bumping `version` does not conflict with EAS. Editing `expo.version` does not change the runtime fingerprint (`ExpoConfigVersions` is skipped in `fingerprint.config.js`).
 - **Migrations first, always backward compatible:** apply any required Supabase migration (`npx supabase db push --remote`) **before** publishing the OTA update or APK release that needs it. Migrations may only add things (tables, columns, functions, new versions); never remove, rename, or change the signature of anything still called by phones on older code.

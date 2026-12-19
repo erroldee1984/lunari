@@ -364,9 +364,22 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - Relaunched Lunari: matched runtime version, downloaded (`DownloadCompleteWithUpdate`, `isUpdatePending=true`), showed centred berry *Update ready · Restart* in Settings, and tapping *Restart* reloaded cleanly (`restartCount=1`, `isUpdatePending=false`) with the button cleared.
   - **Follow-up note for #36:** Expo SDK 58 prompts for `--environment` in `eas update` unless passed; add `--environment production` to `scripts/ota-update.sh` (or pass it by default) so `npm run update -- "message"` runs non-interactively.
 
+### Issue #36: APK releases on GitHub (committed locally, not yet merged)
+
+- Branch `issue-36-apk-releases`, from `main` (`324ea20`). No migration.
+- Added `scripts/bump-version.js` (semver bump helper updating `app.json` and `package.json`, rejecting invalid/non-increasing versions) and `scripts/release-android.sh` (`npm run release:android -- <patch|minor|major|X.Y.Z>`):
+  - Enforces clean, up-to-date `main` (`require-clean-main.sh`), authenticated `gh`, and unused `v<version>` tag (locally and on `origin`).
+  - Bumps version (restoring `app.json`/`package.json` on build failure via `trap`), builds locally via `scripts/build-android.sh`, commits `Release v<version>`, tags `v<version>`, pushes `main` and the tag, and uploads the APK as `lunari.apk` so `https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk` always serves the latest release. Leaves APKs out of git and publishes no OTA update.
+- Added `--environment production` to `scripts/ota-update.sh` (SDK 58 non-interactive fix discovered during #35 phone testing).
+- Verified `eas build:version:get --platform android --profile preview` (`versionCode - 1`): `appVersionSource: "remote"` manages `versionCode` separately from `app.json`'s `expo.version` (`versionName`), so version bumps do not conflict.
+- Verified with `@expo/fingerprint`: editing `expo.version` (`1.0.0` → `1.1.0`) does not change the runtime fingerprint (`ExpoConfigVersions` is skipped in `fingerprint.config.js`).
+- Updated `CLAUDE.md` and `README.md` (family install/update section with stable APK link, owner releases & OTA updates section, version codes/fingerprints note, migrations-first rule, and updated `src/` list).
+- Tests: `__tests__/release-android-test.js` (9 tests covering version bumping, all refusal paths, rollback-on-build-failure, and happy-path release) and updated `__tests__/ota-scripts-test.js`. `npm run check` passes (28 suites / 238 tests).
+- **Pending after merge:** run `npm run release:android -- 1.1.0` on `main` to publish the first `v1.1.0` APK release, verify the stable latest link downloads `lunari.apk`, install `v1.1.0` on the phone, and verify it receives a subsequent OTA update.
+
 ## In Progress
 
-- No feature branch is currently active. Issue #35 merged via PR #39 (`b4746c3`) and passed phone verification, unblocking **#36 (APK releases on GitHub)**. Remaining OTA/release tickets: #36, #37 (New-APK notice in the Settings footer).
+- Issue #36 (APK releases on GitHub) is complete on local branch `issue-36-apk-releases` (not pushed; awaiting `/no-mistakes` and post-merge `v1.1.0` release verification). Remaining OTA/release ticket: #37 (New-APK notice in the Settings footer).
 - #11 Notification actions merged via PR #32 and its silent-push fix via PR #33 (see above). Both migrations are applied, and a real cron reminder showed its buttons with Lunari closed. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps

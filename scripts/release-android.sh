@@ -73,10 +73,11 @@ git push origin main "$tag"
 
 tmp_dir="$(mktemp -d)"
 cp "$apk_source" "${tmp_dir}/lunari.apk"
+stable_apk_url="https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk"
 
 gh release create "$tag" "${tmp_dir}/lunari.apk" \
   --title "Lunari ${tag}" \
-  --notes "Android APK release ${tag}. Download the latest APK at https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk"
+  --notes "Android APK release ${tag}. Download the latest APK at ${stable_apk_url}"
 
-echo "Released ${tag}: https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk"
+echo "Released ${tag}: ${stable_apk_url}"
 echo "No OTA update was published; the new code is already embedded in this APK."
