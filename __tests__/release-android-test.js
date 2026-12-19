@@ -7,7 +7,12 @@ const path = require('node:path');
 const { resolveNextVersion } = require('../scripts/bump-version');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const SCRIPTS_TO_COPY = ['require-clean-main.sh', 'bump-version.js', 'release-android.sh'];
+const SCRIPTS_TO_COPY = [
+  'require-clean-main.sh',
+  'load-android-env.sh',
+  'bump-version.js',
+  'release-android.sh',
+];
 
 function runGit(cwd, args) {
   return execFileSync('git', args, {
@@ -24,13 +29,15 @@ function runGit(cwd, args) {
   });
 }
 
-function createSandbox({ buildFails = false } = {}) {
+function createSandbox({ buildFails = false, ghReleaseFails = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lunari-release-android-'));
   const remoteDir = path.join(root, 'origin.git');
   const repoDir = path.join(root, 'repo');
   const stubBinDir = path.join(root, 'bin');
   const ghLogPath = path.join(root, 'gh-args.txt');
   const buildLogPath = path.join(root, 'build-called.txt');
+  const fakeGoogleServicesPath = path.join(root, 'google-services.json');
+  fs.writeFileSync(fakeGoogleServicesPath, '{"project_info":{}}');
 
   fs.mkdirSync(remoteDir);
   fs.mkdirSync(repoDir);
@@ -53,7 +60,11 @@ function createSandbox({ buildFails = false } = {}) {
     : `#!/usr/bin/env bash\necho "called" > "${buildLogPath}"\nmkdir -p build\nprintf 'fake-apk-bytes' > build/lunari-preview.apk\n`;
   fs.writeFileSync(path.join(scriptsDir, 'build-android.sh'), stubBuildScript, { mode: 0o755 });
 
-  fs.writeFileSync(path.join(repoDir, '.gitignore'), 'build/\n*.apk\n');
+  fs.writeFileSync(path.join(repoDir, '.gitignore'), '.env\nbuild/\n*.apk\n');
+  fs.writeFileSync(
+    path.join(repoDir, '.env'),
+    'EXPO_PUBLIC_SUPABASE_URL=https://example.supabase.co\nEXPO_PUBLIC_SUPABASE_ANON_KEY=anon-key\n',
+  );
   fs.writeFileSync(
     path.join(repoDir, 'app.json'),
     `${JSON.stringify({ expo: { name: 'Lunari', version: '1.0.0' } }, null, 2)}\n`,
@@ -76,7 +87,7 @@ if [[ "$1" == "auth" && "$2" == "status" ]]; then
   exit 0
 fi
 printf '%s\\n' "$@" > "${ghLogPath}"
-`,
+${ghReleaseFails ? 'echo "simulated release failure" >&2\nexit 1\n' : ''}`,
     { mode: 0o755 },
   );
 
@@ -87,17 +98,22 @@ printf '%s\\n' "$@" > "${ghLogPath}"
     stubBinDir,
     ghLogPath,
     buildLogPath,
+    fakeGoogleServicesPath,
     cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
   };
 }
 
-function runRelease(sandbox, args = []) {
+function runRelease(sandbox, args = [], envOverrides = {}) {
   return spawnSync('bash', [path.join(sandbox.repoDir, 'scripts', 'release-android.sh'), ...args], {
     cwd: sandbox.repoDir,
     encoding: 'utf8',
     env: {
       ...process.env,
       PATH: `${sandbox.stubBinDir}:${process.env.PATH ?? ''}`,
+      EXPO_PUBLIC_SUPABASE_URL: '',
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: '',
+      GOOGLE_SERVICES_JSON: sandbox.fakeGoogleServicesPath,
+      ...envOverrides,
     },
   });
 }
@@ -187,6 +203,79 @@ describe('release-android.sh', () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('tag v1.1.0 already exists');
     expect(fs.existsSync(sandbox.buildLogPath)).toBe(false);
+  });
+
+  test('refuses when remote tag lookup fails', () => {
+    const realGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    const stubGitPath = path.join(sandbox.stubBinDir, 'git');
+    fs.writeFileSync(
+      stubGitPath,
+      `#!/usr/bin/env bash
+if [[ "$1" == "ls-remote" ]]; then
+  echo "fatal: simulated network error" >&2
+  exit 128
+fi
+exec "${realGit}" "$@"
+`,
+      { mode: 0o755 },
+    );
+
+    const result = runRelease(sandbox, ['1.1.0']);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('simulated network error');
+    expect(fs.existsSync(sandbox.buildLogPath)).toBe(false);
+    const appJson = JSON.parse(fs.readFileSync(path.join(sandbox.repoDir, 'app.json'), 'utf8'));
+    const pkgJson = JSON.parse(fs.readFileSync(path.join(sandbox.repoDir, 'package.json'), 'utf8'));
+    expect(appJson.expo.version).toBe('1.0.0');
+    expect(pkgJson.version).toBe('1.0.0');
+  });
+
+  test('refuses when GOOGLE_SERVICES_JSON file is missing', () => {
+    const missingPath = path.join(sandbox.root, 'missing-google-services.json');
+    const result = runRelease(sandbox, ['1.1.0'], {
+      GOOGLE_SERVICES_JSON: missingPath,
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(missingPath);
+    expect(result.stderr).toContain('Refusing to release');
+    expect(fs.existsSync(sandbox.buildLogPath)).toBe(false);
+    const appJson = JSON.parse(fs.readFileSync(path.join(sandbox.repoDir, 'app.json'), 'utf8'));
+    const pkgJson = JSON.parse(fs.readFileSync(path.join(sandbox.repoDir, 'package.json'), 'utf8'));
+    expect(appJson.expo.version).toBe('1.0.0');
+    expect(pkgJson.version).toBe('1.0.0');
+  });
+
+  test('restores both index and working tree if git commit fails', () => {
+    const hookPath = path.join(sandbox.repoDir, '.git', 'hooks', 'pre-commit');
+    fs.writeFileSync(hookPath, '#!/usr/bin/env bash\necho "hook blocked commit" >&2\nexit 1\n', {
+      mode: 0o755,
+    });
+
+    const result = runRelease(sandbox, ['minor']);
+    expect(result.status).toBe(1);
+    expect(fs.existsSync(sandbox.buildLogPath)).toBe(true);
+    expect(fs.existsSync(sandbox.ghLogPath)).toBe(false);
+
+    const appJson = JSON.parse(fs.readFileSync(path.join(sandbox.repoDir, 'app.json'), 'utf8'));
+    const pkgJson = JSON.parse(fs.readFileSync(path.join(sandbox.repoDir, 'package.json'), 'utf8'));
+    expect(appJson.expo.version).toBe('1.0.0');
+    expect(pkgJson.version).toBe('1.0.0');
+    expect(runGit(sandbox.repoDir, ['status', '--porcelain']).trim()).toBe('');
+  });
+
+  test('prints retry command if gh release create fails after pushing', () => {
+    sandbox.cleanup();
+    sandbox = createSandbox({ ghReleaseFails: true });
+
+    const result = runRelease(sandbox, ['1.1.0']);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Release v1.1.0 was pushed to origin, but 'gh release create' failed.");
+    expect(result.stderr).toContain('build/lunari-preview.apk');
+    expect(result.stderr).toContain('gh release create "v1.1.0"');
+    expect(result.stderr).toContain('lunari.apk');
+    expect(runGit(sandbox.repoDir, ['rev-parse', 'HEAD']).trim()).toBe(
+      runGit(sandbox.repoDir, ['rev-parse', 'origin/main']).trim(),
+    );
   });
 
   test('restores app.json and package.json if the local build fails', () => {

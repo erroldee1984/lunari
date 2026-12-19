@@ -34,8 +34,16 @@ if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null 2>&1; then
   echo "Refusing to release: tag ${tag} already exists locally." >&2
   exit 1
 fi
-if [[ -n "$(git ls-remote --tags origin "refs/tags/${tag}")" ]]; then
+remote_tag="$(git ls-remote --tags origin "refs/tags/${tag}")"
+if [[ -n "$remote_tag" ]]; then
   echo "Refusing to release: tag ${tag} already exists on origin." >&2
+  exit 1
+fi
+
+# shellcheck disable=SC1091
+. ./scripts/load-android-env.sh
+if [[ -z "${GOOGLE_SERVICES_JSON:-}" ]]; then
+  echo "Refusing to release: missing Firebase config (GOOGLE_SERVICES_JSON)." >&2
   exit 1
 fi
 
@@ -49,7 +57,7 @@ cleanup() {
     rm -rf "$tmp_dir"
   fi
   if [[ "$committed" == false ]]; then
-    git checkout -- app.json package.json 2>/dev/null || true
+    git checkout HEAD -- app.json package.json 2>/dev/null || true
   fi
 }
 trap cleanup EXIT
@@ -64,20 +72,29 @@ if [[ ! -f "$apk_source" ]]; then
   exit 1
 fi
 
+tmp_dir="$(mktemp -d)"
+cp "$apk_source" "${tmp_dir}/lunari.apk"
+stable_apk_url="https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk"
+release_title="Lunari ${tag}"
+release_notes="Android APK release ${tag}. Download the latest APK at ${stable_apk_url}"
+
 git add app.json package.json
 git commit -m "Release ${tag}"
 committed=true
 
-git tag -a "$tag" -m "Lunari ${tag}"
+git tag -a "$tag" -m "$release_title"
 git push origin main "$tag"
 
-tmp_dir="$(mktemp -d)"
-cp "$apk_source" "${tmp_dir}/lunari.apk"
-stable_apk_url="https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk"
-
-gh release create "$tag" "${tmp_dir}/lunari.apk" \
-  --title "Lunari ${tag}" \
-  --notes "Android APK release ${tag}. Download the latest APK at ${stable_apk_url}"
+if ! gh release create "$tag" "${tmp_dir}/lunari.apk" \
+  --title "$release_title" \
+  --notes "$release_notes"; then
+  {
+    echo "Release ${tag} was pushed to origin, but 'gh release create' failed."
+    echo "Retry uploading the APK with:"
+    echo "  tmp_dir=\"\$(mktemp -d)\" && cp \"${apk_source}\" \"\${tmp_dir}/lunari.apk\" && gh release create \"${tag}\" \"\${tmp_dir}/lunari.apk\" --title \"${release_title}\" --notes \"${release_notes}\" && rm -rf \"\${tmp_dir}\""
+  } >&2
+  exit 1
+fi
 
 echo "Released ${tag}: ${stable_apk_url}"
 echo "No OTA update was published; the new code is already embedded in this APK."
