@@ -276,9 +276,14 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Not issues:** at 960 px "Remind me at" wraps onto two lines and the Planner's results column is narrower than the Plan card. Both read fine and predate the PR.
 - **Test household state afterwards:** unchanged. Errol Berry, Jendric Plum, both reminders at 08:00; no periods, predictions, follows or days off; Errol's phone still registered.
 
-### Issue #11: Notification actions (committed locally, not yet merged)
+### Issue #11: Notification actions (merged via PR #32)
 
-- Branch `issue-11-notification-actions`, from `main` (`340e79d`). It also has the alignment fixes the owner asked for in the same request.
+- Branch `issue-11-notification-actions`, from `main` (`340e79d`). It also has the alignment fixes the owner asked for in the same request. Merged via PR #32 (`36d0fad`) on 2026-12-19; its branches (local and remote) were deleted.
+- **no-mistakes:**
+  - Review found nothing.
+  - Test was inconclusive (nothing could be driven live). The owner approved it, to be tested on the phone after merge.
+  - Document updated `docs/reminder-push.md`.
+  - CI found that the security-invoker RPC could not call `private.current_member_id()`. The pipeline made it `security definer`, with an explicit `private.member_in_current_household` check first, and CI then passed.
 - **Buttons:** reminder pushes now carry `categoryId: periodreminder`. The app registers that category with *Started today* and *Not yet* buttons when it sets up notifications. Neither button opens the app. The prototype shows only those two buttons, so "Started on another day" lives on the member card.
 - **Started today:** Android runs a background task (`expo-task-manager`, defined in the new entry `index.ts`) that calls `log_period_start_from_reminder` with the presser's local date. The function:
   - logs an open start (the audit trigger records who pressed it; prediction triggers move the estimate, so reminders stop for everyone);
@@ -307,11 +312,11 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- #11 Notification actions is committed locally and awaits `/no-mistakes` (see above). The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- #11 Notification actions merged via PR #32 (see above). Its migration is not yet applied to production, and it has not been tested on a phone yet. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
-1. **#11 Notification actions:** run `/no-mistakes` on `issue-11-notification-actions` and merge. Then apply `20261219000000_notification_actions.sql` to production, build and install a local APK (`npm run build:android`), and test on the Galaxy A06:
+1. **#11 Notification actions (merged):** apply `20261219000000_notification_actions.sql` to production, build and install a local APK (`npm run build:android`), and test on the Galaxy A06:
    - both buttons, with Lunari open, in the background and closed;
    - a reminder tap opening the member card;
    - Started on another day.
