@@ -352,10 +352,10 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - Branch `issue-35-ota-updates`, from `main` (`548cd55`). No migration.
 - Installed `expo-updates` (`~58.0.24`), set `runtimeVersion: { policy: "fingerprint" }` and `updates.url` in `app.json`, and set `channel: "production"` on the `preview` profile in `eas.json`.
 - Added `fingerprint.config.js` to include `ExpoConfigExtraSection` alongside the default balanced skips so `extra.builtAt` from `app.config.js` does not change the runtime fingerprint between builds and OTA updates (verified deterministic hash with `@expo/fingerprint`).
-- Added `scripts/require-clean-main.sh`, `scripts/load-android-env.sh` (shared by `build-android.sh` and `ota-update.sh` so both export the same `.env` and `GOOGLE_SERVICES_JSON` for identical fingerprints), `scripts/ota-update.sh` (`npm run update -- "message"`), and `scripts/ota-rollback.sh` (`npm run update:rollback`). Both target Android only and refuse to run off a clean, up-to-date `main`.
-- Updated `src/updates/version-footer.tsx`: web renders the static version/build-date footer without touching `expo-updates`; native reads `Updates.useUpdates()`, shows `currentlyRunning.createdAt` on OTA launches (falling back to `extra.builtAt` on embedded launches), and renders a berry *Update ready · Restart* button when `isUpdatePending` is true that calls `Updates.reloadAsync()`.
+- Added `scripts/require-clean-main.sh`, `scripts/load-android-env.sh` (shared by `build-android.sh` and `ota-update.sh` so both export the same `.env` and `GOOGLE_SERVICES_JSON` for identical fingerprints), `scripts/ota-update.sh` (`npm run update -- "message"`), and `scripts/ota-rollback.sh` (`npm run update:rollback`). Both target Android only and refuse to run off a clean, up-to-date `main`; `ota-update.sh` publishes to `production` and fails closed when `GOOGLE_SERVICES_JSON` is missing, while `ota-rollback.sh` passes `--platform android` only (interactive branch selection or `[GROUPID]`).
+- Updated `src/updates/version-footer.tsx`: web renders the static version/build-date footer without touching `expo-updates`; native reads `Updates.useUpdates()`, shows `currentlyRunning.createdAt` on OTA launches (falling back to `extra.builtAt` on embedded launches), and renders a berry *Update ready · Restart* button when `isUpdatePending` is true that calls `Updates.reloadAsync()` (ref-guarded against double taps, with matching `Restarting…` label and accessibility label).
 - Updated `CLAUDE.md` to mark local Android builds as permanent and document the OTA scripts and the migrations-first, backward-compatible rule.
-- Tests: `__tests__/version-footer-test.tsx` (embedded, OTA, pending/restart, and web isolation states) and `__tests__/ota-scripts-test.js` (all refusal paths and happy paths). `npm run check` passes (27 suites / 227 tests) and `npx expo export --platform web` builds.
+- Tests: `__tests__/version-footer-test.tsx` (embedded, OTA, pending/restart, rapid-tap/error-recovery, and web isolation states) and `__tests__/ota-scripts-test.js` (all refusal paths, missing `GOOGLE_SERVICES_JSON`, and happy paths). `npm run check` passed on `3eadd07` (27 suites / 227 tests) and `npx expo export --platform web` built; `8abf0d1` added 2 regression tests.
 - **Pending phone verification:** build a local APK after merge, confirm it picks up the `production` channel (fallback: `updates.requestHeaders["expo-channel-name"]` in `app.json`), publish a test OTA update via `npm run update`, and verify it applies via *Restart* (or next cold start).
 
 ## In Progress
@@ -366,7 +366,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 ## Next Steps
 
 1. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
-2. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
+2. Keep Android builds local permanently (`npm run build:android`). Never run cloud Expo builds (`eas build` without `--local`).
 
 ## Key Decisions
 
@@ -391,7 +391,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Member colours:** eight brand-compatible colours (Berry, Plum, Lavender, Teal, Coral, Gold, Sky, Sage); unique within a household; a member colour is consistent across devices. Anyone in the household can change anyone's colour, from Settings › Members & colours or by tapping a member's ring on Home. Other devices see a change after a refresh (Settings › Refresh).
 - **Authentication:** Google sign-in plus a six-character household invite code/link.
 - **Platforms:** family uses Android; web is also required. No iOS target was specified; initial Android distribution was by APK.
-- **Build quota:** local EAS builds for development to conserve 15 monthly cloud builds; reconsider cloud builds only near launch with owner approval.
+- **Build quota:** local EAS builds are permanent (`npm run build:android`, never cloud builds); JS/asset updates ship via EAS Update (`npm run update`).
 - **Development workflow:** feature branches, `npm run check`, `/no-mistakes`; never auto-push or auto-open PRs. Never hand-edit generated `android/` or `ios/` directories; use Expo config/config plugins.
 
 ## Rejected Approaches
@@ -402,7 +402,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Automatic activity suggestions:** rejected; only show suggestions when the user asks.
 - **All-or-nothing vacation result:** rejected; rank date windows and identify who has a conflict.
 - **Separate desktop web ticket/codebase:** rejected; same Expo app, responsive shell and desktop acceptance criteria for every feature.
-- **Expo cloud builds during development:** deferred to conserve the 15 monthly free builds; use local builds until near launch.
+- **Expo cloud builds:** not used; Android builds stay local permanently.
 - **`/tmp` as the local EAS build work directory:** failed because WSL's `/tmp` is a 4.4 GB RAM disk and Gradle ran out of space. The build script now uses `~/.cache/lunari-eas-build` on the home disk.
 - **Automatic feature-branch push/PR:** explicitly disallowed by the owner unless they ask at that time.
 

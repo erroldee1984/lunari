@@ -1,3 +1,4 @@
+/* global __dirname, afterEach, beforeEach, describe, expect, test */
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
