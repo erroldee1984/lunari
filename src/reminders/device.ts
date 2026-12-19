@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import type { DevicePushToken } from 'expo-notifications';
@@ -5,6 +6,7 @@ import { Platform } from 'react-native';
 
 import { getDeviceTimezone } from '@/household/api';
 import { getSupabase } from '@/lib/supabase';
+import { loadNotifications } from '@/reminders/load-notifications';
 import { registerReminderCategory, REMINDER_ACTION_TASK } from '@/reminders/notification-actions';
 
 const INSTALLATION_KEY = 'lunari.reminder-installation-id';
@@ -22,8 +24,7 @@ function serialize<T>(run: () => Promise<T>): Promise<T> {
 }
 
 async function readInstallationId() {
-  const { default: storage } = await import('@react-native-async-storage/async-storage');
-  return storage.getItem(INSTALLATION_KEY);
+  return AsyncStorage.getItem(INSTALLATION_KEY);
 }
 
 function getInstallationId(): Promise<string> {
@@ -32,9 +33,8 @@ function getInstallationId(): Promise<string> {
     if (existing) return existing;
 
     const { randomUUID } = await import('expo-crypto');
-    const { default: storage } = await import('@react-native-async-storage/async-storage');
     const id = randomUUID();
-    await storage.setItem(INSTALLATION_KEY, id);
+    await AsyncStorage.setItem(INSTALLATION_KEY, id);
     return id;
   })().catch((error) => {
     creatingInstallationId = undefined;
@@ -72,7 +72,7 @@ export async function signOutWithReminderCleanup(client: SupabaseClient) {
 }
 
 async function prepareNotifications() {
-  const notifications = await import('expo-notifications');
+  const notifications = await loadNotifications();
   await notifications.setNotificationChannelAsync(CHANNEL, {
     name: 'Period reminders',
     importance: notifications.AndroidImportance.HIGH,
@@ -93,7 +93,7 @@ async function prepareNotifications() {
 
 /** Whether this phone already allows Lunari notifications, without prompting. */
 export async function getReminderPermission(): Promise<boolean> {
-  const notifications = await import('expo-notifications');
+  const notifications = await loadNotifications();
   return (await notifications.getPermissionsAsync()).granted;
 }
 

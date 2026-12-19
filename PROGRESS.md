@@ -328,9 +328,11 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - Migration `20261219010000_reminder_silent_push.sql` sends reminders as silent data pushes, with the text in `data.reminderTitle` and `data.reminderBody`.
   - The background task shows the reminder as a local notification with the `periodreminder` category, identified as `reminder-<reminderId>`.
   - The in-app notification handler hides the empty silent push.
-  - New tests cover reading the push, showing it with the category, and the handler.
+  - Device setup still tolerates a category registration failure (retrying on the next sync), but now fails if registering the background task fails so reminders are not silently dropped.
+  - New tests cover reading the push, showing it with the category, the handler, and task registration failure during device setup.
   - Phones need the matching build: an older build receives the push but shows nothing.
-- **Still to test after the fix:** buttons on reminders with Lunari closed, in the background and open (Started today and Not yet), and the Settings alignment on web.
+- **Verified on the Galaxy A06 (APK from this branch):** reminder with buttons while killed; *Not yet* while killed (dismissed, app stays closed, nothing logged); app open shows one notification with buttons and no blank one; *Started today* logs one period.
+- **Still to test after the fix:** a real cron reminder after applying `20261219010000_reminder_silent_push.sql`, buttons while Lunari is in the background, and the Settings alignment on web.
 - **Test data in production:** Errol's Nov 26–30 test period and his reminder time of 11:28 are still set. Today's `reminder_log` rows were cleared once, to allow resends. Before finishing: delete the test period, set the reminder time back to 08:00 and clear the test reminder logs.
 
 ## In Progress

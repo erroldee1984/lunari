@@ -33,15 +33,17 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 jest.mock('expo-crypto', () => ({
   randomUUID: () => 'device-generated',
 }));
-jest.mock('expo-notifications', () => ({
-  AndroidImportance: { HIGH: 4 },
-  AndroidNotificationVisibility: { PRIVATE: 0 },
-  setNotificationChannelAsync: (...args: unknown[]) => mockSetNotificationChannelAsync(...args),
-  setNotificationCategoryAsync: (...args: unknown[]) => mockSetNotificationCategoryAsync(...args),
-  registerTaskAsync: (...args: unknown[]) => mockRegisterTaskAsync(...args),
-  getPermissionsAsync: () => mockGetPermissionsAsync(),
-  requestPermissionsAsync: () => mockRequestPermissionsAsync(),
-  getExpoPushTokenAsync: (...args: unknown[]) => mockGetExpoPushTokenAsync(...args),
+jest.mock('@/reminders/load-notifications', () => ({
+  loadNotifications: async () => ({
+    AndroidImportance: { HIGH: 4 },
+    AndroidNotificationVisibility: { PRIVATE: 0 },
+    setNotificationChannelAsync: (...args: unknown[]) => mockSetNotificationChannelAsync(...args),
+    setNotificationCategoryAsync: (...args: unknown[]) => mockSetNotificationCategoryAsync(...args),
+    registerTaskAsync: (...args: unknown[]) => mockRegisterTaskAsync(...args),
+    getPermissionsAsync: () => mockGetPermissionsAsync(),
+    requestPermissionsAsync: () => mockRequestPermissionsAsync(),
+    getExpoPushTokenAsync: (...args: unknown[]) => mockGetExpoPushTokenAsync(...args),
+  }),
 }));
 
 beforeEach(() => {
