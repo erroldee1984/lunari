@@ -324,7 +324,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - The 11:44 reminder arrived while Lunari was closed and had **no buttons**. It carried the tag `FCM-Notification`: Android shows a push with a title itself while the app is in the background or closed, so the category is never applied. The 11:29 reminder only had buttons because Lunari was running.
   - Two test pushes confirmed it. A title in `data` plus top-level `channelId` / `categoryId` was still shown by Android, with an empty title.
   - A silent push (`data` and `contentAvailable` only) woke the background task with Lunari closed (`TaskService: Finished task 'lunari-reminder-actions'`), with the Expo data in `data.dataString`.
-- **Fix:** on branch `reminder-silent-push`, committed locally and not yet merged.
+- **Fix:** merged via PR #33 (`7a11cc8`); branch `reminder-silent-push` deleted (local and remote).
   - Migration `20261219010000_reminder_silent_push.sql` sends reminders as silent data pushes, with the text in `data.reminderTitle` and `data.reminderBody`.
   - The background task shows the reminder as a local notification with the `periodreminder` category, identified as `reminder-<reminderId>`.
   - The in-app notification handler hides the empty silent push.
@@ -332,16 +332,19 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - New tests cover reading the push, showing it with the category, the handler, and task registration failure during device setup.
   - Phones need the matching build: an older build receives the push but shows nothing.
 - **Verified on the Galaxy A06 (APK from this branch):** reminder with buttons while killed; *Not yet* while killed (dismissed, app stays closed, nothing logged); app open shows one notification with buttons and no blank one; *Started today* logs one period.
-- **Still to test after the fix:** a real cron reminder after applying `20261219010000_reminder_silent_push.sql`, buttons while Lunari is in the background, and the Settings alignment on web.
-- **Test data in production:** Errol's Nov 26–30 test period and his reminder time of 11:28 are still set. Today's `reminder_log` rows were cleared once, to allow resends. Before finishing: delete the test period, set the reminder time back to 08:00 and clear the test reminder logs.
+- **After merge (2026-12-19):** `20261219010000_reminder_silent_push.sql` was applied to production; `private.send_reminder_batch` was checked live to send `contentAvailable` pushes. A fresh APK from `main` was installed.
+  - **Real cron reminder while Lunari was closed:** passed. The 13:44 run sent a silent push (Expo receipt `ok`); the background task showed "Lunari reminder" with *Started today* and *Not yet* (`reminder-<id>`, `actions=2`). *Not yet* dismissed it, Lunari stayed closed and nothing was logged.
+  - **Testing note:** `adb shell am force-stop` puts the app in Android's stopped state, and FCM delivers nothing to it until it is opened again (the 13:29 push arrived only when Lunari was next launched). Close Lunari by swiping it from Recents or with `adb shell am kill` when testing closed-app delivery.
+- **Production test data cleaned up:** Errol's test periods deleted (no periods or active predictions remain), his reminder time set back to 08:00, and the 2026-12-19 `reminder_log` rows cleared.
+- **Still untested:** button presses while Lunari is in the background but still running, and the Settings alignment on web.
 
 ## In Progress
 
-- #11 Notification actions merged via PR #32 (see above). Its migration is applied. The phone test found the buttons missing while Lunari is closed; the fix is on `reminder-silent-push` (see above). The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- #11 Notification actions merged via PR #32 and its silent-push fix via PR #33 (see above). Both migrations are applied, and a real cron reminder showed its buttons with Lunari closed. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
-1. **#11 Notification actions (silent-push fix):** after merge, apply `20261219010000_reminder_silent_push.sql` to production (`npx supabase db push --remote`), then check that a real cron reminder arrives with buttons while Lunari is closed. Also check the Settings alignment on web.
+1. Check the Settings alignment from PR #32 on web, and optionally a reminder button press while Lunari is in the background but still running.
 2. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
 3. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
@@ -385,7 +388,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Known Issues
 
-- Reminders (#10), day logs (#12) and data rights (#13) are deployed. They passed the Android smoke test on 2026-12-18 and the web smoke test on 2026-12-19. The web test found seven minor issues, listed in its section; all were fixed via PR #31 and re-checked on web. Notification actions (#11) remain outstanding.
+- Reminders (#10), day logs (#12) and data rights (#13) are deployed. They passed the Android smoke test on 2026-12-18 and the web smoke test on 2026-12-19. The web test found seven minor issues, listed in its section; all were fixed via PR #31 and re-checked on web. Notification actions (#11) are deployed and passed on the Android phone on 2026-12-19, including a real reminder with Lunari closed.
 - Google OAuth and the household/members migration for Issue #2 have been live-tested on web with two accounts; Android `lunari://auth/callback` and `lunari://join/<CODE>` deep-link behaviour is covered by unit tests and awaits optional local-APK device smoke testing.
 - Production push delivery was verified on a real Android phone on 2026-12-18. AI prediction is still pending.
 - Supabase Free does not provide user-restorable backups and can pause an inactive project after about a week. The weekly backup workflow runs in the owner's private repository. The public source repository holds only the template and documentation.
