@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 
 import { getDeviceTimezone } from '@/household/api';
 import { getSupabase } from '@/lib/supabase';
+import { registerReminderCategory, REMINDER_ACTION_TASK } from '@/reminders/notification-actions';
 
 const INSTALLATION_KEY = 'lunari.reminder-installation-id';
 const CHANNEL = 'lunari-reminders';
@@ -77,6 +78,14 @@ async function prepareNotifications() {
     importance: notifications.AndroidImportance.HIGH,
     lockscreenVisibility: notifications.AndroidNotificationVisibility.PRIVATE,
   });
+  // Android keeps both between launches; registering again is harmless. A
+  // failure here only loses the buttons, so it must not stop registration.
+  try {
+    await registerReminderCategory(notifications);
+    await notifications.registerTaskAsync(REMINDER_ACTION_TASK);
+  } catch {
+    // Reminders still arrive; the next sync tries again.
+  }
   return notifications;
 }
 

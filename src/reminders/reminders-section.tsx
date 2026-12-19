@@ -3,7 +3,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { BrandSwitch } from '@/components/brand-switch';
-import { TimeField } from '@/components/time-field';
+import { CONTROL_HEIGHT, TimeField } from '@/components/time-field';
 import type { Member } from '@/household/types';
 import { getSupabase } from '@/lib/supabase';
 import { getReminderFollows, setReminderFollow, setReminderTime } from '@/reminders/api';
@@ -75,7 +75,10 @@ export function RemindersSection({ member }: { member: Member }) {
       <Text accessibilityRole="header" style={styles.title}>Reminders</Text>
       <View style={styles.card}>
         <View style={styles.row}>
-          <Text style={styles.label}>Remind me at</Text>
+          <View style={styles.rowText}>
+            <Text style={styles.label}>Remind me at</Text>
+            <Text style={styles.sub}>Time zone: {member.timezone.replaceAll('_', ' ')}</Text>
+          </View>
           <View style={styles.timeControls}>
             <TimeField
               accessibilityLabel="Reminder time (24-hour)"
@@ -89,12 +92,11 @@ export function RemindersSection({ member }: { member: Member }) {
           </View>
         </View>
         {savedMessage ? (
-          <Text accessibilityLiveRegion="polite" style={styles.saved}>{savedMessage}</Text>
+          <Text accessibilityLiveRegion="polite" style={[styles.note, styles.saved]}>{savedMessage}</Text>
         ) : null}
-        <Text style={styles.hint}>Time zone: {member.timezone.replaceAll('_', ' ')}</Text>
         <View style={styles.row}>
           <Text style={styles.label}>My own period</Text>
-          <Text style={styles.hint}>Always on</Text>
+          <Text style={styles.value}>Always on</Text>
         </View>
         {members.filter((item) => item.id !== member.id).map((item) => (
           <View style={styles.row} key={item.id}>
@@ -107,32 +109,68 @@ export function RemindersSection({ member }: { member: Member }) {
             />
           </View>
         ))}
-        {loadError ? (
-          <Pressable accessibilityRole="button" onPress={() => {
-            setLoadError(false);
-            setLoadAttempt((current) => current + 1);
-          }}>
-            <Text accessibilityRole="alert" style={styles.error}>Could not load follows. Try again.</Text>
-          </Pressable>
-        ) : null}
-        {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-        <Text style={styles.hint}>Starts 3 days before the estimate and repeats daily until anyone logs the start.</Text>
-        {Platform.OS === 'web' ? <Text style={styles.hint}>Push reminders are sent to your Android devices.</Text> : <NotificationSetup />}
+        <View style={styles.footer}>
+          {loadError ? (
+            <Pressable accessibilityRole="button" onPress={() => {
+              setLoadError(false);
+              setLoadAttempt((current) => current + 1);
+            }}>
+              <Text accessibilityRole="alert" style={styles.error}>Could not load follows. Try again.</Text>
+            </Pressable>
+          ) : null}
+          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+          <Text style={styles.hint}>Starts 3 days before the estimate and repeats daily until anyone logs the start.</Text>
+          {Platform.OS === 'web' ? <Text style={styles.hint}>Push reminders are sent to your Android devices.</Text> : <NotificationSetup />}
+        </View>
       </View>
     </View>
   );
 }
 
+// Card and rows match the other Settings cards (settings.tsx setRow): label on
+// the left, control on the right, each centred in an evenly padded row.
 const styles = StyleSheet.create({
   section: { gap: 8 },
   title: { fontFamily: fonts.display.extraBold, fontSize: 16, color: colors.mutedPlum },
-  card: { backgroundColor: colors.white, borderRadius: radius.md, borderColor: colors.line, borderWidth: 1, padding: 12, gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 38, borderBottomWidth: 1, borderColor: colors.line },
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: radius.md,
+    borderColor: colors.line,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    shadowColor: colors.berry,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderColor: colors.line,
+  },
+  rowText: { flexShrink: 1 },
   label: { flexShrink: 1, fontFamily: fonts.body.regular, fontSize: 13, color: colors.mutedPlum },
+  sub: { fontFamily: fonts.body.regular, fontSize: 11, color: colors.plumSoft, marginTop: 2 },
+  value: { fontFamily: fonts.body.regular, fontSize: 12, color: colors.plumSoft },
+  footer: { gap: 8, paddingTop: 10, paddingBottom: 6 },
   hint: { fontFamily: fonts.body.regular, fontSize: 11, lineHeight: 16, color: colors.plumSoft },
+  note: { paddingVertical: 8, borderBottomWidth: 1, borderColor: colors.line },
   saved: { fontFamily: fonts.body.semiBold, fontSize: 12, lineHeight: 16, color: colors.good },
   timeControls: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  button: { backgroundColor: colors.blush, borderRadius: radius.pill, paddingVertical: 6, paddingHorizontal: 10 },
+  // Same height as the time dropdowns beside it.
+  button: {
+    height: CONTROL_HEIGHT,
+    justifyContent: 'center',
+    backgroundColor: colors.blush,
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+  },
   buttonText: { fontFamily: fonts.body.semiBold, fontSize: 12, color: colors.berry },
   error: { fontFamily: fonts.body.regular, fontSize: 12, color: colors.error },
 });

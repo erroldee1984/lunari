@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps, ReactNode } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import type { ComponentProps, ReactNode, Ref } from 'react';
+import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandSymbol } from '@/components/brand-logo';
@@ -12,16 +12,19 @@ type ScreenProps = {
   subtitle?: string;
   /** Shown at the right of the title, such as Home's signed-in avatar. */
   accessory?: ReactNode;
+  /** For screens that scroll to a part of themselves, such as Home to a member card. */
+  scrollRef?: Ref<ScrollViewInstance>;
   children?: ReactNode;
 };
 
 /** Page frame shared by every screen: brand header, title and scrollable body. */
-export function Screen({ title, subtitle, accessory, children }: ScreenProps) {
+export function Screen({ title, subtitle, accessory, scrollRef, children }: ScreenProps) {
   const layout = useShellLayout();
   const insets = useSafeAreaInsets();
   const desktop = layout === 'desktop';
   return (
     <ScrollView
+      ref={scrollRef}
       style={styles.root}
       contentContainerStyle={[
         styles.content,

@@ -276,13 +276,46 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Not issues:** at 960 px "Remind me at" wraps onto two lines and the Planner's results column is narrower than the Plan card. Both read fine and predate the PR.
 - **Test household state afterwards:** unchanged. Errol Berry, Jendric Plum, both reminders at 08:00; no periods, predictions, follows or days off; Errol's phone still registered.
 
+### Issue #11: Notification actions (committed locally, not yet merged)
+
+- Branch `issue-11-notification-actions`, from `main` (`340e79d`). It also has the alignment fixes the owner asked for in the same request.
+- **Buttons:** reminder pushes now carry `categoryId: periodreminder`. The app registers that category with *Started today* and *Not yet* buttons when it sets up notifications. Neither button opens the app. The prototype shows only those two buttons, so "Started on another day" lives on the member card.
+- **Started today:** Android runs a background task (`expo-task-manager`, defined in the new entry `index.ts`) that calls `log_period_start_from_reminder` with the presser's local date. The function:
+  - logs an open start (the audit trigger records who pressed it; prediction triggers move the estimate, so reminders stop for everyone);
+  - returns the start that was already logged when a start exists from 10 days before to 1 day after, so a second recipient or a repeat press creates no duplicate.
+  The task then dismisses the reminder and posts "Period start logged" (or "Already logged"). If the call fails, the reminder stays and "Could not log the start" asks to try again.
+- **Not yet:** dismisses the reminder. The next day's reminder still comes (one per recipient per day, as before).
+- **In the app:** a press while Lunari is open is answered by a response listener, which also refreshes periods and predictions.
+  - The listener never answers a press that Android replays when Lunari starts. The background task already handled it, and a failed one would otherwise log a start dated the launch day.
+  - A failed Started today can be pressed again.
+  - Each tap on a confirmation opens Home.
+- **Tapping a reminder** (or the confirmation) opens Home on that member's card (`/?member=<id>`): it scrolls to the card and outlines it in Berry for 6 seconds.
+- **Started on another day:** member cards in the reminder window show this link next to *Log start*. It opens the log form for that member with yesterday as the start date.
+- **Alignment:** in Settings, the Reminders and Your data cards now use the same card and row pattern as the other Settings cards:
+  - card padding 14 / 6 with the same shadow;
+  - rows padded 10 px top and bottom, controls centred;
+  - Reminders shows the time zone under "Remind me at";
+  - the 24-hour dropdowns, the Android time field and Save time all share one 32 px height.
+  A style review of the other screens found no other misaligned rows. This was checked in code, not in a browser.
+- **Review fixes:** `/code-review` found these, and they are fixed:
+  - replay, retry and repeat-tap handling in the listener;
+  - a failure to set up the buttons no longer blocks device registration;
+  - the card outline now ends on a timer instead of changing the route.
+  The 10-day "already logged" window stays: cycles are at least 18 days, and any logged start moves the prediction on.
+- **Migration:** `20261219000000_notification_actions.sql`, with tests in `supabase/tests/notification_actions.sql` (run in CI). **Not applied to production yet.** Apply it after the merge, together with a new local APK (`expo-task-manager` is a new native module).
+- **Checks:** `npm run check` passed (22 suites / 191 tests). Web and Android bundles export from `index.ts`. New tests cover parsing, the buttons, the answers and confirmations, the in-app listener (tap, launch tap once, foreground press, replayed press, background press), the member card link and the card outline.
+
 ## In Progress
 
-- Nothing is in progress. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. Pending: notification actions (#11). The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
+- #11 Notification actions is committed locally and awaits `/no-mistakes` (see above). The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
-1. **#11 Notification actions** ("Started today" / "Not yet") is the last feature ticket and is unblocked. Test it on the Galaxy A06 with this Firebase setup.
+1. **#11 Notification actions:** run `/no-mistakes` on `issue-11-notification-actions` and merge. Then apply `20261219000000_notification_actions.sql` to production, build and install a local APK (`npm run build:android`), and test on the Galaxy A06:
+   - both buttons, with Lunari open, in the background and closed;
+   - a reminder tap opening the member card;
+   - Started on another day.
+   Also check the Settings alignment on web.
 2. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
 3. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 

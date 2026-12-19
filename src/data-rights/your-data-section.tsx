@@ -82,46 +82,48 @@ export function YourDataSection() {
       <View style={styles.card}>
         <View style={styles.statusRow}>
           <Text style={styles.body}>Weekly backup</Text>
-          <Text style={styles.body}>{backupLabel}</Text>
+          <Text style={styles.value}>{backupLabel}</Text>
         </View>
-        {latestFailed || status?.overdue ? (
-          <Text accessibilityRole="alert" style={[styles.body, styles.error]}>
-            {latestFailed ? 'The latest backup failed.' : 'The weekly backup is overdue.'}
-          </Text>
-        ) : null}
-        {confirming ? (
-          <>
-            <Text accessibilityRole="alert" style={styles.body}>
-              Delete your periods, flow, symptoms, notes, and predictions from Lunari? This can’t be undone.
-              Existing private backups may still contain this data until they expire.
+        <View style={styles.content}>
+          {latestFailed || status?.overdue ? (
+            <Text accessibilityRole="alert" style={[styles.body, styles.error]}>
+              {latestFailed ? 'The latest backup failed.' : 'The weekly backup is overdue.'}
             </Text>
+          ) : null}
+          {confirming ? (
+            <>
+              <Text accessibilityRole="alert" style={styles.body}>
+                Delete your periods, flow, symptoms, notes, and predictions from Lunari? This can’t be undone.
+                Existing private backups may still contain this data until they expire.
+              </Text>
+              <View style={styles.actions}>
+                <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => setConfirming(false)} style={styles.button}>
+                  <Text style={styles.buttonText}>Cancel</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => run('delete')} style={[styles.button, styles.softButton]}>
+                  <Text style={[styles.buttonText, styles.error]}>{busy === 'delete' ? 'Deleting…' : 'Confirm deletion'}</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
             <View style={styles.actions}>
-              <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => setConfirming(false)} style={styles.button}>
-                <Text style={styles.buttonText}>Cancel</Text>
+              <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => run('export')} style={styles.button}>
+                <Text style={styles.buttonText}>{busy === 'export' ? 'Exporting…' : 'Export my data (CSV)'}</Text>
               </Pressable>
-              <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => run('delete')} style={[styles.button, styles.softButton]}>
-                <Text style={[styles.buttonText, styles.error]}>{busy === 'delete' ? 'Deleting…' : 'Confirm deletion'}</Text>
+              <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => {
+                setFeedback(undefined);
+                setConfirming(true);
+              }} style={[styles.button, styles.softButton]}>
+                <Text style={styles.buttonText}>Delete my data</Text>
               </Pressable>
             </View>
-          </>
-        ) : (
-          <View style={styles.actions}>
-            <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => run('export')} style={styles.button}>
-              <Text style={styles.buttonText}>{busy === 'export' ? 'Exporting…' : 'Export my data (CSV)'}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="button" disabled={busy !== null} onPress={() => {
-              setFeedback(undefined);
-              setConfirming(true);
-            }} style={[styles.button, styles.softButton]}>
-              <Text style={styles.buttonText}>Delete my data</Text>
-            </Pressable>
-          </View>
-        )}
-        {feedback ? (
-          <Text accessibilityRole={feedback.error ? 'alert' : undefined} accessibilityLiveRegion="polite" style={[styles.body, feedback.error && styles.error]}>
-            {feedback.text}
-          </Text>
-        ) : null}
+          )}
+          {feedback ? (
+            <Text accessibilityRole={feedback.error ? 'alert' : undefined} accessibilityLiveRegion="polite" style={[styles.body, feedback.error && styles.error]}>
+              {feedback.text}
+            </Text>
+          ) : null}
+        </View>
       </View>
     </View>
   );
@@ -130,8 +132,32 @@ export function YourDataSection() {
 const styles = StyleSheet.create({
   section: { gap: 8 },
   title: { fontFamily: fonts.display.extraBold, fontSize: 16, color: colors.mutedPlum },
-  card: { gap: 10, padding: 12, borderRadius: radius.md, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
-  statusRow: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, paddingBottom: 8, borderBottomWidth: 1, borderColor: colors.line },
+  // Card and row match the other Settings cards (settings.tsx setRow).
+  card: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+    shadowColor: colors.berry,
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderColor: colors.line,
+  },
+  value: { fontFamily: fonts.body.regular, fontSize: 12, color: colors.plumSoft },
+  content: { gap: 10, paddingTop: 10, paddingBottom: 6 },
   body: { fontFamily: fonts.body.regular, fontSize: 12, lineHeight: 18, color: colors.mutedPlum },
   error: { color: colors.error },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

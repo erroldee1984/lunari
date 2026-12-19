@@ -312,6 +312,29 @@ describe('Home member cards and Settings cycle lengths', () => {
     expect(screen.getByRole('radio', { name: 'Dani' }).props.accessibilityState?.checked).toBe(true);
   });
 
+  test('offers Started on another day while reminders are active, opening the log form on yesterday', async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/' });
+
+    expect(await screen.findByTestId('member-cards-phone')).toBeTruthy();
+    // Only Dani is in her reminder window.
+    expect(screen.queryByRole('button', { name: 'Started on another day for Lyn' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Started on another day for Dani' }));
+
+    expect(await screen.findByRole('header', { name: 'Log a period' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Dani' }).props.accessibilityState?.checked).toBe(true);
+    expect(screen.getByLabelText('Start date').props.value).toBe('2026-12-04');
+  });
+
+  test("outlines the member card a tapped reminder opens", async () => {
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    await renderRouter(APP, { initialUrl: '/?member=m-dani' });
+
+    expect(await screen.findByTestId('member-cards-phone')).toBeTruthy();
+    expect(screen.getByTestId('member-card-m-dani').props.accessibilityState).toEqual({ selected: true });
+    expect(screen.getByTestId('member-card-m-lyn').props.accessibilityState).toEqual({ selected: false });
+  });
+
   test('uses the 4-column desktop container on wide screens', async () => {
     jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
     await renderRouter(APP, { initialUrl: '/' });
