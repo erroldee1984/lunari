@@ -346,11 +346,33 @@ describe('app version formatting and reading', () => {
     await renderSettings();
 
     const restartButton = screen.getByRole('button', { name: 'Update ready · Restart' });
+    // RNTL v14 wraps every fireEvent.press in async act(), so calling two in
+    // Promise.all overlaps React 19 act() scopes. Invoke the Pressable's own
+    // onPress handler twice synchronously inside one act() to hit the pre-rerender race.
+    let fiber = (
+      restartButton as unknown as {
+        unstable_fiber?: {
+          memoizedProps?: { onPress?: () => unknown };
+          return?: unknown;
+        } | null;
+      }
+    ).unstable_fiber;
+    let onPress: (() => unknown) | undefined;
+    while (fiber) {
+      if (typeof fiber.memoizedProps?.onPress === 'function') {
+        onPress = fiber.memoizedProps.onPress;
+        break;
+      }
+      fiber = fiber.return as typeof fiber;
+    }
+    expect(onPress).toBeDefined();
+    if (!onPress) {
+      throw new Error('Expected Pressable onPress handler');
+    }
+
     await act(async () => {
-      await Promise.all([
-        fireEvent.press(restartButton),
-        fireEvent.press(restartButton),
-      ]);
+      onPress();
+      onPress();
     });
 
     expect(mockReloadAsync).toHaveBeenCalledTimes(1);
