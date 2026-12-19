@@ -338,9 +338,10 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - **Production test data cleaned up:** Errol's test periods deleted (no periods or active predictions remain), his reminder time set back to 08:00, and the 2026-12-19 `reminder_log` rows cleared.
 - **Owner checks (2026-12-19):** a reminder button press while Lunari was in the background but still running, and the Settings alignment from PR #32 on web, both passed.
 
-### Issue #34: Version footer at the bottom of Settings (committed locally, not yet merged)
+### Issue #34: Version footer at the bottom of Settings (merged via PR #38)
 
-- Branch `issue-34-version-footer`, from `main` (`57fe2f3`). No migration.
+- Merged via PR #38 (`ff583a3`) on 2026-12-19; issue #34 closed; branch `issue-34-version-footer` deleted (local and remote). No migration.
+- **no-mistakes:** passed cleanly with no test exception (`58e5f3c` added the `Your data` presence guard to the desktop web placement test).
 - Added `expo-application` (`~58.1.2`) so Android reads the installed APK's `nativeApplicationVersion` while web reads `Constants.expoConfig?.version`.
 - `app.config.js` stamps `extra.builtAt` (`new Date().toISOString()`) when the APK or web bundle is built. *(Note for #35: `@expo/fingerprint`'s default `balanced` preset does not skip `extra`, so when `runtimeVersion: { policy: 'fingerprint' }` is enabled, check whether `extra.builtAt` needs `SourceSkips.ExpoConfigExtraSection` in `fingerprint.config.js` to keep fingerprints stable across `eas update` runs.)*
 - `src/updates/app-version.ts` + `src/updates/version-footer.tsx`: quiet centred footer (`Lunari 1.0.0 · Updated Dec 19, 2026`) rendered at the very bottom of `src/app/(tabs)/settings.tsx` below *Your data* on both phone and desktop web, using only theme tokens (`colors.plumSoft`, `fonts.body.regular`, `spacing.xs`/`spacing.sm`), with vertical spacing ready for the second-line action link in #35/#37.
@@ -348,7 +349,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- Issue #34 (Version footer at the bottom of Settings) is complete on local branch `issue-34-version-footer` (not pushed; awaiting the owner's `/no-mistakes` run). Next unblocked after #34 merges: #35 (OTA updates through EAS Update).
+- No feature branch is currently active. Issue #34 merged via PR #38 (`ff583a3`), unblocking **#35 (OTA updates through EAS Update)**. Remaining OTA/release tickets: #35, #36 (APK releases on GitHub), #37 (New-APK notice in the Settings footer).
 - #11 Notification actions merged via PR #32 and its silent-push fix via PR #33 (see above). Both migrations are applied, and a real cron reminder showed its buttons with Lunari closed. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
