@@ -1,9 +1,15 @@
 import * as Updates from 'expo-updates';
 import { useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, fonts, spacing } from '@/theme/tokens';
-import { formatVersionLine, readAppVersionInfo } from '@/updates/app-version';
+import { STABLE_APK_DOWNLOAD_URL } from '@/updates/apk-release-check';
+import {
+  formatVersionLine,
+  readAppVersionInfo,
+  readInstalledApkVersion,
+} from '@/updates/app-version';
+import { useNewApkNotice } from '@/updates/use-new-apk-notice';
 
 export function VersionFooter() {
   if (Platform.OS === 'web') {
@@ -18,6 +24,7 @@ function NativeVersionFooter() {
   const restartingRef = useRef(false);
 
   const baseInfo = readAppVersionInfo();
+  const newerApkVersion = useNewApkNotice(readInstalledApkVersion());
   const updatedAt =
     !currentlyRunning.isEmbeddedLaunch && currentlyRunning.createdAt != null
       ? currentlyRunning.createdAt
@@ -36,12 +43,18 @@ function NativeVersionFooter() {
     }
   };
 
+  const handleDownloadApk = () => {
+    void Linking.openURL(STABLE_APK_DOWNLOAD_URL).catch(() => {});
+  };
+
   return (
     <VersionFooterView
       line={line}
       updatePending={isUpdatePending}
       restarting={restarting}
       onRestart={handleRestart}
+      newerApkVersion={newerApkVersion}
+      onDownloadApk={handleDownloadApk}
     />
   );
 }
@@ -51,13 +64,20 @@ function VersionFooterView({
   updatePending = false,
   restarting = false,
   onRestart,
+  newerApkVersion = null,
+  onDownloadApk,
 }: {
   line: string;
   updatePending?: boolean;
   restarting?: boolean;
   onRestart?: () => void;
+  newerApkVersion?: string | null;
+  onDownloadApk?: () => void;
 }) {
-  const actionLabel = restarting ? 'Restarting…' : 'Update ready · Restart';
+  const restartLabel = restarting ? 'Restarting…' : 'Update ready · Restart';
+  const downloadLabel = newerApkVersion
+    ? `New version ${newerApkVersion} available · Download`
+    : null;
 
   return (
     <View testID="settings-version-footer" style={styles.footer}>
@@ -65,12 +85,22 @@ function VersionFooterView({
       {updatePending && onRestart ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={actionLabel}
+          accessibilityLabel={restartLabel}
           disabled={restarting}
           onPress={onRestart}
           style={({ pressed }) => [styles.actionButton, (pressed || restarting) && styles.pressed]}
         >
-          <Text style={styles.actionText}>{actionLabel}</Text>
+          <Text style={styles.actionText}>{restartLabel}</Text>
+        </Pressable>
+      ) : null}
+      {downloadLabel && onDownloadApk ? (
+        <Pressable
+          accessibilityRole="link"
+          accessibilityLabel={downloadLabel}
+          onPress={onDownloadApk}
+          style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.actionText}>{downloadLabel}</Text>
         </Pressable>
       ) : null}
     </View>

@@ -364,9 +364,9 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - Relaunched Lunari: matched runtime version, downloaded (`DownloadCompleteWithUpdate`, `isUpdatePending=true`), showed centred berry *Update ready · Restart* in Settings, and tapping *Restart* reloaded cleanly (`restartCount=1`, `isUpdatePending=false`) with the button cleared.
   - **Follow-up note for #36:** Expo SDK 58 prompts for `--environment` in `eas update` unless passed; add `--environment production` to `scripts/ota-update.sh` (or pass it by default) so `npm run update -- "message"` runs non-interactively.
 
-### Issue #36: APK releases on GitHub (committed locally, not yet merged)
+### Issue #36: APK releases on GitHub (merged via PR #40, awaiting v1.1.0 release)
 
-- Branch `issue-36-apk-releases`, from `main` (`324ea20`). No migration.
+- Merged via PR #40 (`e4aa74a`) on 2026-12-19; branch `issue-36-apk-releases` deleted (local and remote); issue #36 stays open until the first `v1.1.0` APK release and post-release phone OTA check are run (scheduled after #37 merges so `v1.1.0` includes the new-APK footer notice). No migration.
 - Added `scripts/bump-version.js` (semver bump helper updating `app.json` and `package.json`, rejecting invalid/non-increasing versions) and `scripts/release-android.sh` (`npm run release:android -- <patch|minor|major|X.Y.Z>`):
   - Enforces clean, up-to-date `main` (`require-clean-main.sh`), authenticated `gh`, unused `v<version>` tag (locally and on `origin`, failing closed on `git ls-remote` errors), and `GOOGLE_SERVICES_JSON` via `scripts/load-android-env.sh`.
   - Bumps version (restoring both index and working tree via `git checkout HEAD -- app.json package.json` in `trap` if the build or commit fails), builds locally via `scripts/build-android.sh`, prepares the temp `lunari.apk` copy before committing `Release v<version>`, tags `v<version>`, pushes `main` and the tag, and uploads the APK as `lunari.apk` (printing a retry `gh release create` command if upload fails after pushing) so `https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk` always serves the latest release. Leaves APKs out of git and publishes no OTA update.
@@ -377,9 +377,18 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - Tests: `__tests__/release-android-test.js` (13 tests covering version bumping, all refusal paths including remote tag lookup failure and missing `GOOGLE_SERVICES_JSON`, rollback of index/working tree on failed build or commit, retry command on failed `gh release create`, and happy-path release) and updated `__tests__/ota-scripts-test.js`. `npm run check` passed on `6a8a5bc` (28 suites / 238 tests); `8b1a078` added 4 tests.
 - **Pending after merge:** run `npm run release:android -- 1.1.0` on `main` to publish the first `v1.1.0` APK release, verify the stable latest link downloads `lunari.apk`, install `v1.1.0` on the phone, and verify it receives a subsequent OTA update.
 
+### Issue #37: New-APK notice in the Settings footer (committed locally, not yet merged)
+
+- Branch `issue-37-new-apk-notice`, from `main` (`e4aa74a`). No migration.
+- `src/updates/apk-release-check.ts`: Android-only daily check against `https://api.github.com/repos/erroldee1984/lunari/releases/latest` (no auth), strict semver parsing/comparison stripping leading `v`, and 24-hour AsyncStorage throttle (`lunari.apk_release_check.v1`, lazily imported so non-Android and test modules don't load AsyncStorage eagerly). Stores `{ checkedAt, latestVersion }` so failures/rate limits retry next day and the notice clears immediately once the installed APK catches up.
+- `src/updates/app-version.ts`: added `readInstalledApkVersion()` reading `Application.nativeApplicationVersion` directly on Android (no `expoConfig.version` fallback).
+- `src/updates/use-new-apk-notice.ts` + `src/app/_layout.tsx`: `useApkReleaseCheckOnStartup()` starts the Android check once on app launch; `useNewApkNotice()` subscribes via `useSyncExternalStore`.
+- `src/updates/version-footer.tsx`: renders a berry *New version X.Y.Z available · Download* link opening `https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk`, ordered below *Update ready · Restart* when both exist; never runs on web.
+- Tests: `__tests__/apk-release-check-test.ts` (8 tests covering newer/equal/older/malformed versions, failed/rate-limited requests, 24h throttle, and platform guard) and `__tests__/version-footer-test.tsx` (Download link, Restart-before-Download ordering, and web isolation). `npm run check` passes (29 suites / 253 tests).
+
 ## In Progress
 
-- Issue #36 (APK releases on GitHub) is complete on local branch `issue-36-apk-releases` (not pushed; awaiting `/no-mistakes` and post-merge `v1.1.0` release verification). Remaining OTA/release ticket: #37 (New-APK notice in the Settings footer).
+- Issue #37 (New-APK notice in the Settings footer) is complete on local branch `issue-37-new-apk-notice` (not pushed; awaiting `/no-mistakes`). After #37 merges, run `npm run release:android -- 1.1.0` on `main` to finish #36's `v1.1.0` release and phone OTA check.
 - #11 Notification actions merged via PR #32 and its silent-push fix via PR #33 (see above). Both migrations are applied, and a real cron reminder showed its buttons with Lunari closed. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps

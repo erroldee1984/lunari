@@ -29,6 +29,11 @@ export function formatVersionLine({ version, updatedAt }: AppVersionInfo): strin
   return formattedDate ? `${nameAndVersion} · Updated ${formattedDate}` : nameAndVersion;
 }
 
+export function readInstalledApkVersion(): string | null {
+  if (Platform.OS !== 'android') return null;
+  return normalizeString(Application.nativeApplicationVersion);
+}
+
 export function readAppVersionInfo(): AppVersionInfo {
   const configVersion = normalizeString(Constants.expoConfig?.version);
   const version =

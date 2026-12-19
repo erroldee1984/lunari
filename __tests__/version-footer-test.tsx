@@ -1,15 +1,17 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import type { AuthContextValue } from '@/auth/auth-context';
 import SettingsScreen from '@/app/(tabs)/settings';
 import * as layoutHook from '@/shell/use-shell-layout';
+import * as apkReleaseCheck from '@/updates/apk-release-check';
 import {
   formatUpdatedDate,
   formatVersionLine,
   readAppVersionInfo,
 } from '@/updates/app-version';
+import { resetApkReleaseCheckForTests } from '@/updates/use-new-apk-notice';
 
 const mockNativeApplicationVersion = { current: '1.2.3' as string | null };
 const mockExpoConfig = {
@@ -155,6 +157,8 @@ describe('app version formatting and reading', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    resetApkReleaseCheckForTests();
+    jest.spyOn(apkReleaseCheck, 'checkForNewerApk').mockResolvedValue(null);
     mockNativeApplicationVersion.current = '1.2.3';
     mockExpoConfig.current = {
       version: '1.0.0',
@@ -388,6 +392,72 @@ describe('app version formatting and reading', () => {
     expect(recoveredButton.props.accessibilityState?.disabled).toBeFalsy();
     await fireEvent.press(recoveredButton);
     expect(mockReloadAsync).toHaveBeenCalledTimes(2);
+  });
+
+  test('renders New version available · Download on Android and opens stable APK link on press', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    jest.spyOn(apkReleaseCheck, 'checkForNewerApk').mockResolvedValue('1.2.0');
+    const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true as never);
+    mockNativeApplicationVersion.current = '1.1.0';
+    mockExpoConfig.current = {
+      version: '1.1.0',
+      extra: { builtAt: '2026-12-19T12:00:00.000Z' },
+    };
+
+    await renderSettings();
+
+    const downloadLink = await screen.findByRole('link', {
+      name: 'New version 1.2.0 available · Download',
+    });
+    expect(downloadLink).toBeTruthy();
+    await fireEvent.press(downloadLink);
+    expect(openUrlSpy).toHaveBeenCalledWith(
+      'https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk',
+    );
+  });
+
+  test('renders Update ready · Restart before New version available · Download when both exist', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+    jest.spyOn(apkReleaseCheck, 'checkForNewerApk').mockResolvedValue('1.2.0');
+    mockNativeApplicationVersion.current = '1.1.0';
+    mockExpoConfig.current = {
+      version: '1.1.0',
+      extra: { builtAt: '2026-12-19T12:00:00.000Z' },
+    };
+    mockUpdatesState.current = {
+      currentlyRunning: { isEmbeddedLaunch: true, createdAt: undefined },
+      isUpdatePending: true,
+    };
+
+    const { toJSON } = await renderSettings();
+
+    expect(screen.getByRole('button', { name: 'Update ready · Restart' })).toBeTruthy();
+    expect(
+      await screen.findByRole('link', { name: 'New version 1.2.0 available · Download' }),
+    ).toBeTruthy();
+
+    const serialized = JSON.stringify(toJSON());
+    const restartIdx = serialized.indexOf('Update ready · Restart');
+    const downloadIdx = serialized.indexOf('New version 1.2.0 available · Download');
+    expect(restartIdx).toBeGreaterThan(-1);
+    expect(downloadIdx).toBeGreaterThan(restartIdx);
+  });
+
+  test('never checks GitHub releases or shows Download notice on web', async () => {
+    Object.defineProperty(Platform, 'OS', { value: 'web', configurable: true });
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('desktop');
+    const checkSpy = jest.spyOn(apkReleaseCheck, 'checkForNewerApk').mockResolvedValue('2.0.0');
+    mockExpoConfig.current = {
+      version: '1.0.0',
+      extra: { builtAt: '2026-12-19T12:00:00.000Z' },
+    };
+
+    await renderSettings();
+
+    expect(checkSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: /New version .* available · Download/ })).toBeNull();
   });
 });
 
