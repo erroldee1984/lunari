@@ -18,7 +18,7 @@ A private app for one family to track menstrual periods together: a shared calen
 1. **First install (or when a new APK is needed):** open the stable download link on your Android phone:
    - https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk
 2. Tap the downloaded `lunari.apk` file to install it. If Android asks, allow your browser to install apps from this source. Installing a newer `lunari.apk` updates Lunari in place without losing your sign-in.
-3. **Day-to-day updates:** normal updates arrive automatically in the background when you open Lunari, and take effect the next time you open the app from closed. You can also check the bottom of **Settings**: when an update has finished downloading, tap **Update ready · Restart** to apply it right away.
+3. **Day-to-day updates:** normal updates arrive automatically in the background when you open Lunari, and take effect the next time you open the app from closed. You can also check the bottom of **Settings**: when an update has finished downloading, tap **Update ready · Restart** to apply it right away. When a newer APK release is available (checked at most once a day on Android), the bottom of **Settings** shows **New version X.Y.Z available · Download** (below **Update ready · Restart** if both are shown), opening the same link above.
 
 ## Develop
 
