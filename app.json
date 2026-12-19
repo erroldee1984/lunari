@@ -2,7 +2,7 @@
   "expo": {
     "name": "Lunari",
     "slug": "lunari",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -38,11 +38,17 @@
         {
           "android": {
             "datePicker": {
-              "colorAccent": { "light": "#C65F86" }
+              "colorAccent": {
+                "light": "#C65F86"
+              }
             },
             "timePicker": {
-              "headerBackground": { "light": "#C65F86" },
-              "numbersSelectorColor": { "light": "#C65F86" }
+              "headerBackground": {
+                "light": "#C65F86"
+              },
+              "numbersSelectorColor": {
+                "light": "#C65F86"
+              }
             }
           }
         }
