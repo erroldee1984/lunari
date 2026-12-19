@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { syncAndroidReminderDevice } from '@/reminders/device';
+import { loadNotifications } from '@/reminders/load-notifications';
 
 export function useReminderDevice() {
   const { member, refreshHousehold, status } = useAuth();
@@ -41,15 +42,16 @@ export function useReminderDevice() {
       }
     };
 
-    void import('expo-notifications').then((notifications) => {
+    void loadNotifications().then((notifications) => {
       if (!active) return;
       notifications.setNotificationHandler({
-        handleNotification: async () => ({
-          shouldShowBanner: true,
-          shouldShowList: true,
-          shouldPlaySound: true,
-          shouldSetBadge: false,
-        }),
+        handleNotification: async (notification) => {
+          // A reminder push is silent (no title or body); the background
+          // task shows the reminder itself, with its buttons.
+          const { title, body } = notification.request.content;
+          const show = Boolean(title || body);
+          return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
+        },
       });
       tokenSubscription = notifications.addPushTokenListener((token) => { void sync(token); });
       void sync();
