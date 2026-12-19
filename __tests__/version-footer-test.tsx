@@ -150,9 +150,8 @@ describe('app version formatting and reading', () => {
     jest.restoreAllMocks();
   });
 
-  test('formats ISO timestamps, ISO dates, and Date instances as calendar dates', () => {
+  test('formats ISO timestamps and Date instances as calendar dates', () => {
     expect(formatUpdatedDate('2026-12-19T12:00:00.000Z')).toBe('Dec 19, 2026');
-    expect(formatUpdatedDate('2026-12-19')).toBe('Dec 19, 2026');
     expect(formatUpdatedDate(new Date(2026, 11, 19, 9, 30))).toBe('Dec 19, 2026');
     expect(formatUpdatedDate('')).toBeNull();
     expect(formatUpdatedDate('not-a-date')).toBeNull();
@@ -241,19 +240,14 @@ describe('app version formatting and reading', () => {
 });
 
 describe('app.config.js build timestamp', () => {
-  const originalBuiltAt = process.env.LUNARI_BUILT_AT;
   const originalGoogleServices = process.env.GOOGLE_SERVICES_JSON;
 
   afterEach(() => {
-    if (originalBuiltAt === undefined) delete process.env.LUNARI_BUILT_AT;
-    else process.env.LUNARI_BUILT_AT = originalBuiltAt;
-
     if (originalGoogleServices === undefined) delete process.env.GOOGLE_SERVICES_JSON;
     else process.env.GOOGLE_SERVICES_JSON = originalGoogleServices;
   });
 
   test('stamps extra.builtAt while preserving existing extra and android config', () => {
-    delete process.env.LUNARI_BUILT_AT;
     delete process.env.GOOGLE_SERVICES_JSON;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const appConfig = require('../app.config.js');
@@ -270,11 +264,5 @@ describe('app.config.js build timestamp', () => {
     expect(typeof result.extra.builtAt).toBe('string');
     expect(Number.isNaN(new Date(result.extra.builtAt).getTime())).toBe(false);
     expect(result.android).toEqual({ package: 'io.github.erroldee1984.lunari' });
-
-    process.env.LUNARI_BUILT_AT = '2026-12-19T12:00:00.000Z';
-    const override = appConfig({
-      config: { name: 'Lunari', extra: {} },
-    });
-    expect(override.extra.builtAt).toBe('2026-12-19T12:00:00.000Z');
   });
 });

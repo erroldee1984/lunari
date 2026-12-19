@@ -2,7 +2,7 @@ import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
-import { formatShortDate, getTodayIsoDate, isValidIsoDate } from '@/periods/dates';
+import { formatShortDate, getTodayIsoDate } from '@/periods/dates';
 
 export type AppVersionInfo = {
   version: string | null;
@@ -17,20 +17,9 @@ function normalizeString(value: unknown): string | null {
 
 export function formatUpdatedDate(value: string | Date | null | undefined): string | null {
   if (value == null) return null;
-
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    if (isValidIsoDate(trimmed)) {
-      return formatShortDate(trimmed, true);
-    }
-    const parsed = new Date(trimmed);
-    if (Number.isNaN(parsed.getTime())) return null;
-    return formatShortDate(getTodayIsoDate(parsed), true);
-  }
-
-  if (Number.isNaN(value.getTime())) return null;
-  return formatShortDate(getTodayIsoDate(value), true);
+  const date = typeof value === 'string' ? new Date(value.trim()) : value;
+  if (Number.isNaN(date.getTime())) return null;
+  return formatShortDate(getTodayIsoDate(date), true);
 }
 
 export function formatVersionLine({ version, updatedAt }: AppVersionInfo): string {

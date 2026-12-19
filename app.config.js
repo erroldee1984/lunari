@@ -2,7 +2,6 @@
 // stamp the build time into extra.builtAt so Settings can show when this APK
 // or web bundle was built.
 module.exports = ({ config }) => {
-  const builtAt = process.env.LUNARI_BUILT_AT || new Date().toISOString();
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
 
   return {
@@ -12,7 +11,7 @@ module.exports = ({ config }) => {
       : {}),
     extra: {
       ...config.extra,
-      builtAt,
+      builtAt: new Date().toISOString(),
     },
   };
 };
