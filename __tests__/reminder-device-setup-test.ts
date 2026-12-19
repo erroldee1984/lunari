@@ -23,12 +23,11 @@ jest.mock('@/household/api', () => ({
 jest.mock('@/lib/supabase', () => ({
   getSupabase: () => ({ rpc: (...args: unknown[]) => mockRpc(...args) }),
 }));
-jest.mock('@react-native-async-storage/async-storage', () => ({
-  __esModule: true,
-  default: {
+jest.mock('@/reminders/load-storage', () => ({
+  loadStorage: async () => ({
     getItem: (...args: unknown[]) => mockStorageGetItem(...args),
     setItem: (...args: unknown[]) => mockStorageSetItem(...args),
-  },
+  }),
 }));
 jest.mock('expo-crypto', () => ({
   randomUUID: () => 'device-generated',

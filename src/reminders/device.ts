@@ -1,4 +1,3 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import type { DevicePushToken } from 'expo-notifications';
@@ -7,6 +6,7 @@ import { Platform } from 'react-native';
 import { getDeviceTimezone } from '@/household/api';
 import { getSupabase } from '@/lib/supabase';
 import { loadNotifications } from '@/reminders/load-notifications';
+import { loadStorage } from '@/reminders/load-storage';
 import { registerReminderCategory, REMINDER_ACTION_TASK } from '@/reminders/notification-actions';
 
 const INSTALLATION_KEY = 'lunari.reminder-installation-id';
@@ -24,7 +24,8 @@ function serialize<T>(run: () => Promise<T>): Promise<T> {
 }
 
 async function readInstallationId() {
-  return AsyncStorage.getItem(INSTALLATION_KEY);
+  const storage = await loadStorage();
+  return storage.getItem(INSTALLATION_KEY);
 }
 
 function getInstallationId(): Promise<string> {
@@ -33,8 +34,9 @@ function getInstallationId(): Promise<string> {
     if (existing) return existing;
 
     const { randomUUID } = await import('expo-crypto');
+    const storage = await loadStorage();
     const id = randomUUID();
-    await AsyncStorage.setItem(INSTALLATION_KEY, id);
+    await storage.setItem(INSTALLATION_KEY, id);
     return id;
   })().catch((error) => {
     creatingInstallationId = undefined;
