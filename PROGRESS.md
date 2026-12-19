@@ -336,7 +336,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
   - **Real cron reminder while Lunari was closed:** passed. The 13:44 run sent a silent push (Expo receipt `ok`); the background task showed "Lunari reminder" with *Started today* and *Not yet* (`reminder-<id>`, `actions=2`). *Not yet* dismissed it, Lunari stayed closed and nothing was logged.
   - **Testing note:** `adb shell am force-stop` puts the app in Android's stopped state, and FCM delivers nothing to it until it is opened again (the 13:29 push arrived only when Lunari was next launched). Close Lunari by swiping it from Recents or with `adb shell am kill` when testing closed-app delivery.
 - **Production test data cleaned up:** Errol's test periods deleted (no periods or active predictions remain), his reminder time set back to 08:00, and the 2026-12-19 `reminder_log` rows cleared.
-- **Still untested:** button presses while Lunari is in the background but still running, and the Settings alignment on web.
+- **Owner checks (2026-12-19):** a reminder button press while Lunari was in the background but still running, and the Settings alignment from PR #32 on web, both passed.
 
 ## In Progress
 
@@ -344,9 +344,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## Next Steps
 
-1. Check the Settings alignment from PR #32 on web, and optionally a reminder button press while Lunari is in the background but still running.
-2. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
-3. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
+1. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
+2. Keep Android builds local (`npm run build:android`) until the owner explicitly says the project is close to launch and authorizes cloud builds.
 
 ## Key Decisions
 
