@@ -4,7 +4,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const SCRIPTS_TO_COPY = ['require-clean-main.sh', 'ota-update.sh', 'ota-rollback.sh'];
+const SCRIPTS_TO_COPY = ['require-clean-main.sh', 'load-android-env.sh', 'ota-update.sh', 'ota-rollback.sh'];
 
 function runGit(cwd, args) {
   return execFileSync('git', args, {
@@ -27,6 +27,9 @@ function createSandbox() {
   const repoDir = path.join(root, 'repo');
   const stubBinDir = path.join(root, 'bin');
   const npxLogPath = path.join(root, 'npx-args.txt');
+  const npxEnvPath = path.join(root, 'npx-env.txt');
+  const fakeGoogleServicesPath = path.join(root, 'google-services.json');
+  fs.writeFileSync(fakeGoogleServicesPath, '{"project_info":{}}');
 
   fs.mkdirSync(remoteDir);
   fs.mkdirSync(repoDir);
@@ -56,7 +59,7 @@ function createSandbox() {
   const stubNpxPath = path.join(stubBinDir, 'npx');
   fs.writeFileSync(
     stubNpxPath,
-    `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "${npxLogPath}"\n`,
+    `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "${npxLogPath}"\nprintf 'GOOGLE_SERVICES_JSON=%s\\n' "\${GOOGLE_SERVICES_JSON:-}" > "${npxEnvPath}"\n`,
     { mode: 0o755 },
   );
 
@@ -66,6 +69,8 @@ function createSandbox() {
     remoteDir,
     stubBinDir,
     npxLogPath,
+    npxEnvPath,
+    fakeGoogleServicesPath,
     cleanup: () => fs.rmSync(root, { recursive: true, force: true }),
   };
 }
@@ -79,6 +84,7 @@ function runScript(sandbox, scriptName, args = []) {
       PATH: `${sandbox.stubBinDir}:${process.env.PATH ?? ''}`,
       EXPO_PUBLIC_SUPABASE_URL: '',
       EXPO_PUBLIC_SUPABASE_ANON_KEY: '',
+      GOOGLE_SERVICES_JSON: sandbox.fakeGoogleServicesPath,
     },
   });
 }
@@ -175,6 +181,9 @@ describe('OTA update and rollback scripts', () => {
       '--message',
       'Fix calendar',
     ]);
+    expect(fs.readFileSync(sandbox.npxEnvPath, 'utf8').trim()).toBe(
+      `GOOGLE_SERVICES_JSON=${sandbox.fakeGoogleServicesPath}`,
+    );
   });
 
   test('ota-rollback targets Android only when on clean, up-to-date main', () => {

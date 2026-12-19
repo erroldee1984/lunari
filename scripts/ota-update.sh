@@ -13,16 +13,8 @@ shift
 
 bash scripts/require-clean-main.sh
 
-if [[ -f .env ]]; then
-  set -a
-  # shellcheck disable=SC1091
-  . ./.env
-  set +a
-fi
-if [[ -z "${EXPO_PUBLIC_SUPABASE_URL:-}" || -z "${EXPO_PUBLIC_SUPABASE_ANON_KEY:-}" ]]; then
-  echo 'Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env first; without them the app cannot connect.' >&2
-  exit 1
-fi
+# shellcheck disable=SC1091
+. ./scripts/load-android-env.sh
 
 echo "Checklist: if this update needs a Supabase migration, apply it first (npx supabase db push --remote) and keep it backward compatible with phones still on older code."
 exec npx --yes eas-cli@28.1.1 update --channel production --platform android --message "$message" "$@"
