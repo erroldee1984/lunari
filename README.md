@@ -11,7 +11,14 @@ A private app for one family to track menstrual periods together: a shared calen
 
 - **App:** Expo (React Native) with Expo Router: one codebase for the Android app and the desktop web build.
 - **Backend:** Supabase (Postgres with row-level security, Google sign-in, Edge Functions, scheduled jobs).
-- **Android distribution:** Expo Build (EAS) internal distribution APK (built locally and shared directly; see [Android builds](#android-builds-local)), no Play Store.
+- **Android distribution:** locally built APK releases shared via GitHub Releases ([latest APK](https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk)), with over-the-air (OTA) JavaScript updates through EAS Update. No Play Store.
+
+## For the family: installing and updating Lunari on Android
+
+1. **First install (or when a new APK is needed):** open the stable download link on your Android phone:
+   - https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk
+2. Tap the downloaded `lunari.apk` file to install it. If Android asks, allow your browser to install apps from this source. Installing a newer `lunari.apk` updates Lunari in place without losing your sign-in.
+3. **Day-to-day updates:** normal updates arrive automatically in the background when you open Lunari, and take effect the next time you open the app from closed. You can also check the bottom of **Settings**: when an update has finished downloading, tap **Update ready · Restart** to apply it right away.
 
 ## Develop
 
@@ -27,7 +34,7 @@ npm run android    # Android (emulator or device)
 npm run check      # typecheck + lint + tests
 ```
 
-Code lives in `src/`: routes in `src/app/` (Expo Router), auth, household, period, prediction, predictor, calendar, days-off and data-rights logic in `src/auth/`, `src/household/`, `src/periods/`, `src/predictions/`, `src/predictor/`, `src/calendar/`, `src/days-off/`, `src/data-rights/`, and `src/lib/`, the navigation shell in `src/shell/`, shared UI in `src/components/`, and brand tokens in `src/theme/`. Tests live in `__tests__/`.
+Code lives in `src/`: routes in `src/app/` (Expo Router), domain logic in `src/auth/`, `src/household/`, `src/periods/`, `src/predictions/`, `src/predictor/`, `src/calendar/`, `src/days-off/`, `src/planner/`, `src/reminders/`, `src/data-rights/`, `src/updates/`, and `src/lib/`, the navigation shell in `src/shell/`, shared UI in `src/components/`, and brand tokens in `src/theme/`. Tests live in `__tests__/`.
 
 ## Database
 
@@ -72,20 +79,22 @@ npm run android:dev       # debug build + live reload on an emulator or device (
 
 - A local build leaves out git-ignored files, so `scripts/load-android-env.sh` (shared with `scripts/ota-update.sh`) loads `.env` (the Supabase URL and anon key) into the build itself and exports `GOOGLE_SERVICES_JSON` (default `~/.config/lunari-firebase/google-services.json`). If `.env` is incomplete the build stops. Without the Firebase file the build warns that push reminders and fingerprint matching require it.
 - The build works in `~/.cache/lunari-eas-build` (about 5 GB while it runs), not EAS's default `/tmp`, which is a small RAM disk on WSL and fills up.
-- Share `build/lunari-preview.apk` with family phones directly (USB, or a file link you control); local builds don't produce an Expo install link.
+- Share new APKs through GitHub Releases using `npm run release:android` (see below); local builds don't produce an Expo install link, and APKs are never committed to git.
 - `android:dev` signs with a debug key, so it can't install over the family build on the same phone. Use an emulator for it, or uninstall Lunari first.
 - Never run `eas build` without `--local`.
 
-## OTA updates (Android)
+## Releasing updates (owner)
 
-JavaScript and asset updates go to installed APKs on the `production` channel through EAS Update (design: [docs/ota-updates-design.md](docs/ota-updates-design.md)).
+All release and OTA scripts require a clean working tree on `main`, level with `origin/main`. Design: [docs/ota-updates-design.md](docs/ota-updates-design.md).
 
 ```sh
-npm run update -- "short description"   # publish an Android-only OTA update to production
-npm run update:rollback                 # roll back an Android OTA update (interactive or pass [GROUPID])
+npm run update -- "short description"             # publish an Android-only OTA update to production
+npm run update:rollback                           # roll back an Android OTA update (interactive or pass [GROUPID])
+npm run release:android -- <patch|minor|major|X.Y.Z>  # bump version, build APK locally, tag v<version>, upload lunari.apk
 ```
 
-- Both scripts require a clean working tree on `main`, level with `origin/main`.
-- `npm run update` loads `.env` and `GOOGLE_SERVICES_JSON` via `scripts/load-android-env.sh` and stops if `GOOGLE_SERVICES_JSON` is missing so the runtime fingerprint matches local APK builds.
-- `npm run update:rollback` passes `--platform android` only; select the `production` branch interactively or pass a specific `[GROUPID]`.
-- Apply any required Supabase migration (`npx supabase db push --remote`) **before** publishing the OTA update, and keep migrations backward compatible with phones still running older code.
+- **OTA updates (`npm run update`):** use for JavaScript and asset changes. Loads `.env` and `GOOGLE_SERVICES_JSON` via `scripts/load-android-env.sh` and stops if `GOOGLE_SERVICES_JSON` is missing so the runtime fingerprint matches local APK builds. Passes `--environment production` for Expo SDK 58.
+- **Rolling back (`npm run update:rollback`):** passes `--platform android` only; pick the `production` branch interactively or pass a specific `[GROUPID]`.
+- **APK releases (`npm run release:android`):** use only when native code, native dependencies, or `app.json` native config changes (or for the first v1.1.0 release with `expo-updates`). Bumps `version` in `app.json` and `package.json`, runs `scripts/build-android.sh`, commits `Release v<version>`, tags `v<version>`, pushes `main` and the tag, and creates a GitHub Release with the APK uploaded as `lunari.apk` (so https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk always serves the latest APK). Leaves the APK out of git and publishes no OTA update (the new code is already in the APK).
+- **Version codes:** `eas.json` uses `appVersionSource: "remote"`, which manages Android `versionCode` remotely on EAS (separate from `app.json`'s `expo.version` / `versionName`), so bumping `version` does not conflict with EAS.
+- **Migrations first, always backward compatible:** apply any required Supabase migration (`npx supabase db push --remote`) **before** publishing the OTA update or APK release that needs it. Migrations may only add things (tables, columns, functions, new versions); never remove, rename, or change the signature of anything still called by phones on older code.

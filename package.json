@@ -60,6 +60,7 @@
     "android:dev": "expo run:android",
     "build:android": "bash scripts/build-android.sh",
     "install:android": "adb install -r build/lunari-preview.apk",
+    "release:android": "bash scripts/release-android.sh",
     "update": "bash scripts/ota-update.sh",
     "update:rollback": "bash scripts/ota-rollback.sh"
   },
