@@ -14,6 +14,13 @@ const SCRIPTS_TO_COPY = [
   'release-android.sh',
 ];
 
+const TEST_GIT_IDENTITY_ENV = {
+  GIT_AUTHOR_NAME: 'Test',
+  GIT_AUTHOR_EMAIL: 'test@example.test',
+  GIT_COMMITTER_NAME: 'Test',
+  GIT_COMMITTER_EMAIL: 'test@example.test',
+};
+
 function runGit(cwd, args) {
   return execFileSync('git', args, {
     cwd,
@@ -21,10 +28,7 @@ function runGit(cwd, args) {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
-      GIT_AUTHOR_NAME: 'Test',
-      GIT_AUTHOR_EMAIL: 'test@example.test',
-      GIT_COMMITTER_NAME: 'Test',
-      GIT_COMMITTER_EMAIL: 'test@example.test',
+      ...TEST_GIT_IDENTITY_ENV,
     },
   });
 }
@@ -109,6 +113,7 @@ function runRelease(sandbox, args = [], envOverrides = {}) {
     encoding: 'utf8',
     env: {
       ...process.env,
+      ...TEST_GIT_IDENTITY_ENV,
       PATH: `${sandbox.stubBinDir}:${process.env.PATH ?? ''}`,
       EXPO_PUBLIC_SUPABASE_URL: '',
       EXPO_PUBLIC_SUPABASE_ANON_KEY: '',
@@ -253,6 +258,7 @@ exec "${realGit}" "$@"
 
     const result = runRelease(sandbox, ['minor']);
     expect(result.status).toBe(1);
+    expect(result.stderr).toContain('hook blocked commit');
     expect(fs.existsSync(sandbox.buildLogPath)).toBe(true);
     expect(fs.existsSync(sandbox.ghLogPath)).toBe(false);
 
