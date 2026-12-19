@@ -412,7 +412,9 @@ describe('app version formatting and reading', () => {
     });
     expect(downloadLink).toBeTruthy();
     await fireEvent.press(downloadLink);
-    expect(openUrlSpy).toHaveBeenCalledWith(apkReleaseCheck.STABLE_APK_DOWNLOAD_URL);
+    expect(openUrlSpy).toHaveBeenCalledWith(
+      'https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk',
+    );
   });
 
   test('renders Update ready · Restart before New version available · Download when both exist', async () => {

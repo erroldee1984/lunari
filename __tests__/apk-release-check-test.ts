@@ -1,9 +1,6 @@
 import {
-  APK_RELEASE_CACHE_KEY,
-  APK_RELEASE_CHECK_INTERVAL_MS,
   checkForNewerApk,
   getNewerVersion,
-  LATEST_RELEASE_API_URL,
   parseReleaseTag,
 } from '@/updates/apk-release-check';
 
@@ -71,13 +68,13 @@ describe('checkForNewerApk', () => {
     expect(result).toBe('1.2.0');
     expect(fetchFn).toHaveBeenCalledTimes(1);
     expect(fetchFn).toHaveBeenCalledWith(
-      LATEST_RELEASE_API_URL,
+      'https://api.github.com/repos/erroldee1984/lunari/releases/latest',
       expect.objectContaining({
         headers: expect.objectContaining({ Accept: 'application/vnd.github+json' }),
       }),
     );
     expect(storage.setItem).toHaveBeenCalledWith(
-      APK_RELEASE_CACHE_KEY,
+      'lunari.apk_release_check.v1',
       JSON.stringify({ checkedAt: DAY_1, latestVersion: '1.2.0' }),
     );
   });
@@ -118,7 +115,7 @@ describe('checkForNewerApk', () => {
     const retryTooSoon = await checkForNewerApk({
       platform: 'android',
       installedVersion: '1.1.0',
-      now: () => DAY_1 + APK_RELEASE_CHECK_INTERVAL_MS - 1000,
+      now: () => DAY_1 + 24 * 60 * 60 * 1000 - 1000,
       fetchFn: makeOkFetch('v1.2.0'),
       storage,
     });
@@ -129,7 +126,7 @@ describe('checkForNewerApk', () => {
     const nextDay = await checkForNewerApk({
       platform: 'android',
       installedVersion: '1.1.0',
-      now: () => DAY_1 + APK_RELEASE_CHECK_INTERVAL_MS,
+      now: () => DAY_1 + 24 * 60 * 60 * 1000,
       fetchFn: nextDayFetch,
       storage,
     });
@@ -153,7 +150,7 @@ describe('checkForNewerApk', () => {
 
     expect(result).toBeNull();
     expect(storage.setItem).toHaveBeenCalledWith(
-      APK_RELEASE_CACHE_KEY,
+      'lunari.apk_release_check.v1',
       JSON.stringify({ checkedAt: DAY_1, latestVersion: null }),
     );
   });
@@ -202,7 +199,7 @@ describe('checkForNewerApk', () => {
       await checkForNewerApk({
         platform: 'android',
         installedVersion: '1.2.0',
-        now: () => DAY_1 + APK_RELEASE_CHECK_INTERVAL_MS,
+        now: () => DAY_1 + 24 * 60 * 60 * 1000,
         fetchFn: secondFetch,
         storage,
       }),
