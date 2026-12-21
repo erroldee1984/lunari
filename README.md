@@ -12,6 +12,7 @@ A private app for one family to track menstrual periods together: a shared calen
 - **App:** Expo (React Native) with Expo Router: one codebase for the Android app and the desktop web build.
 - **Backend:** Supabase (Postgres with row-level security, Google sign-in, Edge Functions, scheduled jobs).
 - **Android distribution:** locally built APK releases shared via GitHub Releases ([latest APK](https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk)), with over-the-air (OTA) JavaScript updates through EAS Update. No Play Store.
+- **Web hosting:** Cloudflare Workers Static Assets (`wrangler.jsonc`) at https://lunari.erroldee.com/.
 
 ## For the family: installing and updating Lunari on Android
 
@@ -91,7 +92,10 @@ All release and OTA scripts require a clean working tree on `main`, level with `
 npm run update -- "short description"             # publish an Android-only OTA update to production
 npm run update:rollback                           # roll back an Android OTA update (interactive or pass [GROUPID])
 npm run release:android -- <patch|minor|major|X.Y.Z>  # bump version, build APK locally, tag v<version>, upload lunari.apk
+npm run deploy:web                                # export web build and deploy to https://lunari.erroldee.com/
 ```
+
+- **Web deploys (`npm run deploy:web`):** requires a clean, up-to-date `main`, `.env` (`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`), and a logged-in Wrangler session (`npx wrangler login`). Exports `dist/` via `expo export --platform web` and deploys it to Cloudflare Workers Static Assets using `wrangler.jsonc` with SPA fallback.
 
 - **OTA updates (`npm run update`):** use for JavaScript and asset changes. Loads `.env` and `GOOGLE_SERVICES_JSON` via `scripts/load-android-env.sh` and stops if `GOOGLE_SERVICES_JSON` is missing so the runtime fingerprint matches local APK builds. Passes `--environment production` for Expo SDK 58.
 - **Rolling back (`npm run update:rollback`):** passes `--platform android` only; pick the `production` branch interactively or pass a specific `[GROUPID]`.

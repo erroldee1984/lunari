@@ -47,3 +47,6 @@ dist-ci/
 build/
 *.apk
 *.aab
+
+# Cloudflare Wrangler
+.wrangler/
