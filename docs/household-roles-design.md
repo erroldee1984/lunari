@@ -29,7 +29,7 @@ The owner asked for:
 - "the ability to delete log entries";
 - "the ability to assign roles. There should only be 2 roles. either a member or a planner. The planner role is a view only role and has the ability to use the Planner function of the application."
 
-Today every person is a tracked member with full edit rights, nothing can be renamed or deleted one item at a time in the app, and nobody can leave a household.
+Every person is currently a tracked member with full edit rights. Names can be changed in Settings (see the [README](../README.md)); entries cannot yet be deleted one item at a time, and nobody can leave a household.
 
 ## Locked decisions
 
@@ -158,7 +158,7 @@ The app hides everything a Planner can't use. Add a SQL test per role for every 
   - rename themselves;
   - leave the household;
   - rename the household. The owner chose this beyond my recommendation, which was to keep household renaming for Members.
-- **Who can rename whom (Q8):** each person renames only themselves, and anyone (Member or Planner) can rename the household. The database is tightened so `display_name` can only change on the caller's own member row (a trigger or a narrow RPC, since column grants can't be per row). Today any household member can rename any other.
+- **Who can rename whom (Q8):** see the [README](../README.md) for current rename permissions. The same household rename permission is intended for Planners when roles are implemented.
 - **The last Member leaving (Q9):** the last Member can't leave while Planners remain. They're told to make someone a Member first, and the database refuses it too. The last person in a household can leave, and the household is then deleted: its name, its invite code (so nobody can join it later) and its custom days off.
 - **Whose periods a Member can delete (Q11):** anyone's, the same as editing, behind a confirmation that names the person and the date, such as *Delete Carla's period starting Dec 3?*. Deletion can't be undone.
 - **Planner reminders (Q12):** a Planner can follow Members and set their own reminder time. Their reminders carry the text only, with no *Started today* or *Not yet*. Reminders to Planners use a push category (or payload flag) without actions, shown by the same silent-push background task. The server also refuses a Planner's *Started today*, per decision 5.
@@ -180,10 +180,10 @@ Checked in the code, not asked:
 - **No owner or admin exists.** All people in a household are equal. Anyone can read and edit the household's periods (full sharing; `docs/lunari-design.md` lets someone log for another member).
 - **The database already allows renaming and deleting:**
   - `households.name` is updatable by anyone in the household (`grant update (name, holiday_country)` plus the `households_update_own` policy);
-  - `members.display_name` is updatable on **any** member row in the household (`members_update_household`);
+  - `members.display_name` is restricted to the caller's own row by the rename trigger;
   - periods can be deleted by anyone in the household (`grant select, delete on public.periods`, `periods_delete_household`);
   - `period_days` and `period_symptoms` have delete policies, and day logs cascade from periods.
-- **Missing in the app:** there's no rename, delete-period, clear-day or leave UI. The only delete today is *Delete my data* (`delete_my_period_data()`), which deletes all of the caller's periods and predictions.
+- **Missing in the app:** there's no delete-period, clear-day or leave UI. The only delete today is *Delete my data* (`delete_my_period_data()`), which deletes all of the caller's periods and predictions.
 - **Not in the schema yet:** there's no role column, and no leave RPC.
 - **Tables:** `members` has `household_id`, a unique `auth_user_id`, `display_name`, `color`, `cycle_length`, `period_length_override`, `reminder_time` and `timezone`. Plans aren't stored (the Planner works them out in the app). Custom days off are stored in `public.custom_days_off`.
 - **RPCs:** `create_household`, `join_household`, `preview_household_invite`, `save_period`, `log_period_start_from_reminder`, `set_my_reminder_time`, `set_my_reminder_follow`, `get_my_reminder_follows`, `register_reminder_device`, `unregister_reminder_device`, `export_my_period_data`, `delete_my_period_data`, `get_backup_status` and `refresh_holidays`.
