@@ -304,7 +304,7 @@ export default function PlannerScreen() {
   );
 
   return (
-    <Screen title="Planner" subtitle="Find days when everyone coming is free">
+    <Screen title="Planner" subtitle="Find days when everyone coming is free" keyboardAware>
       <View
         testID={desktop ? 'planner-layout-desktop' : 'planner-layout-phone'}
         style={[styles.layout, desktop && styles.layoutDesktop]}

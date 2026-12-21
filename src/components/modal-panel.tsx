@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SheetKeyboardView } from '@/components/form-keyboard';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { colors, radius, spacing } from '@/theme/tokens';
 
@@ -19,6 +20,7 @@ export function closeModalPanel() {
  * The shell of a panel route (log, day details, member colour): a bottom sheet on
  * phones and a centred dialog on desktop, over a dimmed backdrop that dismisses it.
  * The surface's testID is `<name>-bottom-sheet` or `<name>-dialog`.
+ * Use a regular ScrollView for long forms so the body can shrink with the sheet.
  */
 export function ModalPanel({
   name,
@@ -35,10 +37,7 @@ export function ModalPanel({
   const insets = useSafeAreaInsets();
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={[styles.overlay, desktop ? styles.overlayDesktop : styles.overlayPhone]}
-    >
+    <SheetKeyboardView style={[styles.overlay, desktop ? styles.overlayDesktop : styles.overlayPhone]}>
       <Pressable
         accessibilityLabel="Dismiss"
         accessibilityRole="button"
@@ -59,7 +58,7 @@ export function ModalPanel({
         {!desktop ? <View style={styles.handle} /> : null}
         {children}
       </View>
-    </KeyboardAvoidingView>
+    </SheetKeyboardView>
   );
 }
 

@@ -103,7 +103,7 @@ export default function SettingsScreen() {
     : household?.name;
 
   return (
-    <Screen title="Settings" subtitle={subtitle}>
+    <Screen title="Settings" subtitle={subtitle} keyboardAware>
       <View style={[styles.grid, desktop && styles.gridDesktop]}>
         <View style={[styles.column, desktop && styles.columnDesktop]}>
           <View style={styles.section}>

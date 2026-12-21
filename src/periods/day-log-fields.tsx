@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { formatShortDayTitle } from '@/calendar/month';
 import { computePeriodLengthDays, shiftIsoDate } from '@/periods/dates';
@@ -114,7 +114,7 @@ export function DayLogFields({
           onChangeText={onNoteChange}
           placeholder="e.g. stressful month, travelled"
           placeholderTextColor={colors.plumSoft}
-          style={styles.note}
+          style={[styles.note, Platform.OS === 'android' && styles.noteAndroid]}
           value={note}
         />
         <Text style={styles.hint}>Visible to everyone in the household, like the dates.</Text>
@@ -164,5 +164,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlignVertical: 'top',
   },
+  // Keep a long note scrollable within the field on a keyboard-sized sheet.
+  noteAndroid: { maxHeight: 112 },
   hint: { fontFamily: fonts.body.regular, fontSize: 11, lineHeight: 16, color: colors.plumSoft },
 });

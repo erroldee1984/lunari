@@ -393,13 +393,16 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
-- All planned tickets (#1–#13 and #34–#37) are implemented, merged, verified, and closed. `v1.1.0` is published on GitHub Releases (`https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk`) and verified to receive OTA updates. No feature branch is active.
+- [#50 Android keyboard visibility](https://github.com/erroldee1984/lunari/issues/50) is implemented on `fix/android-keyboard-visibility`. Android form scrolling follows the focused input in onboarding, Planner and Settings. The shared sheet shrinks above the keyboard so Android scrolls the focused input into view, and the period note scrolls internally when it grows. `npm run check` passed (29 suites, 253 tests), and the web export built. The Galaxy A06 check and per-screen captures are pending.
+
+- All planned tickets (#1–#13 and #34–#37) are implemented, merged, verified, and closed. `v1.1.0` is published on GitHub Releases (`https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk`) and verified to receive OTA updates.
 - #11 Notification actions merged via PR #32 and its silent-push fix via PR #33 (see above). Both migrations are applied, and a real cron reminder showed its buttons with Lunari closed. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
 
-1. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
-2. Keep Android builds local permanently (`npm run build:android`). Never run cloud Expo builds (`eas build` without `--local`).
+1. Verify #50 on the Galaxy A06 with the local APK. Start with **Your name** in Create household, Join with code and the invite-link flow. Then check the period and day log note with multiple lines, Planner's Plan name and Settings' custom day off label. Capture each screen and check that dismissing the keyboard restores the layout.
+2. Optional: check that a reminder reaches a second recipient who follows the member, on a second Android phone or an emulator.
+3. Keep Android builds local permanently (`npm run build:android`). Never run cloud Expo builds (`eas build` without `--local`).
 
 ## Key Decisions
 
