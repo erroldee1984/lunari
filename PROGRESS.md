@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-19 (Asia/Manila)
+Last updated: 2026-12-21 (Asia/Manila)
 
 ## Goal
 
@@ -397,6 +397,7 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - On the Galaxy A06, the previous APK left **Your name** below the keyboard (field y=1302–1400, keyboard y=928). The local APK kept it visible in Create, Join and the invite-link flow, along with **Household name** and **Invite code or link**. The **Create household** and **Join with code** labels share a vertical center when one wraps.
 - Phone checks also covered Planner's **Plan name**, Settings' **Day off label**, and the note opened from the main log button and from the calendar day panel. The note stayed visible through six lines of typing. Closing the keyboard restored the sheet actions. The `Keyboard QA` test household was created with approval, and the log and Settings drafts were discarded.
 - Local captures are in the ignored `build/issue-50/` directory. The final local preview APK was built for the Galaxy A06's arm64-v8a architecture. `npm run check` passed (29 suites, 253 tests), and the web export built. The changes are committed on `fix/android-keyboard-visibility`.
+- Adds native dependencies (`react-native-keyboard-controller`, `react-native-reanimated`, `react-native-worklets`), so shipping this change requires an APK release (`npm run release:android`) rather than an OTA update.
 
 ## In Progress
 
