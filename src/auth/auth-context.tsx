@@ -284,14 +284,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     requestIdRef.current += 1;
     mutationRevisionRef.current += 1;
-    await setPendingInviteCode(null);
-    if (currentUserIdRef.current !== userId) return;
-
     setHousehold(null);
     setMember(null);
     setMembers([]);
     setError(null);
     setStatus('needs-household');
+    await setPendingInviteCode(null).catch(() => {});
   }, [member, setPendingInviteCode]);
 
   const updateMemberColor = useCallback(

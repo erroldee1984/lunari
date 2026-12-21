@@ -399,4 +399,49 @@ describe('AuthProvider state transitions and concurrency guards', () => {
     expect(latestAuth.household?.name).toBe('Dee Family');
     expect(latestAuth.member?.id).toBe('m-u-1');
   });
+
+  test('leaveHousehold still transitions to needs-household when clearing pending invite storage fails, and allows joining another household', async () => {
+    setupSupabase(makeSession('u-1'));
+    jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);
+    jest
+      .spyOn(pendingInviteStorage, 'writePendingInviteCode')
+      .mockRejectedValueOnce(new Error('Storage unavailable'))
+      .mockResolvedValueOnce();
+    const joined = makeHouseholdState('u-1', 'Joined Family');
+    jest
+      .spyOn(householdApi, 'fetchHouseholdState')
+      .mockResolvedValueOnce(makeHouseholdState('u-1', 'Dee Family'))
+      .mockResolvedValueOnce(joined);
+    jest.spyOn(householdApi, 'leaveHouseholdRpc').mockResolvedValue({ household_deleted: true });
+    const joinSpy = jest.spyOn(householdApi, 'joinHouseholdRpc').mockResolvedValue({
+      household: joined.household,
+      member: joined.member,
+    });
+
+    await render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(latestAuth.status).toBe('ready');
+    });
+
+    await act(async () => {
+      await latestAuth.leaveHousehold();
+    });
+
+    expect(latestAuth.status).toBe('needs-household');
+    expect(latestAuth.household).toBeNull();
+    expect(latestAuth.member).toBeNull();
+
+    await act(async () => {
+      await latestAuth.joinHousehold({ inviteCode: 'K7M2XP', displayName: 'Alice' });
+    });
+
+    expect(joinSpy).toHaveBeenCalledTimes(1);
+    expect(latestAuth.status).toBe('ready');
+    expect(latestAuth.household?.name).toBe('Joined Family');
+  });
 });

@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { exportMyPeriods, fetchBackupStatus, type BackupStatus } from '@/data-rights/api';
-import { formatPeriodCsv } from '@/data-rights/period-csv';
-import { savePeriodCsv } from '@/data-rights/save-csv';
+import { fetchBackupStatus, type BackupStatus } from '@/data-rights/api';
+import { exportMyDataCsv } from '@/data-rights/export-my-data';
 import { getSupabase } from '@/lib/supabase';
 import { usePeriods } from '@/periods/periods-context';
 import { colors, fonts, radius } from '@/theme/tokens';
@@ -43,12 +42,8 @@ export function YourDataSection() {
         setConfirming(false);
         setFeedback({ text: 'Your period data was deleted.' });
       } else {
-        const client = getSupabase();
-        if (!client) throw new Error('Supabase is unavailable.');
-        const periods = await exportMyPeriods(client);
-        if (!mounted.current) return;
-        const result = await savePeriodCsv(formatPeriodCsv(periods));
-        if (result !== 'cancelled') {
+        const result = await exportMyDataCsv(() => mounted.current);
+        if (result !== 'unmounted' && result !== 'cancelled') {
           setFeedback({ text: result === 'saved' ? 'CSV saved.' : 'CSV download started.' });
         }
       }

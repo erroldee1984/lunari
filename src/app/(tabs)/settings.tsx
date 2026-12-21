@@ -6,14 +6,11 @@ import { Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'r
 import { useAuth } from '@/auth/auth-context';
 import { DaysOffSection } from '@/days-off/days-off-section';
 import { Screen } from '@/components/screen';
-import { exportMyPeriods } from '@/data-rights/api';
-import { formatPeriodCsv } from '@/data-rights/period-csv';
-import { savePeriodCsv } from '@/data-rights/save-csv';
 import { YourDataSection } from '@/data-rights/your-data-section';
+import { AccountSection } from '@/household/account-section';
 import { formatHouseholdError } from '@/household/api';
 import { buildInviteShareMessage, buildInviteShareUrl } from '@/household/invite';
 import { MemberColorSwatches, useMemberColorChange } from '@/household/member-color-swatches';
-import { getSupabase } from '@/lib/supabase';
 import { usePeriods } from '@/periods/periods-context';
 import { describeUsualPeriodLength } from '@/predictions/usual-period-length';
 import { RemindersSection } from '@/reminders/reminders-section';
@@ -27,14 +24,11 @@ export default function SettingsScreen() {
     household,
     member,
     members,
-    user,
     error,
     refreshHousehold,
-    signOut,
     updateMemberCycleLength,
     renameHousehold,
     renameSelf,
-    leaveHousehold,
   } = useAuth();
   const { periods } = usePeriods();
   const desktop = useShellLayout() === 'desktop';
@@ -45,10 +39,6 @@ export default function SettingsScreen() {
   const [cycleError, setCycleError] = useState<string | null>(null);
   const [editingHousehold, setEditingHousehold] = useState(false);
   const [editingSelf, setEditingSelf] = useState(false);
-  const [confirmingLeave, setConfirmingLeave] = useState(false);
-  const [leaveBusy, setLeaveBusy] = useState<'export' | 'leave' | null>(null);
-  const [leaveFeedback, setLeaveFeedback] = useState<{ text: string; error?: boolean } | null>(null);
-  const leaveBusyRef = useRef(false);
   const colorChange = useMemberColorChange();
 
   const inviteCode = household?.invite_code ?? '';
@@ -116,42 +106,6 @@ export default function SettingsScreen() {
         delete next[targetMemberId];
         return next;
       });
-    }
-  };
-
-  const handleExportBeforeLeaving = async () => {
-    if (leaveBusyRef.current) return;
-    leaveBusyRef.current = true;
-    setLeaveBusy('export');
-    setLeaveFeedback(null);
-    try {
-      const client = getSupabase();
-      if (!client) throw new Error('Supabase is unavailable.');
-      const exported = await exportMyPeriods(client);
-      const result = await savePeriodCsv(formatPeriodCsv(exported));
-      if (result !== 'cancelled') {
-        setLeaveFeedback({ text: result === 'saved' ? 'CSV saved.' : 'CSV download started.' });
-      }
-    } catch {
-      setLeaveFeedback({ text: 'Could not export your data. Try again.', error: true });
-    } finally {
-      leaveBusyRef.current = false;
-      setLeaveBusy(null);
-    }
-  };
-
-  const handleConfirmLeave = async () => {
-    if (leaveBusyRef.current) return;
-    leaveBusyRef.current = true;
-    setLeaveBusy('leave');
-    setLeaveFeedback(null);
-    try {
-      await leaveHousehold();
-    } catch (err) {
-      setLeaveFeedback({ text: formatHouseholdError(err), error: true });
-    } finally {
-      leaveBusyRef.current = false;
-      setLeaveBusy(null);
     }
   };
 
@@ -318,106 +272,7 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Account</Text>
-            <View style={styles.card}>
-              <View style={[styles.setRow, !confirmingLeave && styles.setRowLast]}>
-                <Text style={[styles.rowLabel, styles.rowFlex]}>
-                  {user?.email ?? 'Google account'}
-                </Text>
-                <View style={styles.accountActions}>
-                  {member ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Leave household"
-                      disabled={leaveBusy !== null}
-                      onPress={() => {
-                        setLeaveFeedback(null);
-                        setConfirmingLeave(true);
-                      }}
-                      style={({ pressed }) => [styles.quietDangerButton, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.quietDangerText}>Leave household</Text>
-                    </Pressable>
-                  ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Sign out"
-                    disabled={leaveBusy === 'leave'}
-                    onPress={signOut}
-                    style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-                  >
-                    <Text style={styles.secondaryButtonText}>Sign out</Text>
-                  </Pressable>
-                </View>
-              </View>
-              {confirmingLeave && member ? (
-                <View style={styles.leaveConfirm}>
-                  <Text accessibilityRole="header" style={styles.leaveTitle}>
-                    Leave {household?.name ?? 'this household'}?
-                  </Text>
-                  <Text style={styles.leaveBody}>
-                    Your periods, day logs, predictions, and reminder settings will be deleted. This can’t be undone.
-                  </Text>
-                  {members.length === 1 ? (
-                    <Text style={styles.leaveBody}>
-                      You are the last person here, so this household, its invite code, and its custom days off will also be deleted.
-                    </Text>
-                  ) : null}
-                  {leaveFeedback ? (
-                    <Text
-                      accessibilityRole={leaveFeedback.error ? 'alert' : undefined}
-                      accessibilityLiveRegion="polite"
-                      style={leaveFeedback.error ? styles.errorText : styles.feedbackText}
-                    >
-                      {leaveFeedback.text}
-                    </Text>
-                  ) : null}
-                  <View style={styles.leaveActions}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Export my data"
-                      disabled={leaveBusy !== null}
-                      onPress={() => {
-                        void handleExportBeforeLeaving();
-                      }}
-                      style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.secondaryButtonText}>
-                        {leaveBusy === 'export' ? 'Exporting…' : 'Export my data'}
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Cancel leaving household"
-                      disabled={leaveBusy !== null}
-                      onPress={() => {
-                        setConfirmingLeave(false);
-                        setLeaveFeedback(null);
-                      }}
-                      style={({ pressed }) => [styles.softButton, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.softButtonText}>Cancel</Text>
-                    </Pressable>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel="Confirm leaving household"
-                      accessibilityState={{ busy: leaveBusy === 'leave' }}
-                      disabled={leaveBusy !== null}
-                      onPress={() => {
-                        void handleConfirmLeave();
-                      }}
-                      style={({ pressed }) => [styles.dangerConfirmButton, pressed && styles.pressed]}
-                    >
-                      <Text style={styles.dangerConfirmText}>
-                        {leaveBusy === 'leave' ? 'Leaving…' : 'Leave household'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ) : null}
-            </View>
-          </View>
+          <AccountSection />
         </View>
 
         <View style={[styles.column, desktop && styles.columnDesktop]}>
@@ -691,53 +546,6 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body.semiBold,
     fontSize: 12,
     color: colors.berry,
-  },
-  accountActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  quietDangerButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 8,
-  },
-  quietDangerText: {
-    fontFamily: fonts.body.semiBold,
-    fontSize: 12,
-    color: colors.error,
-  },
-  leaveConfirm: {
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
-  },
-  leaveTitle: {
-    fontFamily: fonts.display.extraBold,
-    fontSize: 15,
-    color: colors.mutedPlum,
-  },
-  leaveBody: {
-    fontFamily: fonts.body.regular,
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.plumSoft,
-  },
-  leaveActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-    paddingTop: 4,
-  },
-  dangerConfirmButton: {
-    backgroundColor: colors.error,
-    borderRadius: radius.pill,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  dangerConfirmText: {
-    fontFamily: fonts.body.semiBold,
-    fontSize: 12,
-    color: colors.white,
   },
   sharingText: {
     flex: 1,
