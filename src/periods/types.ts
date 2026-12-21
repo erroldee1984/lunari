@@ -8,11 +8,13 @@ export const PERIOD_SYMPTOMS = [
 export type PeriodSymptom = (typeof PERIOD_SYMPTOMS)[number];
 
 export type PeriodDay = { date: string; flow: PeriodFlow };
+export type PeriodDaySymptom = { date: string; tag: PeriodSymptom };
 
 export type PeriodDetails = {
   note?: string | null;
   period_days?: PeriodDay[];
   period_symptoms?: { tag: PeriodSymptom }[];
+  period_day_symptoms?: PeriodDaySymptom[];
 };
 
 export type Period = PeriodDetails & {

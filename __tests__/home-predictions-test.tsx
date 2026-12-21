@@ -206,6 +206,9 @@ const defaultPeriodsState: PeriodsContextValue = {
   error: null,
   refreshPeriods: jest.fn(async () => {}),
   createPeriod: jest.fn(),
+  deletePeriod: jest.fn(async () => {}),
+  clearPeriodDay: jest.fn(async () => {}),
+  savePeriodDaySymptoms: jest.fn(async () => {}),
   deleteMyPeriodData: jest.fn(),
   updatePeriod: jest.fn(),
 };

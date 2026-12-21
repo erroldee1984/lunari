@@ -271,7 +271,7 @@ A is best on every axis. If an iPhone joins later, B is the path. The web build 
 - **Q20: extra logging for the future AI (A + B + C).**
   - An optional free-text note per period.
   - Flow intensity per day (Light / Medium / Heavy).
-  - Symptom tags per period: the prototype offers Cramps, Headache, Bloating, Tired, Mood swings, Back pain and Acne.
+  - Symptom tags can be period-wide or dated; existing period-wide tags are not assigned to dates. The prototype offers Cramps, Headache, Bloating, Tired, Mood swings, Back pain and Acne.
   - All of these are optional.
 - **Q21: backups and data rights (A).**
   - A weekly GitHub Action in a private repository runs `pg_dump` against the Supabase database and stores the dump somewhere private the user owns. The connection string is a GitHub secret.
@@ -307,7 +307,7 @@ A is best on every axis. If an iPhone joins later, B is the path. The web build 
 - `follows(follower_member_id, followed_member_id)`. A member's own reminders are implicit.
 - `periods(id, member_id, start_date, end_date null, note null, logged_by_member_id, updated_by_member_id, created_at, updated_at)`
 - `period_days(period_id, date, flow null check in ('light','medium','heavy'))`
-- `period_symptoms(period_id, tag)`. This could become per-day later if the AI needs it.
+- Period-wide and dated symptom tables: see `supabase/migrations/20261221010000_period_log_deletion.sql` and earlier migrations for their schema.
 - `predictions(id, member_id, cycle_index, predicted_start, predicted_end, buffer_before_days, buffer_after_days, days_late, confidence null, predictor, predictor_version, based_on_period_id, computed_at, is_active)`
 - `holidays(country, date, name, source, imported_at)`
 - `custom_days_off(id, household_id, date, label, added_by_member_id)`

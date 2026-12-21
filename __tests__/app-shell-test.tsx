@@ -1,5 +1,6 @@
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
+import { formatPeriodCsv } from '@/data-rights/period-csv';
 import { savePeriodCsv } from '@/data-rights/save-csv';
 import * as layoutHook from '@/shell/use-shell-layout';
 
@@ -103,6 +104,9 @@ jest.mock('@/periods/periods-context', () => ({
     refreshPeriods: jest.fn(),
     createPeriod: jest.fn(),
     updatePeriod: jest.fn(),
+    deletePeriod: jest.fn(async () => {}),
+    clearPeriodDay: jest.fn(async () => {}),
+    savePeriodDaySymptoms: jest.fn(async () => {}),
     deleteMyPeriodData: mockDeleteMyPeriodData,
   }),
 }));
@@ -116,6 +120,19 @@ describe('app shell', () => {
     mockRpc.mockReset().mockResolvedValue({ data: null, error: null });
   });
   afterEach(() => jest.restoreAllMocks());
+
+  test('period CSV includes dated symptoms even on a date with no flow', () => {
+    expect(formatPeriodCsv([{
+      id: 'period-1', start_date: '2026-12-10', end_date: null, note: null,
+      period_days: [{ date: '2026-12-10', flow: 'heavy' }],
+      period_symptoms: [{ tag: 'Tired' }],
+      period_day_symptoms: [{ date: '2026-12-11', tag: 'Cramps' }],
+    }])).toBe(
+      'period_id,start_date,end_date,flow_date,flow,symptoms,note,day_symptoms\r\n' +
+      'period-1,2026-12-10,,2026-12-10,heavy,Tired,,\r\n' +
+      'period-1,2026-12-10,,2026-12-11,,Tired,,Cramps\r\n',
+    );
+  });
 
   test('Settings exposes backup failures, downloads a CSV, and confirms deletion', async () => {
     mockRpc.mockImplementation(async (name) => name === 'get_backup_status' ? ({

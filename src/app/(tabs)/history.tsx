@@ -91,7 +91,8 @@ export default function HistoryScreen() {
               .sort((a, b) => a.date.localeCompare(b.date))
               .map(({ date, flow }) => `${formatShortDate(date, false)} ${FLOW_LABELS[flow]}`);
             const symptoms = PERIOD_SYMPTOMS.filter((tag) =>
-              period.period_symptoms?.some((symptom) => symptom.tag === tag),
+              period.period_symptoms?.some((symptom) => symptom.tag === tag) ||
+              period.period_day_symptoms?.some((symptom) => symptom.tag === tag),
             );
 
             return (

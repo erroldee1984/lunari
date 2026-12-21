@@ -23,6 +23,8 @@ A private app for one family to track menstrual periods together: a shared calen
 
 In **Settings**, tap the household name to rename it, or **Edit name** on your own member row to change your name. Anyone in the household can rename the household; each person can change only their own name. Names are trimmed and must contain 1–80 characters.
 
+To delete a period, open it for editing from Home or History and tap **Delete period**. This also deletes its day logs. To clear only a date's flow and dated symptoms, open the date on the Home calendar and tap **Clear this day**; the period, its note, other dates, and period-wide symptoms remain. The same day panel lets you log or edit dated symptoms. Existing period-wide symptoms remain editable on the period form. Either deletion requires confirmation and cannot be undone; Cancel leaves the data unchanged. Household members can use these actions for any member.
+
 ## Develop
 
 Requirements: Node 24 or later and npm.

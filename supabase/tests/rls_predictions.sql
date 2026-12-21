@@ -17,6 +17,7 @@ declare
   v_member_b1 uuid;
   v_code_a text;
   v_period_id uuid;
+  v_previous_period_id uuid;
   v_pred1 public.predictions;
   v_pred2 public.predictions;
   v_count integer;
@@ -102,10 +103,20 @@ begin
     raise exception 'RLS leak: user_b1 saw % prediction(s) from Household A', v_count;
   end if;
 
-  -- 5. Deleting Lyn's period removes her predictions.
+  -- 5. Deleting the latest entry recalculates predictions using the remaining period.
   perform set_config('request.jwt.claim.sub', v_user_a1::text, true);
-  delete from public.periods where id = v_period_id;
+  insert into public.periods (member_id, start_date, end_date)
+  values (v_member_a2, current_date - 13, current_date - 9)
+  returning id into v_previous_period_id;
 
+  delete from public.periods where id = v_period_id;
+  select * into v_pred1 from public.predictions where member_id = v_member_a2 and cycle_index = 1;
+  if v_pred1.based_on_period_id is distinct from v_previous_period_id
+     or v_pred1.predicted_start is distinct from (current_date - 13 + 28) then
+    raise exception 'Expected predictions based on the remaining period, got %', row_to_json(v_pred1);
+  end if;
+
+  delete from public.periods where id = v_previous_period_id;
   select count(*) into v_count from public.predictions where member_id = v_member_a2;
   if v_count <> 0 then
     raise exception 'Expected 0 predictions after deleting all periods, got %', v_count;

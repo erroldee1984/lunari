@@ -12,9 +12,9 @@ import {
 import { useAuth } from '@/auth/auth-context';
 import { deleteMyPeriods } from '@/data-rights/api';
 import { getSupabase } from '@/lib/supabase';
-import { createPeriodRow, fetchHouseholdPeriods, formatPeriodError, updatePeriodRow } from '@/periods/api';
+import { createPeriodRow, deletePeriodRow, fetchHouseholdPeriods, formatPeriodError, updatePeriodDayRow, updatePeriodRow } from '@/periods/api';
 import { sortPeriodsNewestFirst } from '@/periods/dates';
-import type { Period, PeriodInput } from '@/periods/types';
+import type { Period, PeriodInput, PeriodSymptom } from '@/periods/types';
 
 export type PeriodsContextValue = {
   periods: Period[];
@@ -23,10 +23,17 @@ export type PeriodsContextValue = {
   refreshPeriods: () => Promise<void>;
   createPeriod: (input: PeriodInput) => Promise<Period>;
   updatePeriod: (periodId: string, input: PeriodInput) => Promise<Period>;
+  deletePeriod: (periodId: string) => Promise<void>;
+  clearPeriodDay: (periodId: string, date: string) => Promise<void>;
+  savePeriodDaySymptoms: (periodId: string, date: string, symptoms: PeriodSymptom[]) => Promise<void>;
   deleteMyPeriodData: () => Promise<void>;
 };
 
 const PeriodsContext = createContext<PeriodsContextValue | null>(null);
+
+function upsertPeriod(periods: Period[], saved: Period): Period[] {
+  return sortPeriodsNewestFirst([saved, ...periods.filter((period) => period.id !== saved.id)]);
+}
 
 export function PeriodsProvider({ children }: { children: ReactNode }) {
   const { status, household, member } = useAuth();
@@ -48,6 +55,9 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
   const activeHouseholdIdRef = useRef<string | null>(householdId);
   activeHouseholdIdRef.current = householdId;
   const inFlightLoadSeqRef = useRef<number | null>(null);
+  const actorRef = useRef(member?.id);
+  actorRef.current = member?.id;
+  const pendingMutations = useRef(new Map<string, Promise<unknown>>());
 
   const loadPeriods = useCallback(async (targetHouseholdId: string) => {
     const client = getSupabase();
@@ -101,54 +111,115 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
     await loadPeriods(householdId);
   }, [householdId, loadPeriods]);
 
-  const mutatePeriod = useCallback(
-    async (
+  const mutatePeriods = useCallback(
+    async <Result,>(
       missingHouseholdMessage: string,
-      run: (client: NonNullable<ReturnType<typeof getSupabase>>) => Promise<Period>,
-    ): Promise<Period> => {
+      run: (client: NonNullable<ReturnType<typeof getSupabase>>) => Promise<Result>,
+      apply: (periods: Period[], result: Result) => Period[],
+      periodId?: string,
+    ): Promise<Result> => {
       const client = getSupabase();
       const targetHouseholdId = activeHouseholdIdRef.current;
       if (!client || !targetHouseholdId) {
         throw new Error(missingHouseholdMessage);
       }
-      const saved = await run(client);
-      if (activeHouseholdIdRef.current !== targetHouseholdId) {
+      const actor = actorRef.current;
+      const isActive = () => activeHouseholdIdRef.current === targetHouseholdId && actorRef.current === actor;
+      const perform = async () => {
+        if (!isActive()) throw new Error(missingHouseholdMessage);
+        const saved = await run(client);
+        if (!isActive()) return saved;
+
+        const hadPendingLoad = inFlightLoadSeqRef.current !== null;
+        requestSeqRef.current += 1;
+        inFlightLoadSeqRef.current = null;
+        setState((prev) => {
+          const basePeriods = prev.householdId === targetHouseholdId ? prev.periods : [];
+          return {
+            householdId: targetHouseholdId,
+            periods: apply(basePeriods, saved),
+            loading: false,
+            error: null,
+          };
+        });
+        if (hadPendingLoad) void loadPeriods(targetHouseholdId);
         return saved;
+      };
+
+      if (!periodId) return perform();
+
+      // Apply a period's saved responses in the same order as its writes.
+      const prior = pendingMutations.current.get(periodId);
+      const operation = prior ? prior.then(perform, perform) : perform();
+      pendingMutations.current.set(periodId, operation);
+      try {
+        return await operation;
+      } finally {
+        if (pendingMutations.current.get(periodId) === operation) {
+          pendingMutations.current.delete(periodId);
+        }
       }
-      const hadPendingLoad = inFlightLoadSeqRef.current !== null;
-      requestSeqRef.current += 1;
-      inFlightLoadSeqRef.current = null;
-      setState((prev) => {
-        const basePeriods = prev.householdId === targetHouseholdId ? prev.periods : [];
-        return {
-          householdId: targetHouseholdId,
-          periods: sortPeriodsNewestFirst([saved, ...basePeriods.filter((p) => p.id !== saved.id)]),
-          loading: false,
-          error: null,
-        };
-      });
-      if (hadPendingLoad) {
-        void loadPeriods(targetHouseholdId);
-      }
-      return saved;
     },
     [loadPeriods],
   );
 
   const createPeriod = useCallback(
     (input: PeriodInput) =>
-      mutatePeriod('You need to belong to a household before logging a period.', (client) =>
-        createPeriodRow(client, input),
+      mutatePeriods(
+        'You need to belong to a household before logging a period.',
+        (client) => createPeriodRow(client, input),
+        upsertPeriod,
       ),
-    [mutatePeriod],
+    [mutatePeriods],
   );
 
   const updatePeriod = useCallback(
     (periodId: string, input: PeriodInput) =>
-      mutatePeriod('You need to belong to a household before editing a period.', (client) =>
-        updatePeriodRow(client, periodId, input),
+      mutatePeriods(
+        'You need to belong to a household before editing a period.',
+        (client) => updatePeriodRow(client, periodId, input),
+        upsertPeriod,
+        periodId,
       ),
-    [mutatePeriod],
+    [mutatePeriods],
+  );
+
+  const deletePeriod = useCallback(
+    (periodId: string) => mutatePeriods(
+      'You need to belong to a household before deleting a period.',
+      (client) => deletePeriodRow(client, periodId),
+      (periods) => periods.filter((period) => period.id !== periodId),
+      periodId,
+    ),
+    [mutatePeriods],
+  );
+
+  const updatePeriodDay = useCallback(async (
+    periodId: string, date: string, symptoms: PeriodSymptom[], clearFlow: boolean,
+  ) => {
+    await mutatePeriods(
+      'You need to belong to a household before changing a day’s log.',
+      (client) => updatePeriodDayRow(client, periodId, date, symptoms, clearFlow),
+      (periods, audit) => periods.map((period) => period.id !== periodId ? period : {
+        ...period,
+        ...audit,
+        period_days: clearFlow ? period.period_days?.filter((day) => day.date !== date) : period.period_days,
+        period_day_symptoms: [
+          ...(period.period_day_symptoms ?? []).filter((item) => item.date !== date),
+          ...symptoms.map((tag) => ({ date, tag })),
+        ],
+      }),
+      periodId,
+    );
+  }, [mutatePeriods]);
+
+  const clearPeriodDay = useCallback(
+    (periodId: string, date: string) => updatePeriodDay(periodId, date, [], true),
+    [updatePeriodDay],
+  );
+  const savePeriodDaySymptoms = useCallback(
+    (periodId: string, date: string, symptoms: PeriodSymptom[]) => updatePeriodDay(periodId, date, symptoms, false),
+    [updatePeriodDay],
   );
 
   const deleteMyPeriodData = useCallback(async () => {
@@ -180,9 +251,12 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
       refreshPeriods,
       createPeriod,
       updatePeriod,
+      deletePeriod,
+      clearPeriodDay,
+      savePeriodDaySymptoms,
       deleteMyPeriodData,
     };
-  }, [householdId, state, refreshPeriods, createPeriod, updatePeriod, deleteMyPeriodData]);
+  }, [householdId, state, refreshPeriods, createPeriod, updatePeriod, deletePeriod, clearPeriodDay, savePeriodDaySymptoms, deleteMyPeriodData]);
 
   return <PeriodsContext.Provider value={value}>{children}</PeriodsContext.Provider>;
 }

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -13,9 +13,10 @@ import {
 import { useAuth } from '@/auth/auth-context';
 import { BrandSwitch } from '@/components/brand-switch';
 import { DateField } from '@/components/date-field';
+import { DestructiveConfirmation } from '@/components/destructive-confirmation';
 import { closeModalPanel, ModalPanel } from '@/components/modal-panel';
 import { formatPeriodError } from '@/periods/api';
-import { getTodayIsoDate, isValidIsoDate, validatePeriodForm } from '@/periods/dates';
+import { formatShortDate, getTodayIsoDate, isValidIsoDate, validatePeriodForm } from '@/periods/dates';
 import { DayLogFields } from '@/periods/day-log-fields';
 import { usePeriods } from '@/periods/periods-context';
 import type { PeriodFlow, PeriodInput } from '@/periods/types';
@@ -30,6 +31,11 @@ export default function LogScreen() {
   }>();
   const { periods, loading, error, refreshPeriods } = usePeriods();
   const [submitting, setSubmitting] = useState(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const normalizedPeriodId =
     typeof periodId === 'string' && periodId.trim().length > 0 ? periodId.trim() : undefined;
@@ -70,6 +76,7 @@ export default function LogScreen() {
             initialMemberId={normalizedMemberId}
             initialStartDate={normalizedStartDate}
             onDismiss={handleDismiss}
+            onDeleted={() => { if (mountedRef.current) closeModalPanel(); }}
             onSubmittingChange={setSubmitting}
             submitting={submitting}
           />
@@ -141,6 +148,7 @@ function LogPeriodForm({
   submitting,
   onSubmittingChange,
   onDismiss,
+  onDeleted,
 }: {
   existingPeriod: ReturnType<typeof usePeriods>['periods'][number] | null;
   initialMemberId?: string;
@@ -148,9 +156,10 @@ function LogPeriodForm({
   submitting: boolean;
   onSubmittingChange: (next: boolean) => void;
   onDismiss: () => void;
+  onDeleted: () => void;
 }) {
   const { member, members } = useAuth();
-  const { createPeriod, updatePeriod } = usePeriods();
+  const { createPeriod, updatePeriod, deletePeriod } = usePeriods();
   const isEditing = existingPeriod !== null;
   const today = getTodayIsoDate();
 
@@ -182,6 +191,9 @@ function LogPeriodForm({
   const [symptoms, setSymptoms] = useState(initialDetails.symptoms);
   const [note, setNote] = useState(initialDetails.note);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const deletingRef = useRef(false);
 
   useEffect(() => () => onSubmittingChange(false), [onSubmittingChange]);
 
@@ -252,6 +264,30 @@ function LogPeriodForm({
       onSubmittingChange(false);
     }
   };
+
+  const savedMember = existingPeriod && members.find((item) => item.id === existingPeriod.member_id);
+  if (confirmingDelete && existingPeriod && savedMember) {
+    return (
+      <DestructiveConfirmation
+        title={`Delete ${savedMember.display_name}’s period starting ${formatShortDate(existingPeriod.start_date, false)}?`}
+        detail="This deletes the period and all its day logs."
+        action="Delete period"
+        busy={submitting}
+        error={deleteError}
+        onCancel={() => { setConfirmingDelete(false); setDeleteError(null); }}
+        onConfirm={() => {
+          if (deletingRef.current) return;
+          deletingRef.current = true;
+          onSubmittingChange(true);
+          setDeleteError(null);
+          void deletePeriod(existingPeriod.id)
+            .then(onDeleted)
+            .catch((err) => setDeleteError(formatPeriodError(err)))
+            .finally(() => { deletingRef.current = false; onSubmittingChange(false); });
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -400,6 +436,16 @@ function LogPeriodForm({
             <Text style={styles.secondaryButtonText}>Cancel</Text>
           </Pressable>
         </View>
+        {savedMember ? (
+          <Pressable
+            accessibilityRole="button"
+            disabled={submitting}
+            onPress={() => setConfirmingDelete(true)}
+            style={styles.deleteButton}
+          >
+            <Text style={styles.deleteText}>Delete period</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </>
   );
@@ -428,6 +474,8 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingBottom: spacing.xs,
   },
+  deleteButton: { alignSelf: 'flex-start', paddingVertical: spacing.xs },
+  deleteText: { fontFamily: fonts.body.semiBold, color: colors.error },
   field: {
     gap: 6,
   },
