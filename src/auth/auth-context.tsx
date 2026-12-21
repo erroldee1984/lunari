@@ -234,7 +234,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (memberId: string, cycleLength: number) => {
       const client = getSupabase();
       if (!client) throw new Error('Supabase is not configured.');
+      const userId = currentUserIdRef.current;
       const updated = await updateMemberCycleLengthRow(client, memberId, cycleLength);
+      if (currentUserIdRef.current !== userId) return;
+      requestIdRef.current += 1;
       setMembers((prev) => prev.map((m) => (m.id === updated.id ? { ...m, cycle_length: updated.cycle_length } : m)));
       setMember((prev) => (prev?.id === updated.id ? { ...prev, cycle_length: updated.cycle_length } : prev));
     },
@@ -247,6 +250,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const savedName = await updateHouseholdNameRow(client, household.id, name);
     if (currentUserIdRef.current !== member.auth_user_id) return;
 
+    requestIdRef.current += 1;
     setHousehold((prev) => (prev?.id === household.id ? { ...prev, name: savedName } : prev));
     await refreshHousehold();
   }, [household, member, refreshHousehold]);
@@ -257,6 +261,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const displayName = await updateMemberNameRow(client, member.id, name);
     if (currentUserIdRef.current !== member.auth_user_id) return;
 
+    requestIdRef.current += 1;
     setMember((prev) => (prev?.id === member.id ? { ...prev, display_name: displayName } : prev));
     setMembers((prev) => prev.map((item) => (item.id === member.id ? { ...item, display_name: displayName } : item)));
     await refreshHousehold();
@@ -266,8 +271,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (memberId: string, color: MemberColorKey) => {
       const client = getSupabase();
       if (!client) throw new Error('Supabase is not configured.');
+      const userId = currentUserIdRef.current;
       try {
         const updated = await updateMemberColorRow(client, memberId, color);
+        if (currentUserIdRef.current !== userId) return;
+        requestIdRef.current += 1;
         setMembers((prev) => prev.map((m) => (m.id === updated.id ? { ...m, color: updated.color } : m)));
         setMember((prev) => (prev?.id === updated.id ? { ...prev, color: updated.color } : prev));
       } catch (err) {
