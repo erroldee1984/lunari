@@ -389,11 +389,9 @@ describe('AuthProvider state transitions and concurrency guards', () => {
       expect(latestAuth.status).toBe('ready');
     });
 
-    await expect(
-      act(async () => {
-        await latestAuth.leaveHousehold();
-      }),
-    ).rejects.toThrow('Network error');
+    await act(async () => {
+      await expect(latestAuth.leaveHousehold()).rejects.toThrow('Network error');
+    });
 
     expect(latestAuth.status).toBe('ready');
     expect(latestAuth.household?.name).toBe('Dee Family');
@@ -470,11 +468,9 @@ describe('AuthProvider state transitions and concurrency guards', () => {
       expect(latestAuth.status).toBe('ready');
     });
 
-    await expect(
-      act(async () => {
-        await latestAuth.leaveHousehold();
-      }),
-    ).rejects.toThrow('Network error');
+    await act(async () => {
+      await expect(latestAuth.leaveHousehold()).rejects.toThrow('Network error');
+    });
 
     expect(latestAuth.status).toBe('ready');
     expect(latestAuth.household?.name).toBe('Dee Family');
@@ -516,11 +512,9 @@ describe('AuthProvider state transitions and concurrency guards', () => {
       expect(latestAuth.status).toBe('ready');
     });
 
-    await expect(
-      act(async () => {
-        await latestAuth.leaveHousehold();
-      }),
-    ).rejects.toEqual(err);
+    await act(async () => {
+      await expect(latestAuth.leaveHousehold()).rejects.toEqual(err);
+    });
 
     expect(writePendingSpy).not.toHaveBeenCalled();
     expect(latestAuth.status).toBe('ready');

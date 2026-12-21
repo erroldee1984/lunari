@@ -87,11 +87,11 @@ begin
 
   -- Reminder follows (both directions), devices, logs, and deliveries.
   perform public.set_my_reminder_follow(v_member_b, true);
-  perform public.register_reminder_device(v_member_a, v_device_a, 'token-leave-a', 'Asia/Manila');
+  perform public.register_reminder_device(v_member_a, v_device_a, 'ExpoPushToken[leave-a]', 'Asia/Manila');
 
   perform set_config('request.jwt.claim.sub', v_user_b::text, true);
   perform public.set_my_reminder_follow(v_member_a, true);
-  perform public.register_reminder_device(v_member_b, v_device_b, 'token-leave-b', 'Asia/Manila');
+  perform public.register_reminder_device(v_member_b, v_device_b, 'ExpoPushToken[leave-b]', 'Asia/Manila');
 
   reset role;
   insert into private.reminder_log (recipient_id, subject_id, local_date, queued_at)
@@ -102,8 +102,8 @@ begin
   returning id into v_reminder_ba;
   insert into private.reminder_deliveries (reminder_id, device_id, token)
   values
-    (v_reminder_ab, v_device_a, 'token-leave-a'),
-    (v_reminder_ba, v_device_b, 'token-leave-b');
+    (v_reminder_ab, v_device_a, 'ExpoPushToken[leave-a]'),
+    (v_reminder_ba, v_device_b, 'ExpoPushToken[leave-b]');
 
   -- 1. Member A leaves Household 1 while Member B remains.
   set local role authenticated;

@@ -29,7 +29,7 @@ The owner asked for:
 - "the ability to delete log entries";
 - "the ability to assign roles. There should only be 2 roles. either a member or a planner. The planner role is a view only role and has the ability to use the Planner function of the application."
 
-Every person is currently a tracked member with full edit rights. Names can be changed in Settings (see the [README](../README.md)); entries cannot yet be deleted one item at a time, and nobody can leave a household.
+Every person is currently a tracked member with full edit rights. Names, deleting individual period entries or day logs, and leaving a household are available in the app (see the [README](../README.md)).
 
 ## Locked decisions
 
@@ -183,10 +183,10 @@ Checked in the code, not asked:
   - `members.display_name` is restricted to the caller's own row by the rename trigger;
   - periods can be deleted by anyone in the household (`grant select, delete on public.periods`, `periods_delete_household`);
   - `period_days` and `period_symptoms` have delete policies, and day logs cascade from periods.
-- **Missing in the app:** there's no delete-period, clear-day or leave UI. The only delete today is *Delete my data* (`delete_my_period_data()`), which deletes all of the caller's periods and predictions.
-- **Not in the schema yet:** there's no role column, and no leave RPC.
+- **Data deletion in the app:** delete-period, clear-day, *Leave household* (see the [README](../README.md)), and *Delete my data* (`delete_my_period_data()`, which deletes all of the caller's periods and predictions).
+- **Not in the schema yet:** there's no role column (and no last-Member role check in `leave_household()` yet).
 - **Tables:** `members` has `household_id`, a unique `auth_user_id`, `display_name`, `color`, `cycle_length`, `period_length_override`, `reminder_time` and `timezone`. Plans aren't stored (the Planner works them out in the app). Custom days off are stored in `public.custom_days_off`.
-- **RPCs:** `create_household`, `join_household`, `preview_household_invite`, `save_period`, `log_period_start_from_reminder`, `set_my_reminder_time`, `set_my_reminder_follow`, `get_my_reminder_follows`, `register_reminder_device`, `unregister_reminder_device`, `export_my_period_data`, `delete_my_period_data`, `get_backup_status` and `refresh_holidays`.
+- **RPCs:** `create_household`, `join_household`, `preview_household_invite`, `leave_household`, `save_period`, `log_period_start_from_reminder`, `set_my_reminder_time`, `set_my_reminder_follow`, `get_my_reminder_follows`, `register_reminder_device`, `unregister_reminder_device`, `export_my_period_data`, `delete_my_period_data`, `get_backup_status` and `refresh_holidays`.
 - **Release rules (OTA design):** migrations are applied before OTA updates and may only add things. So:
   - the role column defaults to `member` (every existing person becomes a Member);
   - existing RPC signatures stay working;
