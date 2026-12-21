@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BrandSymbol } from '@/components/brand-logo';
+import { FormScrollView } from '@/components/form-keyboard';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
@@ -14,16 +15,18 @@ type ScreenProps = {
   accessory?: ReactNode;
   /** For screens that scroll to a part of themselves, such as Home to a member card. */
   scrollRef?: Ref<ScrollViewInstance>;
+  keyboardAware?: boolean;
   children?: ReactNode;
 };
 
 /** Page frame shared by every screen: brand header, title and scrollable body. */
-export function Screen({ title, subtitle, accessory, scrollRef, children }: ScreenProps) {
+export function Screen({ title, subtitle, accessory, scrollRef, keyboardAware = false, children }: ScreenProps) {
   const layout = useShellLayout();
   const insets = useSafeAreaInsets();
   const desktop = layout === 'desktop';
+  const PageScrollView = keyboardAware ? FormScrollView : ScrollView;
   return (
-    <ScrollView
+    <PageScrollView
       ref={scrollRef}
       style={styles.root}
       contentContainerStyle={[
@@ -42,7 +45,7 @@ export function Screen({ title, subtitle, accessory, scrollRef, children }: Scre
         {accessory}
       </View>
       {children}
-    </ScrollView>
+    </PageScrollView>
   );
 }
 

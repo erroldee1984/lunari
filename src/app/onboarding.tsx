@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,6 +11,7 @@ import {
 
 import { useAuth } from '@/auth/auth-context';
 import { BrandSymbol } from '@/components/brand-logo';
+import { FormScrollView } from '@/components/form-keyboard';
 import { formatHouseholdError } from '@/household/api';
 import { FULL_SHARING_NOTICE, isValidInviteCode, normalizeInviteCode } from '@/household/invite';
 import type { InvitePreview } from '@/household/types';
@@ -126,7 +126,7 @@ export default function OnboardingScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container} style={styles.root}>
+    <FormScrollView contentContainerStyle={styles.container} style={styles.root}>
       <View style={styles.card}>
         <BrandSymbol size={48} />
         <Text accessibilityRole="header" style={styles.title}>
@@ -318,7 +318,7 @@ export default function OnboardingScreen() {
           </Text>
         </Pressable>
       </View>
-    </ScrollView>
+    </FormScrollView>
   );
 }
 
@@ -366,12 +366,14 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: radius.pill,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   modeTabActive: { backgroundColor: colors.white },
   modeTabText: {
     fontFamily: fonts.body.semiBold,
     fontSize: 13,
     color: colors.plumSoft,
+    textAlign: 'center',
   },
   modeTabTextActive: { color: colors.berry },
   form: { width: '100%', gap: spacing.md },

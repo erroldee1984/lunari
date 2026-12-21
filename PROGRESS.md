@@ -1,6 +1,6 @@
 # Project Progress
 
-Last updated: 2026-12-19 (Asia/Manila)
+Last updated: 2026-12-21 (Asia/Manila)
 
 ## Goal
 
@@ -391,9 +391,17 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 - `src/updates/version-footer.tsx`: renders a berry *New version X.Y.Z available · Download* link opening `https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk`, ordered below *Update ready · Restart* when both exist; never runs on web.
 - Tests: `__tests__/apk-release-check-test.ts` (8 tests covering newer/equal/older/malformed versions, failed/rate-limited requests, 24h throttle, and platform guard) and `__tests__/version-footer-test.tsx` (Download link, Restart-before-Download ordering, and web isolation). `npm run check` passes (29 suites / 253 tests).
 
+### Issue #50: Android keyboard visibility (implemented and phone-verified)
+
+- Android form scrolling follows the focused input in onboarding, Planner and Settings. The shared sheet shrinks above the keyboard so Android scrolls the focused input into view. Long period notes scroll inside the field. Settings uses the same form scrolling for future rename fields (#43).
+- On the Galaxy A06, the previous APK left **Your name** below the keyboard (field y=1302–1400, keyboard y=928). The local APK kept it visible in Create, Join and the invite-link flow, along with **Household name** and **Invite code or link**. The **Create household** and **Join with code** labels share a vertical center when one wraps.
+- Phone checks also covered Planner's **Plan name**, Settings' **Day off label**, and the note opened from the main log button and from the calendar day panel. The note stayed visible through six lines of typing. Closing the keyboard restored the sheet actions. The `Keyboard QA` test household was created with approval, and the log and Settings drafts were discarded.
+- Local captures are in the ignored `build/issue-50/` directory. The final local preview APK was built for the Galaxy A06's arm64-v8a architecture. `npm run check` passed (29 suites, 253 tests), and the web export built. The changes are committed on `fix/android-keyboard-visibility`.
+- Adds native dependencies (`react-native-keyboard-controller`, `react-native-reanimated`, `react-native-worklets`), so shipping this change requires an APK release (`npm run release:android`) rather than an OTA update.
+
 ## In Progress
 
-- All planned tickets (#1–#13 and #34–#37) are implemented, merged, verified, and closed. `v1.1.0` is published on GitHub Releases (`https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk`) and verified to receive OTA updates. No feature branch is active.
+- All planned tickets (#1–#13 and #34–#37) are implemented, merged, verified, and closed. `v1.1.0` is published on GitHub Releases (`https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk`) and verified to receive OTA updates.
 - #11 Notification actions merged via PR #32 and its silent-push fix via PR #33 (see above). Both migrations are applied, and a real cron reminder showed its buttons with Lunari closed. The smoke-test follow-ups merged via PR #30. The Android push test and Android smoke test passed on 2026-12-18 (see above). The web smoke test passed on 2026-12-19 with seven minor issues (see above). Their fixes merged via PR #31 and passed a web re-check the same day. The weekly backup is active in a dedicated private repository (Sunday 03:17 Manila). Its first run on 2026-12-18 recorded success in production, and its encrypted artifact restored into the hosted scratch project with counts matching production. The backup template and restore-script changes (GitHub artifact storage, bundled Supabase CA, pooler-safe restore) merged via PR #29 (`e3ea533`); its branches (local and remote) were deleted. The restored data was then wiped from the scratch project, which keeps its schema and nine migrations.
 
 ## Next Steps
