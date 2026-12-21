@@ -36,7 +36,8 @@ begin
   if v_export is distinct from jsonb_build_array(jsonb_build_object(
     'id', v_own_period, 'start_date', '2026-12-08', 'end_date', '2026-12-08', 'note', 'My note',
     'period_days', '[{"date":"2026-12-08","flow":"heavy"}]'::jsonb,
-    'period_symptoms', '[{"tag":"Tired"}]'::jsonb
+    'period_symptoms', '[{"tag":"Tired"}]'::jsonb,
+    'period_day_symptoms', '[]'::jsonb
   )) then
     raise exception 'Expected export to include only the caller''s period and its details';
   end if;
