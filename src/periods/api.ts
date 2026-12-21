@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { Period, PeriodInput } from '@/periods/types';
+import type { Period, PeriodInput, PeriodSymptom } from '@/periods/types';
 
-const PERIOD_FIELDS = '*, period_days(date, flow), period_symptoms(tag)';
+const PERIOD_FIELDS = '*, period_days(date, flow), period_symptoms(tag), period_day_symptoms(date, tag)';
 
 export function formatPeriodError(error: unknown): string {
   const message =
@@ -15,6 +15,9 @@ export function formatPeriodError(error: unknown): string {
   }
   if (message.includes('not_in_household')) {
     return 'You need to belong to a household before logging a period.';
+  }
+  if (message.includes('period_day_not_found')) {
+    return 'This day is no longer part of the period.';
   }
   return message || 'Something went wrong while saving the period. Please try again.';
 }
@@ -42,12 +45,35 @@ export function updatePeriodRow(
   return savePeriodRow(client, periodId, input);
 }
 
+export async function deletePeriodRow(client: SupabaseClient, periodId: string): Promise<void> {
+  const { error } = await client.from('periods').delete().eq('id', periodId);
+  if (error) throw error;
+}
+
+export async function updatePeriodDayRow(
+  client: SupabaseClient,
+  periodId: string,
+  date: string,
+  symptoms: PeriodSymptom[],
+  clearFlow: boolean,
+): Promise<Pick<Period, 'updated_at' | 'updated_by_member_id'>> {
+  const { data, error } = await client.rpc('update_period_day', {
+    p_period_id: periodId,
+    p_date: date,
+    p_symptoms: symptoms,
+    p_clear_flow: clearFlow,
+  });
+
+  if (error) throw error;
+  return data;
+}
+
 async function savePeriodRow(
   client: SupabaseClient,
   periodId: string | null,
   input: PeriodInput,
 ): Promise<Period> {
-  const { data, error } = await client.rpc('save_period', {
+  const { data, error } = await client.rpc('save_period_with_day_symptoms', {
     p_period_id: periodId,
     p_member_id: input.memberId,
     p_start_date: input.startDate,

@@ -81,6 +81,9 @@ function makePeriodsState(overrides: Partial<PeriodsContextValue> = {}): Periods
     loading: false,
     error: null,
     refreshPeriods: jest.fn(async () => {}),
+    deletePeriod: jest.fn(async () => {}),
+    clearPeriodDay: jest.fn(async () => {}),
+    savePeriodDaySymptoms: jest.fn(async () => {}),
     deleteMyPeriodData: jest.fn(async () => {}),
     createPeriod: jest.fn(async (input) => ({
       id: 'p-new',
@@ -186,6 +189,80 @@ describe('period logging and History screen', () => {
 
     expect(await screen.findByText('End date cannot be before start date.')).toBeTruthy();
     expect(mockPeriodsState.current.createPeriod).not.toHaveBeenCalled();
+  });
+
+  test('deleting an existing period names the member and date, supports cancel, and allows retry after an error', async () => {
+    const deletePeriod = jest.fn().mockRejectedValueOnce(new Error('Network unavailable')).mockResolvedValueOnce(undefined);
+    mockPeriodsState.current = Object.assign(makePeriodsState({
+      periods: [{
+        id: 'p-delete', member_id: 'm-2', start_date: '2026-12-09', end_date: '2026-12-12',
+        note: null, logged_by_member_id: 'm-1', updated_by_member_id: null,
+        created_at: '2026-12-09T08:00:00Z', updated_at: '2026-12-09T08:00:00Z',
+      }],
+    }), { deletePeriod });
+    await renderRouter(APP, { initialUrl: '/log?periodId=p-delete' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete period' }));
+    expect(screen.getByText(/Delete Lyn.s period starting Dec 9/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(deletePeriod).not.toHaveBeenCalled();
+    expect(screen.getByRole('header', { name: 'Edit period' })).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete period' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete period' }));
+    expect(await screen.findByText('Network unavailable')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete period' }));
+    expect(deletePeriod).toHaveBeenCalledTimes(2);
+    expect(deletePeriod).toHaveBeenLastCalledWith('p-delete');
+    expect(mockPeriodsState.current.updatePeriod).not.toHaveBeenCalled();
+  });
+
+  test('clearing a day names the member and date, only clears that date, and handles server errors', async () => {
+    const clearPeriodDay = jest.fn().mockRejectedValueOnce(new Error('Could not clear this day.')).mockResolvedValueOnce(undefined);
+    mockPeriodsState.current = Object.assign(makePeriodsState({
+      periods: [{
+        id: 'p-clear', member_id: 'm-2', start_date: '2026-12-09', end_date: '2026-12-12',
+        note: 'Keep this note', logged_by_member_id: 'm-1', updated_by_member_id: null,
+        created_at: '2026-12-09T08:00:00Z', updated_at: '2026-12-09T08:00:00Z',
+        period_days: [{ date: '2026-12-09', flow: 'light' }, { date: '2026-12-10', flow: 'medium' }],
+      }],
+    }), { clearPeriodDay });
+    await renderRouter(APP, { initialUrl: '/day?date=2026-12-10' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Clear this day' }));
+    expect(screen.getByText(/Clear Lyn.s log for Dec 10/)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(clearPeriodDay).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear this day' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear this day' }));
+    expect(await screen.findByText('Could not clear this day.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear this day' }));
+    expect(clearPeriodDay).toHaveBeenCalledTimes(2);
+    expect(clearPeriodDay).toHaveBeenLastCalledWith('p-clear', '2026-12-10');
+    expect(mockPeriodsState.current.deletePeriod).not.toHaveBeenCalled();
+  });
+
+  test('the day screen edits symptoms for the selected date without changing period-wide tags', async () => {
+    const savePeriodDaySymptoms = jest.fn(async () => {});
+    mockPeriodsState.current = makePeriodsState({
+      savePeriodDaySymptoms,
+      periods: [{
+        id: 'p-symptoms', member_id: 'm-2', start_date: '2026-12-09', end_date: '2026-12-12',
+        note: null, logged_by_member_id: 'm-1', updated_by_member_id: null,
+        created_at: '2026-12-09T08:00:00Z', updated_at: '2026-12-09T08:00:00Z',
+        period_symptoms: [{ tag: 'Acne' }],
+        period_day_symptoms: [{ date: '2026-12-10', tag: 'Tired' }, { date: '2026-12-11', tag: 'Cramps' }],
+      }],
+    });
+    await renderRouter(APP, { initialUrl: '/day?date=2026-12-10' });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Edit symptoms' }));
+    expect(screen.getByRole('checkbox', { name: 'Tired' }).props.accessibilityState.checked).toBe(true);
+    expect(screen.getByRole('checkbox', { name: 'Acne' }).props.accessibilityState.checked).toBe(false);
+    expect(screen.getByRole('checkbox', { name: 'Cramps' }).props.accessibilityState.checked).toBe(false);
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Headache' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Save symptoms' }));
+    expect(savePeriodDaySymptoms).toHaveBeenCalledWith('p-symptoms', '2026-12-10', ['Tired', 'Headache']);
   });
 
   test('History shows periods newest first with logged-by info and edits an ongoing period to add end date', async () => {

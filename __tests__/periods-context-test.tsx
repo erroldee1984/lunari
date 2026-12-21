@@ -72,6 +72,33 @@ describe('PeriodsProvider loading and concurrency guards', () => {
     jest.restoreAllMocks();
   });
 
+  test('a deletion requested during a save stays applied after both writes settle', async () => {
+    const period = makePeriod('p-1', '2026-12-10');
+    jest.spyOn(supabaseModule, 'getSupabase').mockReturnValue(mockClient);
+    jest.spyOn(authModule, 'useAuth').mockReturnValue(makeAuthState('h-1'));
+    jest.spyOn(periodsApi, 'fetchHouseholdPeriods').mockResolvedValue([period]);
+    let finishSave!: (saved: Period) => void;
+    jest.spyOn(periodsApi, 'updatePeriodRow').mockImplementation(() => new Promise((resolve) => {
+      finishSave = resolve;
+    }));
+    const deleteRow = jest.spyOn(periodsApi, 'deletePeriodRow').mockResolvedValue();
+    await render(<PeriodsProvider><Consumer /></PeriodsProvider>);
+    await waitFor(() => expect(latestPeriods.periods).toEqual([period]));
+
+    await act(async () => {
+      const saving = latestPeriods.updatePeriod(period.id, {
+        memberId: period.member_id, startDate: period.start_date, endDate: period.end_date,
+      });
+      const deleting = latestPeriods.deletePeriod(period.id);
+      expect(deleteRow).not.toHaveBeenCalled();
+      finishSave({ ...period, note: 'Edited while deleting' });
+      await Promise.all([saving, deleting]);
+    });
+
+    expect(deleteRow).toHaveBeenCalledWith(mockClient, period.id);
+    expect(latestPeriods.periods).toEqual([]);
+  });
+
   test('exposes loading=true before the deferred initial fetch runs when Supabase is configured, and loading=false when unconfigured or without household', async () => {
     jest.useFakeTimers();
 

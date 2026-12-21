@@ -216,6 +216,13 @@ begin
   end if;
 
   begin
+    perform public.update_period_day(v_period_id, date '2026-12-11', array[]::text[], true);
+    raise exception 'Expected a different household to be refused when clearing the day';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  begin
     perform public.save_period(
       v_period_id,
       v_member_a2,
@@ -236,10 +243,45 @@ begin
     raise exception 'Expected empty day logs when omitted';
   end if;
 
-  -- 7. Deleting a period cascades to period_days and period_symptoms.
+  -- 7. Clear one date without touching other days, period details or undated tags.
   perform set_config('request.jwt.claim.sub', v_user_a1::text, true);
+  update public.periods set end_date = date '2026-12-12', note = 'Keep this note' where id = v_period_id;
+  insert into public.period_days (period_id, date, flow) values (v_period_id, date '2026-12-12', 'heavy');
   insert into public.period_symptoms (period_id, tag) values (v_period_id, 'Cramps');
+  perform public.update_period_day(v_period_id, date '2026-12-11', array['Cramps']);
+  perform public.update_period_day(v_period_id, date '2026-12-12', array['Cramps', 'Tired']);
+  v_saved := public.save_period_with_day_symptoms(v_period_id, v_member_a2, date '2026-12-11', date '2026-12-12');
+  if jsonb_array_length(v_saved->'period_day_symptoms') <> 3 then
+    raise exception 'Expected period saves to return the dated symptoms';
+  end if;
+
+  perform public.update_period_day(v_period_id, date '2026-12-11', array[]::text[], true);
+  if exists (select 1 from public.period_days where period_id = v_period_id and date = date '2026-12-11')
+     or exists (select 1 from public.period_day_symptoms where period_id = v_period_id and date = date '2026-12-11') then
+    raise exception 'Expected the selected date to be cleared';
+  end if;
+  if not exists (select 1 from public.period_days where period_id = v_period_id and date = date '2026-12-12' and flow = 'heavy')
+     or (select count(*) from public.period_day_symptoms where period_id = v_period_id and date = date '2026-12-12') <> 2
+     or not exists (select 1 from public.period_symptoms where period_id = v_period_id and tag = 'Cramps')
+     or not exists (
+       select 1 from public.periods where id = v_period_id and note = 'Keep this note'
+       and start_date = date '2026-12-11' and end_date = date '2026-12-12'
+     ) then
+    raise exception 'Clear must preserve the rest of the period';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', v_user_a2::text, true);
+  if not exists (
+    select 1 from jsonb_array_elements(public.export_my_period_data()) as entry
+    where entry->>'id' = v_period_id::text and jsonb_array_length(entry->'period_day_symptoms') = 2
+  ) then
+    raise exception 'Expected the owner export to include both remaining dated symptoms';
+  end if;
+
+  -- 8. Deleting a period cascades to flow, dated symptoms and period-wide symptoms.
+  perform set_config('request.jwt.claim.sub', v_user_a1::text, true);
   delete from public.periods where id = v_period_id;
+  reset role;
 
   select count(*) into v_count from public.period_days where period_id = v_period_id;
   if v_count <> 0 then
@@ -249,9 +291,11 @@ begin
   if v_count <> 0 then
     raise exception 'Expected cascade delete of period_symptoms, found %', v_count;
   end if;
+  if exists (select 1 from public.period_day_symptoms where period_id = v_period_id) then
+    raise exception 'Expected cascade delete of period_day_symptoms';
+  end if;
 
-  -- 8. anon role has zero access.
-  reset role;
+  -- 9. anon role has zero access.
   set local role anon;
   begin
     perform count(*) from public.period_days;

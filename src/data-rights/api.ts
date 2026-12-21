@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { Period, PeriodDay, PeriodSymptom } from '@/periods/types';
+import type { Period, PeriodDay, PeriodDaySymptom, PeriodSymptom } from '@/periods/types';
 
 export type BackupStatus = {
   last_attempt_at: string;
@@ -12,6 +12,7 @@ export type BackupStatus = {
 export type ExportPeriod = Pick<Period, 'id' | 'start_date' | 'end_date' | 'note'> & {
   period_days: PeriodDay[];
   period_symptoms: { tag: PeriodSymptom }[];
+  period_day_symptoms?: PeriodDaySymptom[];
 };
 
 export async function exportMyPeriods(client: SupabaseClient): Promise<ExportPeriod[]> {

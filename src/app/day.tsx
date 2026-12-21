@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
@@ -7,29 +8,73 @@ import { CalendarDot } from '@/calendar/month-calendar';
 import { closeModalPanel, ModalPanel } from '@/components/modal-panel';
 import { buildDaysOffIndex, getOffDay, isFreeDay } from '@/calendar/days-off';
 import { describeMemberDayStatus, formatDayTitle, getMemberDayStatus, householdCoverageEnd } from '@/calendar/month';
+import { DestructiveConfirmation } from '@/components/destructive-confirmation';
 import { groupByMember } from '@/household/group-by-member';
 import { holidayCountryName } from '@/days-off/country';
 import { useDaysOff } from '@/days-off/days-off-context';
-import { getTodayIsoDate, isValidIsoDate } from '@/periods/dates';
+import { formatPeriodError } from '@/periods/api';
+import { formatShortDate, getTodayIsoDate, isValidIsoDate } from '@/periods/dates';
+import { SymptomChips } from '@/periods/day-log-fields';
 import { usePeriods } from '@/periods/periods-context';
+import { FLOW_LABELS, type PeriodSymptom } from '@/periods/types';
 import { usePredictions } from '@/predictions/predictions-context';
 import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius } from '@/theme/tokens';
+
+type DayLogTarget = {
+  periodId: string;
+  memberName: string;
+  date: string;
+  periodStart: string;
+  mode: 'clear' | 'symptoms';
+};
 
 /** Day detail panel opened from the Home calendar (bottom sheet on phones, dialog on desktop). */
 export default function DayScreen() {
   const { date } = useLocalSearchParams<{ date?: string }>();
   const { members } = useAuth();
-  const { periods } = usePeriods();
+  const { periods, clearPeriodDay, savePeriodDaySymptoms } = usePeriods();
   const { predictions } = usePredictions();
   const { country, holidays, customDaysOff } = useDaysOff();
   const today = getTodayIsoDate();
   const day = typeof date === 'string' && isValidIsoDate(date) ? date : today;
+  const [target, setTarget] = useState<DayLogTarget | null>(null);
+  const [symptoms, setSymptoms] = useState<PeriodSymptom[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false);
 
+  const cancelEdit = () => {
+    if (savingRef.current) return;
+    setTarget(null);
+    setError(null);
+  };
+
+  const submitEdit = async (edit: DayLogTarget) => {
+    if (savingRef.current) return;
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      if (edit.mode === 'clear') {
+        await clearPeriodDay(edit.periodId, edit.date);
+      } else {
+        await savePeriodDaySymptoms(edit.periodId, edit.date, symptoms);
+      }
+      setTarget(null);
+    } catch (err) {
+      setError(formatPeriodError(err));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  const periodsByMember = groupByMember(periods);
   const statuses = members.map((m) => ({
     member: m,
     status: getMemberDayStatus({
-      periods: periods.filter((p) => p.member_id === m.id),
+      periods: periodsByMember.get(m.id) ?? [],
       predictions: predictions.filter((p) => p.member_id === m.id),
       periodLengthOverride: m.period_length_override,
       date: day,
@@ -44,7 +89,7 @@ export default function DayScreen() {
       new Map(members.map((m) => [m.id, m.display_name])),
     ),
   );
-  const coverageEnd = householdCoverageEnd(members, groupByMember(periods), groupByMember(predictions));
+  const coverageEnd = householdCoverageEnd(members, periodsByMember, groupByMember(predictions));
   const beyondEstimates = coverageEnd !== null && day > coverageEnd;
   const free =
     !beyondEstimates &&
@@ -55,6 +100,48 @@ export default function DayScreen() {
   const hint = offDay
     ? `${offDay.label}${offDay.holidays.length > 0 ? ` · ${holidayCountryName(country)} public holiday` : ''}`
     : 'Weekday';
+
+  if (target) {
+    const label = `${target.memberName}’s log for ${formatShortDate(target.date)}`;
+    return (
+      <ModalPanel name="day" onDismiss={cancelEdit} dismissDisabled={saving}>
+        {target.mode === 'clear' ? (
+          <DestructiveConfirmation
+            title={`Clear ${label}?`}
+            detail={`Period starting ${formatShortDate(target.periodStart)}.`}
+            action="Clear this day"
+            busy={saving}
+            error={error}
+            onCancel={cancelEdit}
+            onConfirm={() => { void submitEdit(target); }}
+          />
+        ) : (
+          <ScrollView contentContainerStyle={styles.symptomEditor}>
+            <Text accessibilityRole="header" style={styles.title}>Symptoms in {label}</Text>
+            <SymptomChips
+              symptoms={symptoms}
+              disabled={saving}
+              onToggle={(tag) => setSymptoms((prev) => prev.includes(tag)
+                ? prev.filter((item) => item !== tag)
+                : [...prev, tag])}
+            />
+            {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+            <View style={styles.actions}>
+              <Pressable accessibilityRole="button" disabled={saving} onPress={cancelEdit} style={styles.secondaryButton}>
+                <Text style={styles.secondaryButtonText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button" accessibilityLabel="Save symptoms" disabled={saving}
+                onPress={() => { void submitEdit(target); }} style={styles.primaryButton}
+              >
+                <Text style={styles.primaryButtonText}>{saving ? 'Saving…' : 'Save symptoms'}</Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+        )}
+      </ModalPanel>
+    );
+  }
 
   return (
     <ModalPanel name="day" onDismiss={closeModalPanel}>
@@ -75,6 +162,12 @@ export default function DayScreen() {
 
       <ScrollView contentContainerStyle={styles.list}>
         {statuses.map(({ member: m, status }) => {
+          const displayedPeriod = status?.kind === 'logged' ? status.period : null;
+          const dayLogs = (periodsByMember.get(m.id) ?? []).flatMap((period) => {
+            const flow = period.period_days?.find((entry) => entry.date === day)?.flow;
+            const tags = period.period_day_symptoms?.filter((entry) => entry.date === day).map((entry) => entry.tag) ?? [];
+            return flow || tags.length || period.id === displayedPeriod?.id ? [{ period, flow, tags }] : [];
+          });
           return (
             <View key={m.id} testID={`day-status-${m.id}`} style={styles.row}>
               <View style={styles.rowName}>
@@ -85,7 +178,33 @@ export default function DayScreen() {
                 )}
                 <Text style={styles.memberName}>{m.display_name}</Text>
               </View>
-              <Text style={styles.statusText}>{describeMemberDayStatus(status)}</Text>
+              <View style={styles.rowDetails}>
+                <Text style={styles.statusText}>{describeMemberDayStatus(status)}</Text>
+                {dayLogs.map(({ period, flow, tags }) => {
+                  const dayTarget = { periodId: period.id, memberName: m.display_name, date: day, periodStart: period.start_date };
+                  return (
+                    <View key={period.id} style={styles.dayEntry}>
+                      {dayLogs.length > 1 ? (
+                        <Text style={styles.statusText}>Period starting {formatShortDate(period.start_date)}</Text>
+                      ) : null}
+                      {flow || tags.length ? (
+                        <Text style={styles.statusText}>{[flow && FLOW_LABELS[flow], ...tags].filter(Boolean).join(' · ')}</Text>
+                      ) : null}
+                      <Pressable accessibilityRole="button" style={styles.dayAction} onPress={() => {
+                        setSymptoms(tags);
+                        setTarget({ ...dayTarget, mode: 'symptoms' });
+                      }}>
+                        <Text style={styles.editText}>{tags.length ? 'Edit symptoms' : 'Log symptoms'}</Text>
+                      </Pressable>
+                      {flow || tags.length ? (
+                        <Pressable accessibilityRole="button" style={styles.dayAction} onPress={() => setTarget({ ...dayTarget, mode: 'clear' })}>
+                          <Text style={styles.clearText}>Clear this day</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  );
+                })}
+              </View>
             </View>
           );
         })}
@@ -158,11 +277,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
-  rowName: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  rowName: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   memberName: {
     fontFamily: fonts.body.bold,
     fontSize: 13,
     color: colors.mutedPlum,
+    flexShrink: 1,
   },
   statusText: {
     flexShrink: 1,
@@ -171,6 +291,13 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.mutedPlum,
   },
+  rowDetails: { flexShrink: 1, alignItems: 'flex-end' },
+  dayEntry: { alignItems: 'flex-end' },
+  symptomEditor: { gap: 10, paddingVertical: 8 },
+  dayAction: { paddingVertical: 6 },
+  editText: { fontFamily: fonts.body.semiBold, color: colors.berry, fontSize: 12 },
+  clearText: { fontFamily: fonts.body.semiBold, color: colors.error, fontSize: 12 },
+  error: { fontFamily: fonts.body.regular, color: colors.error, fontSize: 13 },
   freeRow: {
     flexDirection: 'row',
     alignItems: 'center',

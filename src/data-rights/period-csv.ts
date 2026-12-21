@@ -8,14 +8,25 @@ function csvCell(value: string): string {
 }
 
 export function formatPeriodCsv(periods: readonly ExportPeriod[]): string {
-  const lines = ['period_id,start_date,end_date,flow_date,flow,symptoms,note'];
+  const hasDatedSymptoms = periods.some((period) => period.period_day_symptoms?.length);
+  const lines = [
+    'period_id,start_date,end_date,flow_date,flow,symptoms,note' + (hasDatedSymptoms ? ',day_symptoms' : ''),
+  ];
   for (const period of periods) {
-    const days = period.period_days.length ? period.period_days : [null];
+    const flows = new Map(period.period_days.map(({ date, flow }) => [date, flow]));
+    const tagsByDate = new Map<string, string[]>();
+    for (const { date, tag } of period.period_day_symptoms ?? []) {
+      const tags = tagsByDate.get(date) ?? [];
+      tags.push(tag);
+      tagsByDate.set(date, tags);
+    }
+    const dates = [...new Set([...flows.keys(), ...tagsByDate.keys()])].sort();
     const symptoms = period.period_symptoms.map(({ tag }) => tag).join('; ');
-    for (const day of days) {
+    for (const date of dates.length ? dates : ['']) {
       lines.push([
-        period.id, period.start_date, period.end_date ?? '', day?.date ?? '', day?.flow ?? '',
+        period.id, period.start_date, period.end_date ?? '', date, flows.get(date) ?? '',
         symptoms, period.note ?? '',
+        ...(hasDatedSymptoms ? [tagsByDate.get(date)?.join('; ') ?? ''] : []),
       ].map(csvCell).join(','));
     }
   }

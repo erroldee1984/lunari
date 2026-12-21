@@ -112,6 +112,9 @@ jest.mock('@/periods/periods-context', () => ({
     refreshPeriods: jest.fn(async () => {}),
     createPeriod: jest.fn(),
     updatePeriod: jest.fn(),
+    deletePeriod: jest.fn(async () => {}),
+    clearPeriodDay: jest.fn(async () => {}),
+    savePeriodDaySymptoms: jest.fn(async () => {}),
     deleteMyPeriodData: jest.fn(),
   }),
 }));

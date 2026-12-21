@@ -83,25 +83,8 @@ export function DayLogFields({
       ) : null}
 
       <View style={styles.field}>
-        <Text style={styles.label}>Symptoms</Text>
-        <View style={styles.chips}>
-          {PERIOD_SYMPTOMS.map((tag) => {
-            const checked = symptoms.includes(tag);
-            return (
-              <Pressable
-                key={tag}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked }}
-                aria-checked={checked}
-                disabled={disabled}
-                onPress={() => onToggleSymptom(tag)}
-                style={[styles.chip, checked && styles.chipSelected]}
-              >
-                <Text style={[styles.optionText, checked && styles.selectedChipText]}>{tag}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Text style={styles.label}>Period symptoms</Text>
+        <SymptomChips symptoms={symptoms} onToggle={onToggleSymptom} disabled={disabled} />
       </View>
 
       <View style={styles.field}>
@@ -120,6 +103,33 @@ export function DayLogFields({
         <Text style={styles.hint}>Visible to everyone in the household, like the dates.</Text>
       </View>
     </>
+  );
+}
+
+export function SymptomChips({ symptoms, onToggle, disabled }: {
+  symptoms: readonly PeriodSymptom[];
+  onToggle: (tag: PeriodSymptom) => void;
+  disabled: boolean;
+}) {
+  return (
+    <View style={styles.chips}>
+      {PERIOD_SYMPTOMS.map((tag) => {
+        const checked = symptoms.includes(tag);
+        return (
+          <Pressable
+            key={tag}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked }}
+            aria-checked={checked}
+            disabled={disabled}
+            onPress={() => onToggle(tag)}
+            style={[styles.chip, checked && styles.chipSelected]}
+          >
+            <Text style={[styles.optionText, checked && styles.selectedChipText]}>{tag}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 

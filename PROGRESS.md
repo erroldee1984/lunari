@@ -401,6 +401,8 @@ The design/prototype and all 13 GitHub tickets (#1–#13) are complete. Issue #1
 
 ## In Progress
 
+- [#44 Delete a period entry and clear a day's log](https://github.com/erroldee1984/lunari/issues/44) is implemented on `feat/period-log-deletion`. Both actions confirm the member and date before changing anything. The existing period delete cascades to logs and triggers prediction recomputation. The day screen can save dated symptoms and clear the selected date's flow and symptoms without changing the period, note or other dates. Existing period-wide tags remain undated, while dated symptoms appear in History and personal data exports. `npm run check` passed (29 suites, 264 tests), and the period predictions and day log SQL tests passed in local PGlite. Apply the additive migration before deploying the app changes.
+
 - [#43 Rename yourself and the household](https://github.com/erroldee1984/lunari/issues/43) is implemented on `feat/household-renaming`. Settings edits names in the existing cards and shares saved names through the household state. The additive migration keeps household rename access for everyone in the household and limits member renames to the caller's own row. `npm run check` passed (29 suites, 257 tests), the web export built, and the household permissions and member colour SQL tests passed locally in PGlite. Apply the migration before deploying the app changes.
 
 - All planned tickets (#1–#13 and #34–#37) are implemented, merged, verified, and closed. `v1.1.0` is published on GitHub Releases (`https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk`) and verified to receive OTA updates.
