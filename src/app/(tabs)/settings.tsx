@@ -7,6 +7,7 @@ import { useAuth } from '@/auth/auth-context';
 import { DaysOffSection } from '@/days-off/days-off-section';
 import { Screen } from '@/components/screen';
 import { YourDataSection } from '@/data-rights/your-data-section';
+import { AccountSection } from '@/household/account-section';
 import { formatHouseholdError } from '@/household/api';
 import { buildInviteShareMessage, buildInviteShareUrl } from '@/household/invite';
 import { MemberColorSwatches, useMemberColorChange } from '@/household/member-color-swatches';
@@ -19,8 +20,16 @@ import { colors, fonts, radius, spacing } from '@/theme/tokens';
 import { VersionFooter } from '@/updates/version-footer';
 
 export default function SettingsScreen() {
-  const { household, member, members, user, error, refreshHousehold, signOut, updateMemberCycleLength, renameHousehold, renameSelf } =
-    useAuth();
+  const {
+    household,
+    member,
+    members,
+    error,
+    refreshHousehold,
+    updateMemberCycleLength,
+    renameHousehold,
+    renameSelf,
+  } = useAuth();
   const { periods } = usePeriods();
   const desktop = useShellLayout() === 'desktop';
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -263,24 +272,7 @@ export default function SettingsScreen() {
             </View>
           </View>
 
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Account</Text>
-            <View style={styles.card}>
-              <View style={[styles.setRow, styles.setRowLast]}>
-                <Text style={[styles.rowLabel, styles.rowFlex]}>
-                  {user?.email ?? 'Google account'}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Sign out"
-                  onPress={signOut}
-                  style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-                >
-                  <Text style={styles.secondaryButtonText}>Sign out</Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
+          <AccountSection />
         </View>
 
         <View style={[styles.column, desktop && styles.columnDesktop]}>

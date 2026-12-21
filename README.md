@@ -25,6 +25,8 @@ In **Settings**, tap the household name to rename it, or **Edit name** on your o
 
 To delete a period, open it for editing from Home or History and tap **Delete period**. This also deletes its day logs. To clear only a date's flow and dated symptoms, open the date on the Home calendar and tap **Clear this day**; the period, its note, other dates, and period-wide symptoms remain. The same day panel lets you log or edit dated symptoms. Existing period-wide symptoms remain editable on the period form. Either deletion requires confirmation and cannot be undone; Cancel leaves the data unchanged. Household members can use these actions for any member.
 
+To leave the household, open **Settings › Account** and tap **Leave household** next to **Sign out**. An inline confirmation explains that your periods, day logs, predictions, and reminder settings will be deleted and cannot be undone, offers **Export my data** first, and warns if you are the last person that the household, its invite code, and its custom days off will also be deleted. **Cancel** leaves everything unchanged. Confirming keeps you signed in with no household and returns you to onboarding to create or join one again; other members' periods and custom days off stay.
+
 ## Develop
 
 Requirements: Node 24 or later and npm.

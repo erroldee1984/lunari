@@ -6,7 +6,9 @@ import {
   createHouseholdRpc,
   fetchHouseholdState,
   formatHouseholdError,
+  isNotInHouseholdError,
   joinHouseholdRpc,
+  leaveHouseholdRpc,
   previewHouseholdInviteRpc,
   updateHouseholdNameRow,
   updateMemberColorRow,
@@ -40,6 +42,7 @@ export type AuthContextValue = {
   joinHousehold: (input: { inviteCode: string; displayName: string }) => Promise<void>;
   renameHousehold: (name: string) => Promise<void>;
   renameSelf: (name: string) => Promise<void>;
+  leaveHousehold: () => Promise<void>;
   updateMemberCycleLength: (memberId: string, cycleLength: number) => Promise<void>;
   /** Change any household member's colour; it must not be in use by another member. */
   updateMemberColor: (memberId: string, color: MemberColorKey) => Promise<void>;
@@ -273,6 +276,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await refreshHousehold();
   }, [member, refreshHousehold]);
 
+  const leaveHousehold = useCallback(async () => {
+    const client = getSupabase();
+    if (!client || !member) throw new Error('Your household is unavailable.');
+    const userId = member.auth_user_id;
+    try {
+      await leaveHouseholdRpc(client);
+    } catch (err) {
+      if (!isNotInHouseholdError(err)) throw err;
+    }
+    if (currentUserIdRef.current !== userId) return;
+
+    requestIdRef.current += 1;
+    mutationRevisionRef.current += 1;
+    setHousehold(null);
+    setMember(null);
+    setMembers([]);
+    setError(null);
+    setStatus('needs-household');
+    await setPendingInviteCode(null).catch(() => {});
+  }, [member, setPendingInviteCode]);
+
   const updateMemberColor = useCallback(
     async (memberId: string, color: MemberColorKey) => {
       const client = getSupabase();
@@ -312,6 +336,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       joinHousehold,
       renameHousehold,
       renameSelf,
+      leaveHousehold,
       updateMemberCycleLength,
       updateMemberColor,
     }),
@@ -332,6 +357,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       joinHousehold,
       renameHousehold,
       renameSelf,
+      leaveHousehold,
       updateMemberCycleLength,
       updateMemberColor,
     ],

@@ -41,6 +41,7 @@ function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextVa
     updateMemberCycleLength: jest.fn(async () => {}),
     renameHousehold: jest.fn(async () => {}),
     renameSelf: jest.fn(async () => {}),
+    leaveHousehold: jest.fn(async () => {}),
     updateMemberColor: jest.fn(async () => {}),
     ...overrides,
   };

@@ -32,6 +32,10 @@ const mockUpdatesState = {
 const mockUseUpdates = jest.fn(() => mockUpdatesState.current);
 const mockReloadAsync = jest.fn(async () => {});
 
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
+
 jest.mock('expo-application', () => ({
   get nativeApplicationVersion() {
     return mockNativeApplicationVersion.current;
@@ -97,6 +101,7 @@ const mockAuthState: AuthContextValue = {
   updateMemberCycleLength: jest.fn(async () => {}),
   renameHousehold: jest.fn(async () => {}),
   renameSelf: jest.fn(async () => {}),
+  leaveHousehold: jest.fn(async () => {}),
   updateMemberColor: jest.fn(async () => {}),
 };
 
