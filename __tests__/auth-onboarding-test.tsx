@@ -1,3 +1,4 @@
+import { within } from '@testing-library/react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Clipboard from 'expo-clipboard';
 import * as Linking from 'expo-linking';
@@ -38,6 +39,8 @@ function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextVa
     previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Dee Family', member_count: 1 })),
     joinHousehold: jest.fn(async () => {}),
     updateMemberCycleLength: jest.fn(async () => {}),
+    renameHousehold: jest.fn(async () => {}),
+    renameSelf: jest.fn(async () => {}),
     updateMemberColor: jest.fn(async () => {}),
     ...overrides,
   };
@@ -185,8 +188,8 @@ describe('auth, onboarding, and settings flows', () => {
     expect(screen.getByText('3K3FWF')).toBeTruthy();
   });
 
-  test('Settings displays the household invite code and all household members with their colours', async () => {
-    mockAuthState.current = makeAuthState({
+  function makeReadyAuthState() {
+    return makeAuthState({
       status: 'ready',
       user: {
         id: 'u-1',
@@ -242,6 +245,10 @@ describe('auth, onboarding, and settings flows', () => {
         },
       ],
     });
+  }
+
+  test('Settings displays the household invite code and all household members with their colours', async () => {
+    mockAuthState.current = makeReadyAuthState();
 
     await renderRouter(APP, { initialUrl: '/settings' });
 
@@ -250,6 +257,34 @@ describe('auth, onboarding, and settings flows', () => {
     expect(screen.getAllByText('Lyn').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Members & colours')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Share link' })).toBeTruthy();
+  });
+
+  test.each([
+    ['Rename household', 'Household name', 'renameHousehold', 'Dee Family', 'The Dee Home'],
+    ['Edit name', 'Your name', 'renameSelf', 'Errol', 'Errol Dee'],
+  ] as const)('Settings %s validates and saves a trimmed name', async (button, label, action, currentName, nextName) => {
+    const rename = jest.fn(async () => {});
+    mockAuthState.current = Object.assign(makeReadyAuthState(), { [action]: rename });
+    await renderRouter(APP, { initialUrl: '/settings' });
+
+    const ownRow = await screen.findByTestId('settings-member-m-1');
+    expect(within(ownRow).getByRole('button', { name: 'Edit name' })).toBeTruthy();
+    expect(within(screen.getByTestId('settings-member-m-2')).queryByRole('button', { name: 'Edit name' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: button }));
+    const input = screen.getByLabelText(label);
+    expect(input.props.value).toBe(currentName);
+
+    for (const invalid of ['   ', 'x'.repeat(81)]) {
+      await fireEvent.changeText(input, invalid);
+      await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
+      expect(screen.getByText('Enter a name with 1 to 80 characters.')).toBeTruthy();
+      expect(rename).not.toHaveBeenCalled();
+    }
+
+    await fireEvent.changeText(input, `  ${nextName}  `);
+    await fireEvent.press(screen.getByRole('button', { name: 'Save name' }));
+    expect(rename).toHaveBeenCalledWith(nextName);
+    await waitFor(() => expect(screen.queryByLabelText(label)).toBeNull());
   });
 
   test('renders error screen with retry and sign out when household fetch fails', async () => {

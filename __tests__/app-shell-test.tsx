@@ -63,6 +63,8 @@ jest.mock('@/auth/auth-context', () => ({
     previewInvite: jest.fn(),
     joinHousehold: jest.fn(),
     updateMemberCycleLength: jest.fn(),
+    renameHousehold: jest.fn(async () => {}),
+    renameSelf: jest.fn(async () => {}),
     updateMemberColor: jest.fn(),
   }),
 }));

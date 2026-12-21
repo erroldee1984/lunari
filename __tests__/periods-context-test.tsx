@@ -38,6 +38,8 @@ function makeAuthState(householdId: string | null): AuthContextValue {
     previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Household', member_count: 1 })),
     joinHousehold: jest.fn(async () => {}),
     updateMemberCycleLength: jest.fn(async () => {}),
+    renameHousehold: jest.fn(async () => {}),
+    renameSelf: jest.fn(async () => {}),
     updateMemberColor: jest.fn(async () => {}),
   };
 }

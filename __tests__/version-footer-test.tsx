@@ -95,6 +95,8 @@ const mockAuthState: AuthContextValue = {
   previewInvite: jest.fn(async () => ({ id: 'h-1', name: 'Dee Family', member_count: 1 })),
   joinHousehold: jest.fn(async () => {}),
   updateMemberCycleLength: jest.fn(async () => {}),
+  renameHousehold: jest.fn(async () => {}),
+  renameSelf: jest.fn(async () => {}),
   updateMemberColor: jest.fn(async () => {}),
 };
 
