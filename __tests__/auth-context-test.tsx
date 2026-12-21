@@ -322,4 +322,81 @@ describe('AuthProvider state transitions and concurrency guards', () => {
     expect(latestAuth.error).toBeNull();
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
+
+  test('leaveHousehold clears household state, routes to needs-household while signed in, and allows creating a household again', async () => {
+    setupSupabase(makeSession('u-1'));
+    jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);
+    const writePendingSpy = jest.spyOn(pendingInviteStorage, 'writePendingInviteCode').mockResolvedValue();
+    const initial = makeHouseholdState('u-1', 'Dee Family');
+    const recreated = makeHouseholdState('u-1', 'Fresh Family');
+    jest
+      .spyOn(householdApi, 'fetchHouseholdState')
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce(recreated);
+    const leaveSpy = jest
+      .spyOn(householdApi, 'leaveHouseholdRpc')
+      .mockResolvedValue({ household_deleted: false });
+    const createSpy = jest.spyOn(householdApi, 'createHouseholdRpc').mockResolvedValue({
+      household: recreated.household,
+      member: recreated.member,
+    });
+
+    await render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(latestAuth.status).toBe('ready');
+    });
+
+    await act(async () => {
+      await latestAuth.leaveHousehold();
+    });
+
+    expect(leaveSpy).toHaveBeenCalledTimes(1);
+    expect(writePendingSpy).toHaveBeenCalledWith(null);
+    expect(latestAuth.status).toBe('needs-household');
+    expect(latestAuth.user?.id).toBe('u-1');
+    expect(latestAuth.household).toBeNull();
+    expect(latestAuth.member).toBeNull();
+    expect(latestAuth.members).toEqual([]);
+
+    await act(async () => {
+      await latestAuth.createHousehold({ householdName: 'Fresh Family', displayName: 'Alice' });
+    });
+
+    expect(createSpy).toHaveBeenCalledTimes(1);
+    expect(latestAuth.status).toBe('ready');
+    expect(latestAuth.household?.name).toBe('Fresh Family');
+  });
+
+  test('leaveHousehold keeps household state intact when the RPC fails', async () => {
+    setupSupabase(makeSession('u-1'));
+    jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);
+    jest.spyOn(pendingInviteStorage, 'writePendingInviteCode').mockResolvedValue();
+    jest.spyOn(householdApi, 'fetchHouseholdState').mockResolvedValue(makeHouseholdState('u-1', 'Dee Family'));
+    jest.spyOn(householdApi, 'leaveHouseholdRpc').mockRejectedValue(new Error('Network error'));
+
+    await render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(latestAuth.status).toBe('ready');
+    });
+
+    await expect(
+      act(async () => {
+        await latestAuth.leaveHousehold();
+      }),
+    ).rejects.toThrow('Network error');
+
+    expect(latestAuth.status).toBe('ready');
+    expect(latestAuth.household?.name).toBe('Dee Family');
+    expect(latestAuth.member?.id).toBe('m-u-1');
+  });
 });

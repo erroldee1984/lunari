@@ -37,6 +37,9 @@ export function formatHouseholdError(error: unknown): string {
   if (message.includes('invalid_display_name')) {
     return 'Please enter your name (1 to 80 characters).';
   }
+  if (message.includes('not_in_household')) {
+    return 'You are not in a household.';
+  }
   if (message.includes('not_authenticated')) {
     return 'Please sign in again to continue.';
   }
@@ -171,4 +174,12 @@ export async function updateMemberCycleLengthRow(
 
   if (error) throw error;
   return data as Member;
+}
+
+export async function leaveHouseholdRpc(
+  client: SupabaseClient,
+): Promise<{ household_deleted: boolean }> {
+  const { data, error } = await client.rpc('leave_household');
+  if (error) throw error;
+  return (data ?? { household_deleted: false }) as { household_deleted: boolean };
 }
