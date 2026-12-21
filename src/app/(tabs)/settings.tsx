@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Clipboard from 'expo-clipboard';
 import { useRef, useState } from 'react';
-import { Platform, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { DaysOffSection } from '@/days-off/days-off-section';
@@ -19,7 +19,7 @@ import { colors, fonts, radius, spacing } from '@/theme/tokens';
 import { VersionFooter } from '@/updates/version-footer';
 
 export default function SettingsScreen() {
-  const { household, member, members, user, error, refreshHousehold, signOut, updateMemberCycleLength } =
+  const { household, member, members, user, error, refreshHousehold, signOut, updateMemberCycleLength, renameHousehold, renameSelf } =
     useAuth();
   const { periods } = usePeriods();
   const desktop = useShellLayout() === 'desktop';
@@ -28,6 +28,8 @@ export default function SettingsScreen() {
   const [savingCycleIds, setSavingCycleIds] = useState<Record<string, boolean>>({});
   const savingCycleIdsRef = useRef<Set<string>>(new Set());
   const [cycleError, setCycleError] = useState<string | null>(null);
+  const [editingHousehold, setEditingHousehold] = useState(false);
+  const [editingSelf, setEditingSelf] = useState(false);
   const colorChange = useMemberColorChange();
 
   const inviteCode = household?.invite_code ?? '';
@@ -109,10 +111,27 @@ export default function SettingsScreen() {
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Household</Text>
             <View style={styles.card}>
-              <View style={styles.setRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Rename household"
+                accessibilityValue={{ text: household?.name }}
+                accessibilityState={{ expanded: editingHousehold }}
+                disabled={!household || !member || editingHousehold}
+                onPress={() => setEditingHousehold(true)}
+                style={({ pressed }) => [styles.setRow, pressed && styles.pressed]}
+              >
                 <Text style={styles.rowLabel}>Name</Text>
-                <Text style={styles.rowValueBold}>{household?.name ?? 'Your household'}</Text>
-              </View>
+                <Text style={styles.householdName}>{household?.name ?? 'Your household'}</Text>
+              </Pressable>
+              {editingHousehold && household ? (
+                <RenameField
+                  key={household.id}
+                  label="Household name"
+                  currentName={household.name}
+                  onSave={renameHousehold}
+                  onClose={() => setEditingHousehold(false)}
+                />
+              ) : null}
 
               <View style={styles.setRow}>
                 <Text style={styles.rowLabel}>Invite code</Text>
@@ -206,6 +225,22 @@ export default function SettingsScreen() {
                         void colorChange.changeColor(item, color);
                       }}
                     />
+                    {isYou && (editingSelf ? (
+                      <RenameField
+                        label="Your name"
+                        currentName={item.display_name}
+                        onSave={renameSelf}
+                        onClose={() => setEditingSelf(false)}
+                      />
+                    ) : (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => setEditingSelf(true)}
+                        style={({ pressed }) => [styles.softButton, pressed && styles.pressed]}
+                      >
+                        <Text style={styles.softButtonText}>Edit name</Text>
+                      </Pressable>
+                    ))}
                   </View>
                 );
               })}
@@ -327,6 +362,77 @@ export default function SettingsScreen() {
   );
 }
 
+function RenameField({ label, currentName, onSave, onClose }: {
+  label: string;
+  currentName: string;
+  onSave: (name: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState(currentName);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+
+  const save = async () => {
+    if (savingRef.current) return;
+    const name = draft.trim();
+    if (!name || Array.from(name).length > 80) {
+      setError('Enter a name with 1 to 80 characters.');
+      return;
+    }
+
+    savingRef.current = true;
+    setSaving(true);
+    setError(null);
+    try {
+      await onSave(name);
+      onClose();
+    } catch (err) {
+      setError(formatHouseholdError(err));
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  };
+
+  return (
+    <View style={styles.renameForm}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <TextInput
+        accessibilityLabel={label}
+        autoCapitalize="words"
+        editable={!saving}
+        onChangeText={(value) => {
+          setDraft(value);
+          setError(null);
+        }}
+        style={styles.nameInput}
+        value={draft}
+      />
+      {error ? <Text accessibilityRole="alert" style={styles.errorText}>{error}</Text> : null}
+      <View style={styles.renameActions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Save name"
+          disabled={saving}
+          onPress={() => { void save(); }}
+          style={({ pressed }) => [styles.softButton, (pressed || saving) && styles.pressed]}
+        >
+          <Text style={styles.softButtonText}>{saving ? 'Saving…' : 'Save name'}</Text>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          disabled={saving}
+          onPress={onClose}
+          style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+        >
+          <Text style={styles.secondaryButtonText}>Cancel</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   grid: { gap: spacing.md },
   gridDesktop: { flexDirection: 'row', alignItems: 'flex-start', gap: 28 },
@@ -382,10 +488,32 @@ const styles = StyleSheet.create({
   rowFlex: {
     flex: 1,
   },
-  rowValueBold: {
+  householdName: {
     fontFamily: fonts.body.bold,
     fontSize: 13,
     color: colors.mutedPlum,
+    flexShrink: 1,
+    textAlign: 'right',
+  },
+  renameForm: {
+    alignSelf: 'stretch',
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+  },
+  nameInput: {
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    fontFamily: fonts.body.regular,
+    fontSize: 14,
+    color: colors.mutedPlum,
+  },
+  renameActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
   codeInline: {
     flexDirection: 'row',
@@ -475,6 +603,7 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body.bold,
     fontSize: 13,
     color: colors.mutedPlum,
+    flexShrink: 1,
   },
   memberColor: {
     fontFamily: fonts.body.regular,

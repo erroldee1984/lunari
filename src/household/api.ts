@@ -133,6 +133,30 @@ export async function updateMemberColorRow(
   return data as Member;
 }
 
+export async function updateHouseholdNameRow(client: SupabaseClient, householdId: string, name: string) {
+  const { data, error } = await client
+    .from('households')
+    .update({ name })
+    .eq('id', householdId)
+    .select('name')
+    .single<{ name: string }>();
+
+  if (error) throw error;
+  return data.name;
+}
+
+export async function updateMemberNameRow(client: SupabaseClient, memberId: string, displayName: string) {
+  const { data, error } = await client
+    .from('members')
+    .update({ display_name: displayName })
+    .eq('id', memberId)
+    .select('display_name')
+    .single<{ display_name: string }>();
+
+  if (error) throw error;
+  return data.display_name;
+}
+
 export async function updateMemberCycleLengthRow(
   client: SupabaseClient,
   memberId: string,

@@ -8,8 +8,10 @@ import {
   formatHouseholdError,
   joinHouseholdRpc,
   previewHouseholdInviteRpc,
+  updateHouseholdNameRow,
   updateMemberColorRow,
   updateMemberCycleLengthRow,
+  updateMemberNameRow,
 } from '@/household/api';
 import { normalizeInviteCode } from '@/household/invite';
 import { readPendingInviteCode, writePendingInviteCode } from '@/household/pending-invite-storage';
@@ -36,6 +38,8 @@ export type AuthContextValue = {
   createHousehold: (input: { householdName: string; displayName: string }) => Promise<void>;
   previewInvite: (inviteCode: string) => Promise<InvitePreview>;
   joinHousehold: (input: { inviteCode: string; displayName: string }) => Promise<void>;
+  renameHousehold: (name: string) => Promise<void>;
+  renameSelf: (name: string) => Promise<void>;
   updateMemberCycleLength: (memberId: string, cycleLength: number) => Promise<void>;
   /** Change any household member's colour; it must not be in use by another member. */
   updateMemberColor: (memberId: string, color: MemberColorKey) => Promise<void>;
@@ -52,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingInviteCode, setPendingInviteCodeState] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const mutationRevisionRef = useRef(0);
   const currentUserIdRef = useRef<string | null>(null);
   const pendingInviteTouchedRef = useRef(false);
 
@@ -91,8 +96,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus((prev) => (prev === 'ready' && sameUser ? 'ready' : 'loading'));
 
     try {
-      const state = await fetchHouseholdState(client, nextSession.user.id);
-      if (requestId !== requestIdRef.current) return;
+      let state;
+      do {
+        const revision = mutationRevisionRef.current;
+        state = await fetchHouseholdState(client, nextSession.user.id);
+        if (requestId !== requestIdRef.current) return;
+        if (revision === mutationRevisionRef.current) break;
+      } while (true);
 
       if (!state) {
         setHousehold(null);
@@ -230,21 +240,50 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (memberId: string, cycleLength: number) => {
       const client = getSupabase();
       if (!client) throw new Error('Supabase is not configured.');
+      const userId = currentUserIdRef.current;
       const updated = await updateMemberCycleLengthRow(client, memberId, cycleLength);
-      setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
-      setMember((prev) => (prev?.id === updated.id ? updated : prev));
+      if (currentUserIdRef.current !== userId) return;
+      mutationRevisionRef.current += 1;
+      setMembers((prev) => prev.map((m) => (m.id === updated.id ? { ...m, cycle_length: updated.cycle_length } : m)));
+      setMember((prev) => (prev?.id === updated.id ? { ...prev, cycle_length: updated.cycle_length } : prev));
     },
     [],
   );
+
+  const renameHousehold = useCallback(async (name: string) => {
+    const client = getSupabase();
+    if (!client || !household || !member) throw new Error('Your household is unavailable.');
+    const savedName = await updateHouseholdNameRow(client, household.id, name);
+    if (currentUserIdRef.current !== member.auth_user_id) return;
+
+    mutationRevisionRef.current += 1;
+    setHousehold((prev) => (prev?.id === household.id ? { ...prev, name: savedName } : prev));
+    await refreshHousehold();
+  }, [household, member, refreshHousehold]);
+
+  const renameSelf = useCallback(async (name: string) => {
+    const client = getSupabase();
+    if (!client || !member) throw new Error('Your member profile is unavailable.');
+    const displayName = await updateMemberNameRow(client, member.id, name);
+    if (currentUserIdRef.current !== member.auth_user_id) return;
+
+    mutationRevisionRef.current += 1;
+    setMember((prev) => (prev?.id === member.id ? { ...prev, display_name: displayName } : prev));
+    setMembers((prev) => prev.map((item) => (item.id === member.id ? { ...item, display_name: displayName } : item)));
+    await refreshHousehold();
+  }, [member, refreshHousehold]);
 
   const updateMemberColor = useCallback(
     async (memberId: string, color: MemberColorKey) => {
       const client = getSupabase();
       if (!client) throw new Error('Supabase is not configured.');
+      const userId = currentUserIdRef.current;
       try {
         const updated = await updateMemberColorRow(client, memberId, color);
-        setMembers((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
-        setMember((prev) => (prev?.id === updated.id ? updated : prev));
+        if (currentUserIdRef.current !== userId) return;
+        mutationRevisionRef.current += 1;
+        setMembers((prev) => prev.map((m) => (m.id === updated.id ? { ...m, color: updated.color } : m)));
+        setMember((prev) => (prev?.id === updated.id ? { ...prev, color: updated.color } : prev));
       } catch (err) {
         // Another device may have taken the colour since this list loaded: reload it.
         await refreshHousehold().catch(() => {});
@@ -271,6 +310,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       createHousehold,
       previewInvite,
       joinHousehold,
+      renameHousehold,
+      renameSelf,
       updateMemberCycleLength,
       updateMemberColor,
     }),
@@ -289,6 +330,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       createHousehold,
       previewInvite,
       joinHousehold,
+      renameHousehold,
+      renameSelf,
       updateMemberCycleLength,
       updateMemberColor,
     ],

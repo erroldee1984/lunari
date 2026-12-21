@@ -158,6 +158,94 @@ describe('AuthProvider state transitions and concurrency guards', () => {
     expect(latestAuth.error).toBe('Temporary outage');
   });
 
+  test('shares saved names with consumers even if the following refresh fails', async () => {
+    setupSupabase(makeSession('u-1'));
+    jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);
+    const initial = makeHouseholdState('u-1', 'Original');
+    const otherMember = makeHouseholdState('u-2', 'Other').member;
+    jest.spyOn(householdApi, 'fetchHouseholdState')
+      .mockResolvedValueOnce({ ...initial, members: [initial.member, otherMember] })
+      .mockRejectedValue(new Error('Temporary outage'));
+    const saveHousehold = jest.spyOn(householdApi, 'updateHouseholdNameRow').mockResolvedValue('Dee Home');
+    const saveMember = jest.spyOn(householdApi, 'updateMemberNameRow').mockResolvedValue('Errol Dee');
+
+    await render(<AuthProvider><Consumer /></AuthProvider>);
+    await waitFor(() => expect(latestAuth.status).toBe('ready'));
+    await act(async () => {
+      await latestAuth.renameHousehold('Dee Home');
+      await latestAuth.renameSelf('Errol Dee');
+    });
+
+    expect(saveHousehold).toHaveBeenCalledWith(expect.anything(), 'h-u-1', 'Dee Home');
+    expect(saveMember).toHaveBeenCalledWith(expect.anything(), 'm-u-1', 'Errol Dee');
+    expect(latestAuth.household?.name).toBe('Dee Home');
+    expect(latestAuth.member?.display_name).toBe('Errol Dee');
+    expect(latestAuth.members.map((item) => item.display_name)).toEqual(['Errol Dee', 'Other']);
+  });
+
+  test('a delayed colour save keeps the name saved while it was in flight', async () => {
+    setupSupabase(makeSession('u-1'));
+    jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);
+    const initial = makeHouseholdState('u-1', 'Original');
+    const renamed = { ...initial.member, display_name: 'Errol Dee' };
+    jest.spyOn(householdApi, 'fetchHouseholdState')
+      .mockResolvedValueOnce({ ...initial, members: [initial.member] })
+      .mockResolvedValue({ ...initial, member: renamed, members: [renamed] });
+    jest.spyOn(householdApi, 'updateMemberNameRow').mockResolvedValue('Errol Dee');
+    let finishColor!: (value: HouseholdState['member']) => void;
+    jest.spyOn(householdApi, 'updateMemberColorRow').mockImplementation(
+      () => new Promise((resolve) => { finishColor = resolve; }),
+    );
+
+    await render(<AuthProvider><Consumer /></AuthProvider>);
+    await waitFor(() => expect(latestAuth.status).toBe('ready'));
+    await act(async () => {
+      const pendingColor = latestAuth.updateMemberColor(initial.member.id, 'teal');
+      await latestAuth.renameSelf('Errol Dee');
+      finishColor({ ...initial.member, color: 'teal' });
+      await pendingColor;
+    });
+
+    expect(latestAuth.member).toMatchObject({ display_name: 'Errol Dee', color: 'teal' });
+    expect(latestAuth.members[0]).toMatchObject({ display_name: 'Errol Dee', color: 'teal' });
+  });
+
+  test.each(['household', 'self'] as const)(
+    'a pending %s rename refresh cannot undo shared member saves', async (kind) => {
+      setupSupabase(makeSession('u-1'));
+      jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);
+      const initial = makeHouseholdState('u-1', 'Original');
+      const state = { ...initial, members: [initial.member] };
+      let finishRefresh!: (value: HouseholdState) => void;
+      const savedMember = { ...initial.member, color: 'teal' as const, cycle_length: 30, reminder_time: '09:00', display_name: kind === 'self' ? 'New Name' : 'Original' };
+      const savedState = { ...state, household: { ...state.household, name: kind === 'household' ? 'Home' : 'Original' }, member: savedMember, members: [savedMember] };
+      jest.spyOn(householdApi, 'fetchHouseholdState')
+        .mockResolvedValueOnce(state)
+        .mockImplementationOnce(() => new Promise((resolve) => { finishRefresh = resolve; }))
+        .mockResolvedValueOnce(savedState);
+      jest.spyOn(householdApi, 'updateHouseholdNameRow').mockResolvedValue('Home');
+      jest.spyOn(householdApi, 'updateMemberNameRow').mockResolvedValue('New Name');
+      jest.spyOn(householdApi, 'updateMemberColorRow').mockResolvedValue({ ...initial.member, color: 'teal' });
+      jest.spyOn(householdApi, 'updateMemberCycleLengthRow').mockResolvedValue({ ...initial.member, cycle_length: 30 });
+
+      await render(<AuthProvider><Consumer /></AuthProvider>);
+      await waitFor(() => expect(latestAuth.status).toBe('ready'));
+      await act(async () => {
+        const pendingRename = kind === 'household' ? latestAuth.renameHousehold('Home') : latestAuth.renameSelf('New Name');
+        await waitFor(() => expect(finishRefresh).toBeDefined());
+        await latestAuth.updateMemberColor(initial.member.id, 'teal');
+        await latestAuth.updateMemberCycleLength(initial.member.id, 30);
+        finishRefresh(state);
+        await pendingRename;
+      });
+      expect(latestAuth.member).toMatchObject({ color: 'teal', cycle_length: 30 });
+      expect(latestAuth.members[0]).toMatchObject({ color: 'teal', cycle_length: 30, reminder_time: '09:00' });
+      expect(latestAuth.member?.reminder_time).toBe('09:00');
+      if (kind === 'household') expect(latestAuth.household?.name).toBe('Home');
+      else expect(latestAuth.member?.display_name).toBe('New Name');
+    },
+  );
+
   test('gates initial load on pending invite storage, transitions signed-out to loading on sign-in, and drops stale fetch results', async () => {
     setupSupabase(null);
 

@@ -18,6 +18,8 @@ declare
   v_count integer;
   v_updated integer;
   v_name text;
+  v_member_a1 uuid;
+  v_member_a2 uuid;
 begin
   -- Seed three test auth users.
   insert into auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -31,8 +33,25 @@ begin
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   set local role authenticated;
 
-  v_res_a1 := public.create_household('Dee Family', 'Errol', 'Asia/Manila');
+  begin
+    perform public.create_household(E'\t' || chr(160), 'Errol', 'Asia/Manila');
+    raise exception 'Expected blank household name to be refused';
+  exception when invalid_parameter_value then
+    if sqlerrm <> 'invalid_household_name' then raise; end if;
+  end;
+  begin
+    perform public.create_household('Dee Family', chr(65279), 'Asia/Manila');
+    raise exception 'Expected blank creator name to be refused';
+  exception when invalid_parameter_value then
+    if sqlerrm <> 'invalid_display_name' then raise; end if;
+  end;
+
+  v_res_a1 := public.create_household(E'\tDee Family\t', chr(160) || 'Errol' || chr(65279), 'Asia/Manila');
+  if v_res_a1->'household'->>'name' <> 'Dee Family' or v_res_a1->'member'->>'display_name' <> 'Errol' then
+    raise exception 'Expected trimmed creation names, got %', v_res_a1;
+  end if;
   v_household_a := (v_res_a1->'household'->>'id')::uuid;
+  v_member_a1 := (v_res_a1->'member'->>'id')::uuid;
   v_code_a := v_res_a1->'household'->>'invite_code';
 
   if v_code_a !~ '^[A-HJ-NP-Z2-9]{6}$' then
@@ -60,7 +79,17 @@ begin
     raise exception 'Unexpected invite preview: %', v_preview;
   end if;
 
-  v_res_a2 := public.join_household(v_code_a, 'Lyn', 'Asia/Manila');
+  begin
+    perform public.join_household(v_code_a, E'\t' || chr(160), 'Asia/Manila');
+    raise exception 'Expected blank joining name to be refused';
+  exception when invalid_parameter_value then
+    if sqlerrm <> 'invalid_display_name' then raise; end if;
+  end;
+  v_res_a2 := public.join_household(v_code_a, E'\tLyn\t', 'Asia/Manila');
+  if v_res_a2->'member'->>'display_name' <> 'Lyn' then
+    raise exception 'Expected trimmed joining name, got %', v_res_a2;
+  end if;
+  v_member_a2 := (v_res_a2->'member'->>'id')::uuid;
   if (v_res_a2->'member'->>'color') <> 'plum' then
     raise exception 'Expected second member default colour plum, got %', v_res_a2->'member'->>'color';
   end if;
@@ -136,7 +165,53 @@ begin
     raise exception 'RLS leak: user_a1 saw Household B';
   end if;
 
-  -- 7. anon role has no access to households, members, or household RPCs.
+  -- 7. A member can rename their household and themselves.
+  perform set_config('request.jwt.claim.sub', v_user_a2::text, true);
+  update public.households set name = '  Dee Home  ' where id = v_household_a returning name into v_name;
+  if v_name is distinct from 'Dee Home' then
+    raise exception 'Expected the household name to be saved and trimmed, got %', v_name;
+  end if;
+
+  update public.members set display_name = '  Lyn Dee  ' where id = v_member_a2 returning display_name into v_name;
+  if v_name is distinct from 'Lyn Dee' then
+    raise exception 'Expected the caller name to be saved and trimmed, got %', v_name;
+  end if;
+
+  begin
+    update public.members set display_name = 'Wrong name' where id = v_member_a1;
+    raise exception 'Expected changing another member name to be refused';
+  exception when insufficient_privilege then
+    null;
+  end;
+
+  -- Shared member fields retain the existing household permissions.
+  update public.members set color = 'teal' where id = v_member_a1 and display_name = 'Errol';
+  if not found then
+    raise exception 'Expected to change the other member colour without changing their name';
+  end if;
+
+  begin
+    update public.households set name = E' \t ' || chr(160) where id = v_household_a;
+    raise exception 'Expected a whitespace-only household name to be refused';
+  exception when check_violation then
+    null;
+  end;
+
+  begin
+    update public.members set display_name = chr(65279) where id = v_member_a2;
+    raise exception 'Expected a blank display name to be refused';
+  exception when check_violation then
+    null;
+  end;
+
+  begin
+    update public.members set display_name = repeat('x', 81) where id = v_member_a2;
+    raise exception 'Expected a name longer than 80 characters to be refused';
+  exception when check_violation then
+    null;
+  end;
+
+  -- 8. anon role has no access to households, members, or household RPCs.
   reset role;
   set local role anon;
   begin
