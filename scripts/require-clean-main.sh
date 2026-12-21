@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared guard for OTA update, rollback, and APK release scripts.
+# Shared guard for OTA update, rollback, APK release, and web deploy scripts.
 # Refuses to continue unless the current repo is on `main`, has a clean
 # working tree, and is level with `origin/main`.
 set -euo pipefail

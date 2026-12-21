@@ -61,7 +61,7 @@ These steps need logins that can't live in the repository:
    ```
    The migrations enable the `http` and `pg_cron` extensions and schedule two jobs: a nightly predictions recompute and a yearly import of public holidays from `date.nager.at`. After the first push, import holidays once with **Settings › Days off › Refresh** (or `select private.import_holidays_all();` in the SQL editor).
 
-   Enable the **Google** provider in Supabase Auth and add `lunari://auth/callback` and your web `/auth/callback` URL (for example `http://localhost:8081/auth/callback`) to the allowed redirect URLs.
+   Enable the **Google** provider in Supabase Auth and add `lunari://auth/callback` and your web `/auth/callback` URL (for example `http://localhost:8081/auth/callback` and `https://lunari.erroldee.com/auth/callback`) to the allowed redirect URLs.
 2. **Weekly backups.** Follow [docs/data-backups.md](docs/data-backups.md) to run the encrypted backup workflow from a private repository.
 3. **Expo account.** Log in once on the machine that builds (`npx eas-cli@latest login`). The project is already registered (`app.json` holds its id).
 4. **Android reminders.** Follow [docs/reminder-push.md](docs/reminder-push.md) to configure Firebase and test push delivery with a local build.
@@ -84,9 +84,9 @@ npm run android:dev       # debug build + live reload on an emulator or device (
 - `android:dev` signs with a debug key, so it can't install over the family build on the same phone. Use an emulator for it, or uninstall Lunari first.
 - Never run `eas build` without `--local`.
 
-## Releases and OTA updates (owner)
+## Releases, OTA updates, and web deploys (owner)
 
-All release and OTA scripts require a clean working tree on `main`, level with `origin/main`. Design: [docs/ota-updates-design.md](docs/ota-updates-design.md).
+All release, OTA, and web deploy scripts require a clean working tree on `main`, level with `origin/main`. OTA design: [docs/ota-updates-design.md](docs/ota-updates-design.md).
 
 ```sh
 npm run update -- "short description"             # publish an Android-only OTA update to production
@@ -95,8 +95,7 @@ npm run release:android -- <patch|minor|major|X.Y.Z>  # bump version, build APK 
 npm run deploy:web                                # export web build and deploy to https://lunari.erroldee.com/
 ```
 
-- **Web deploys (`npm run deploy:web`):** requires a clean, up-to-date `main`, `.env` (`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`), and a logged-in Wrangler session (`npx wrangler login`). Exports `dist/` via `expo export --platform web` and deploys it to Cloudflare Workers Static Assets using `wrangler.jsonc` with SPA fallback.
-
+- **Web deploys (`npm run deploy:web`):** requires `.env` (`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`) and a logged-in Wrangler session (`npx wrangler@4.176.0 login`). Cleans and exports `dist/` via `expo export --platform web` and deploys it to Cloudflare Workers Static Assets with pinned `wrangler@4.176.0` using `wrangler.jsonc` (SPA fallback).
 - **OTA updates (`npm run update`):** use for JavaScript and asset changes. Loads `.env` and `GOOGLE_SERVICES_JSON` via `scripts/load-android-env.sh` and stops if `GOOGLE_SERVICES_JSON` is missing so the runtime fingerprint matches local APK builds. Passes `--environment production` for Expo SDK 58.
 - **Rolling back (`npm run update:rollback`):** passes `--platform android` only; pick the `production` branch interactively or pass a specific `[GROUPID]`.
 - **APK releases (`npm run release:android`):** use only when native code, native dependencies, or `app.json` native config changes (or for the first v1.1.0 release with `expo-updates`). Loads `.env` and `GOOGLE_SERVICES_JSON` via `scripts/load-android-env.sh` and stops if `GOOGLE_SERVICES_JSON` is missing so push reminders work and the runtime fingerprint matches OTA updates. Bumps `version` in `app.json` and `package.json`, runs `scripts/build-android.sh`, commits `Release v<version>`, tags `v<version>`, pushes `main` and the tag, and creates a GitHub Release with the APK uploaded as `lunari.apk` (so https://github.com/erroldee1984/lunari/releases/latest/download/lunari.apk always serves the latest APK). Leaves the APK out of git and publishes no OTA update (the new code is already in the APK).
