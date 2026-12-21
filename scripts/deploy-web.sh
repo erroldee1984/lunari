@@ -12,7 +12,9 @@ if [[ -f .env ]]; then
   . ./.env
   set +a
 fi
-if [[ -z "${EXPO_PUBLIC_SUPABASE_URL:-}" || -z "${EXPO_PUBLIC_SUPABASE_ANON_KEY:-}" ]]; then
+supabase_url="${EXPO_PUBLIC_SUPABASE_URL:-}"
+supabase_anon_key="${EXPO_PUBLIC_SUPABASE_ANON_KEY:-}"
+if [[ -z "${supabase_url//[[:space:]]/}" || -z "${supabase_anon_key//[[:space:]]/}" ]]; then
   echo 'Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env first; without them the web build cannot connect.' >&2
   exit 1
 fi
