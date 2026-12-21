@@ -217,9 +217,12 @@ describe('AuthProvider state transitions and concurrency guards', () => {
       const initial = makeHouseholdState('u-1', 'Original');
       const state = { ...initial, members: [initial.member] };
       let finishRefresh!: (value: HouseholdState) => void;
+      const savedMember = { ...initial.member, color: 'teal' as const, cycle_length: 30, reminder_time: '09:00', display_name: kind === 'self' ? 'New Name' : 'Original' };
+      const savedState = { ...state, household: { ...state.household, name: kind === 'household' ? 'Home' : 'Original' }, member: savedMember, members: [savedMember] };
       jest.spyOn(householdApi, 'fetchHouseholdState')
         .mockResolvedValueOnce(state)
-        .mockImplementationOnce(() => new Promise((resolve) => { finishRefresh = resolve; }));
+        .mockImplementationOnce(() => new Promise((resolve) => { finishRefresh = resolve; }))
+        .mockResolvedValueOnce(savedState);
       jest.spyOn(householdApi, 'updateHouseholdNameRow').mockResolvedValue('Home');
       jest.spyOn(householdApi, 'updateMemberNameRow').mockResolvedValue('New Name');
       jest.spyOn(householdApi, 'updateMemberColorRow').mockResolvedValue({ ...initial.member, color: 'teal' });
@@ -236,7 +239,8 @@ describe('AuthProvider state transitions and concurrency guards', () => {
         await pendingRename;
       });
       expect(latestAuth.member).toMatchObject({ color: 'teal', cycle_length: 30 });
-      expect(latestAuth.members[0]).toMatchObject({ color: 'teal', cycle_length: 30 });
+      expect(latestAuth.members[0]).toMatchObject({ color: 'teal', cycle_length: 30, reminder_time: '09:00' });
+      expect(latestAuth.member?.reminder_time).toBe('09:00');
       if (kind === 'household') expect(latestAuth.household?.name).toBe('Home');
       else expect(latestAuth.member?.display_name).toBe('New Name');
     },

@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [pendingInviteCode, setPendingInviteCodeState] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
+  const mutationRevisionRef = useRef(0);
   const currentUserIdRef = useRef<string | null>(null);
   const pendingInviteTouchedRef = useRef(false);
 
@@ -95,8 +96,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus((prev) => (prev === 'ready' && sameUser ? 'ready' : 'loading'));
 
     try {
-      const state = await fetchHouseholdState(client, nextSession.user.id);
-      if (requestId !== requestIdRef.current) return;
+      let state;
+      do {
+        const revision = mutationRevisionRef.current;
+        state = await fetchHouseholdState(client, nextSession.user.id);
+        if (requestId !== requestIdRef.current) return;
+        if (revision === mutationRevisionRef.current) break;
+      } while (true);
 
       if (!state) {
         setHousehold(null);
@@ -237,7 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const userId = currentUserIdRef.current;
       const updated = await updateMemberCycleLengthRow(client, memberId, cycleLength);
       if (currentUserIdRef.current !== userId) return;
-      requestIdRef.current += 1;
+      mutationRevisionRef.current += 1;
       setMembers((prev) => prev.map((m) => (m.id === updated.id ? { ...m, cycle_length: updated.cycle_length } : m)));
       setMember((prev) => (prev?.id === updated.id ? { ...prev, cycle_length: updated.cycle_length } : prev));
     },
@@ -250,7 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const savedName = await updateHouseholdNameRow(client, household.id, name);
     if (currentUserIdRef.current !== member.auth_user_id) return;
 
-    requestIdRef.current += 1;
+    mutationRevisionRef.current += 1;
     setHousehold((prev) => (prev?.id === household.id ? { ...prev, name: savedName } : prev));
     await refreshHousehold();
   }, [household, member, refreshHousehold]);
@@ -261,7 +267,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const displayName = await updateMemberNameRow(client, member.id, name);
     if (currentUserIdRef.current !== member.auth_user_id) return;
 
-    requestIdRef.current += 1;
+    mutationRevisionRef.current += 1;
     setMember((prev) => (prev?.id === member.id ? { ...prev, display_name: displayName } : prev));
     setMembers((prev) => prev.map((item) => (item.id === member.id ? { ...item, display_name: displayName } : item)));
     await refreshHousehold();
@@ -275,7 +281,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const updated = await updateMemberColorRow(client, memberId, color);
         if (currentUserIdRef.current !== userId) return;
-        requestIdRef.current += 1;
+        mutationRevisionRef.current += 1;
         setMembers((prev) => prev.map((m) => (m.id === updated.id ? { ...m, color: updated.color } : m)));
         setMember((prev) => (prev?.id === updated.id ? { ...prev, color: updated.color } : prev));
       } catch (err) {
