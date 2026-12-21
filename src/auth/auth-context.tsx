@@ -6,6 +6,7 @@ import {
   createHouseholdRpc,
   fetchHouseholdState,
   formatHouseholdError,
+  isNotInHouseholdError,
   joinHouseholdRpc,
   leaveHouseholdRpc,
   previewHouseholdInviteRpc,
@@ -279,7 +280,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const client = getSupabase();
     if (!client || !member) throw new Error('Your household is unavailable.');
     const userId = member.auth_user_id;
-    await leaveHouseholdRpc(client);
+    try {
+      await leaveHouseholdRpc(client);
+    } catch (err) {
+      if (!isNotInHouseholdError(err)) throw err;
+    }
     if (currentUserIdRef.current !== userId) return;
 
     requestIdRef.current += 1;

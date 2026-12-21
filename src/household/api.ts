@@ -176,6 +176,13 @@ export async function updateMemberCycleLengthRow(
   return data as Member;
 }
 
+export function isNotInHouseholdError(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const message = 'message' in error ? String((error as { message: unknown }).message) : '';
+  const code = 'code' in error ? (error as { code: unknown }).code : undefined;
+  return message.trim() === 'not_in_household' && (code === undefined || code === '42501');
+}
+
 export async function leaveHouseholdRpc(
   client: SupabaseClient,
 ): Promise<{ household_deleted: boolean }> {
