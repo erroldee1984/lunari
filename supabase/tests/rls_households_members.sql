@@ -33,7 +33,23 @@ begin
   perform set_config('request.jwt.claim.role', 'authenticated', true);
   set local role authenticated;
 
-  v_res_a1 := public.create_household('Dee Family', 'Errol', 'Asia/Manila');
+  begin
+    perform public.create_household(E'\t' || chr(160), 'Errol', 'Asia/Manila');
+    raise exception 'Expected blank household name to be refused';
+  exception when invalid_parameter_value then
+    if sqlerrm <> 'invalid_household_name' then raise; end if;
+  end;
+  begin
+    perform public.create_household('Dee Family', chr(65279), 'Asia/Manila');
+    raise exception 'Expected blank creator name to be refused';
+  exception when invalid_parameter_value then
+    if sqlerrm <> 'invalid_display_name' then raise; end if;
+  end;
+
+  v_res_a1 := public.create_household(E'\tDee Family\t', chr(160) || 'Errol' || chr(65279), 'Asia/Manila');
+  if v_res_a1->'household'->>'name' <> 'Dee Family' or v_res_a1->'member'->>'display_name' <> 'Errol' then
+    raise exception 'Expected trimmed creation names, got %', v_res_a1;
+  end if;
   v_household_a := (v_res_a1->'household'->>'id')::uuid;
   v_member_a1 := (v_res_a1->'member'->>'id')::uuid;
   v_code_a := v_res_a1->'household'->>'invite_code';
@@ -63,7 +79,16 @@ begin
     raise exception 'Unexpected invite preview: %', v_preview;
   end if;
 
-  v_res_a2 := public.join_household(v_code_a, 'Lyn', 'Asia/Manila');
+  begin
+    perform public.join_household(v_code_a, E'\t' || chr(160), 'Asia/Manila');
+    raise exception 'Expected blank joining name to be refused';
+  exception when invalid_parameter_value then
+    if sqlerrm <> 'invalid_display_name' then raise; end if;
+  end;
+  v_res_a2 := public.join_household(v_code_a, E'\tLyn\t', 'Asia/Manila');
+  if v_res_a2->'member'->>'display_name' <> 'Lyn' then
+    raise exception 'Expected trimmed joining name, got %', v_res_a2;
+  end if;
   v_member_a2 := (v_res_a2->'member'->>'id')::uuid;
   if (v_res_a2->'member'->>'color') <> 'plum' then
     raise exception 'Expected second member default colour plum, got %', v_res_a2->'member'->>'color';
