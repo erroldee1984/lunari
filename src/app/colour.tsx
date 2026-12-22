@@ -4,15 +4,19 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/auth-context';
 import { closeModalPanel, ModalPanel } from '@/components/modal-panel';
+import { ViewOnlyPanel } from '@/components/view-only-panel';
 import { MemberColorSwatches, useMemberColorChange } from '@/household/member-color-swatches';
+import { isPlanner } from '@/household/roles';
 import { colors, fonts, radius } from '@/theme/tokens';
 
 /** A member's colour picker, opened by tapping their ring on a Home card. */
 export default function MemberColourScreen() {
   const { memberId } = useLocalSearchParams<{ memberId?: string }>();
-  const { members } = useAuth();
+  const { member, members } = useAuth();
   const { changeColor, savingIds, message, error } = useMemberColorChange();
   const target = members.find((m) => m.id === memberId) ?? null;
+
+  if (isPlanner(member)) return <ViewOnlyPanel name="colour" />;
 
   return (
     <ModalPanel name="colour" onDismiss={closeModalPanel}>

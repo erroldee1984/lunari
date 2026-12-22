@@ -11,6 +11,7 @@ import {
 
 import { useAuth } from '@/auth/auth-context';
 import { deleteMyPeriods } from '@/data-rights/api';
+import { isViewOnlyError } from '@/household/roles';
 import { getSupabase } from '@/lib/supabase';
 import { createPeriodRow, deletePeriodRow, fetchHouseholdPeriods, formatPeriodError, updatePeriodDayRow, updatePeriodRow } from '@/periods/api';
 import { sortPeriodsNewestFirst } from '@/periods/dates';
@@ -36,7 +37,7 @@ function upsertPeriod(periods: Period[], saved: Period): Period[] {
 }
 
 export function PeriodsProvider({ children }: { children: ReactNode }) {
-  const { status, household, member } = useAuth();
+  const { status, household, member, refreshHousehold } = useAuth();
   const householdId = status === 'ready' ? (household?.id ?? null) : null;
 
   const [state, setState] = useState<{
@@ -127,7 +128,14 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
       const isActive = () => activeHouseholdIdRef.current === targetHouseholdId && actorRef.current === actor;
       const perform = async () => {
         if (!isActive()) throw new Error(missingHouseholdMessage);
-        const saved = await run(client);
+        let saved: Result;
+        try {
+          saved = await run(client);
+        } catch (err) {
+          // Made a Planner since the household loaded: reload it, which hides the edit controls.
+          if (isViewOnlyError(err)) void refreshHousehold();
+          throw err;
+        }
         if (!isActive()) return saved;
 
         const hadPendingLoad = inFlightLoadSeqRef.current !== null;
@@ -160,7 +168,7 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [loadPeriods],
+    [loadPeriods, refreshHousehold],
   );
 
   const createPeriod = useCallback(

@@ -19,6 +19,7 @@ const MEMBERS = [
     display_name: 'Lyn',
     color: 'berry' as const,
     cycle_length: 26,
+    role: 'member' as const,
     period_length_override: null,
     reminder_time: '08:00',
     timezone: 'Asia/Manila',
@@ -31,6 +32,7 @@ const MEMBERS = [
     display_name: 'Carla',
     color: 'lavender' as const,
     cycle_length: 26,
+    role: 'member' as const,
     period_length_override: null,
     reminder_time: '08:00',
     timezone: 'Asia/Manila',
@@ -43,6 +45,7 @@ const MEMBERS = [
     display_name: 'Dani',
     color: 'teal' as const,
     cycle_length: 28,
+    role: 'member' as const,
     period_length_override: null,
     reminder_time: '08:00',
     timezone: 'Asia/Manila',
@@ -84,6 +87,7 @@ const mockAuthState: AuthContextValue = {
   renameSelf: jest.fn(async () => {}),
   leaveHousehold: jest.fn(async () => {}),
   updateMemberColor: jest.fn(async () => {}),
+  setMemberRole: jest.fn(async () => {}),
 };
 
 const PERIODS: Period[] = [

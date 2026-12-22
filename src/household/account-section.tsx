@@ -4,13 +4,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/auth-context';
 import { exportMyDataCsv } from '@/data-rights/export-my-data';
 import { formatHouseholdError } from '@/household/api';
+import { isLastMemberWithPlanners, LAST_MEMBER_LEAVE_MESSAGE } from '@/household/roles';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export function AccountSection() {
-  const { household, member, members, user, signOut, leaveHousehold } = useAuth();
+  const { household, member, members, user, signOut, leaveHousehold, refreshHousehold } = useAuth();
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [busy, setBusy] = useState<'export' | 'leave' | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
+  const mustHandOver = member !== null && isLastMemberWithPlanners(member, members);
   const busyRef = useRef(false);
   const mountedRef = useRef(false);
 
@@ -64,6 +66,9 @@ export function AccountSection() {
                 disabled={busy !== null}
                 onPress={() => {
                   setFeedback(null);
+                  // Someone may have made another Member since this list loaded; if so,
+                  // the confirmation replaces the refusal below once it reloads.
+                  if (mustHandOver) void refreshHousehold();
                   setConfirmingLeave(true);
                 }}
                 style={({ pressed }) => [styles.quietDangerButton, pressed && styles.pressed]}
@@ -83,7 +88,9 @@ export function AccountSection() {
           </View>
         </View>
 
-        {confirmingLeave && member ? (
+        {confirmingLeave && mustHandOver ? (
+          <Text accessibilityRole="alert" style={styles.errorText}>{LAST_MEMBER_LEAVE_MESSAGE}</Text>
+        ) : confirmingLeave && member ? (
           <View style={styles.leaveConfirm}>
             <Text accessibilityRole="header" style={styles.leaveTitle}>
               Leave {household?.name ?? 'this household'}?

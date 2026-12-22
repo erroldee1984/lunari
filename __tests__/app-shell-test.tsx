@@ -30,6 +30,7 @@ jest.mock('@/auth/auth-context', () => ({
       display_name: 'Errol',
       color: 'berry',
       cycle_length: 26,
+      role: 'member' as const,
       period_length_override: null,
       reminder_time: '08:00',
       timezone: 'Asia/Manila',
@@ -43,6 +44,7 @@ jest.mock('@/auth/auth-context', () => ({
         display_name: 'Errol',
         color: 'berry',
         cycle_length: 26,
+        role: 'member' as const,
         period_length_override: null,
         reminder_time: '08:00',
         timezone: 'Asia/Manila',
@@ -50,7 +52,7 @@ jest.mock('@/auth/auth-context', () => ({
       },
       {
         id: 'm-2', household_id: 'h-1', auth_user_id: 'u-2', display_name: 'Lyn',
-        color: 'plum', cycle_length: 26, period_length_override: null,
+        color: 'plum', cycle_length: 26, role: 'member' as const, period_length_override: null,
         reminder_time: '08:00', timezone: 'Asia/Manila', created_at: '2026-12-12T00:00:00Z',
       },
     ],
@@ -67,6 +69,7 @@ jest.mock('@/auth/auth-context', () => ({
     renameHousehold: jest.fn(async () => {}),
     renameSelf: jest.fn(async () => {}),
     updateMemberColor: jest.fn(),
+    setMemberRole: jest.fn(),
   }),
 }));
 

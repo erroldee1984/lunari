@@ -42,6 +42,7 @@ function makeAuthState(householdId: string | null): AuthContextValue {
     renameSelf: jest.fn(async () => {}),
     leaveHousehold: jest.fn(async () => {}),
     updateMemberColor: jest.fn(async () => {}),
+    setMemberRole: jest.fn(async () => {}),
   };
 }
 
@@ -98,6 +99,29 @@ describe('PeriodsProvider loading and concurrency guards', () => {
 
     expect(deleteRow).toHaveBeenCalledWith(mockClient, period.id);
     expect(latestPeriods.periods).toEqual([]);
+  });
+
+  test('an edit refused because the person is now a Planner reloads the household', async () => {
+    const period = makePeriod('p-1', '2026-12-10');
+    const auth = makeAuthState('h-1');
+    jest.spyOn(supabaseModule, 'getSupabase').mockReturnValue(mockClient);
+    jest.spyOn(authModule, 'useAuth').mockReturnValue(auth);
+    jest.spyOn(periodsApi, 'fetchHouseholdPeriods').mockResolvedValue([period]);
+    const deleteRow = jest.spyOn(periodsApi, 'deletePeriodRow').mockRejectedValueOnce({ message: 'offline' });
+    await render(<PeriodsProvider><Consumer /></PeriodsProvider>);
+    await waitFor(() => expect(latestPeriods.periods).toEqual([period]));
+
+    await act(async () => {
+      await expect(latestPeriods.deletePeriod(period.id)).rejects.toMatchObject({ message: 'offline' });
+    });
+    expect(auth.refreshHousehold).not.toHaveBeenCalled();
+
+    deleteRow.mockRejectedValueOnce({ code: '42501', message: 'View only.', details: 'planner_view_only' });
+    await act(async () => {
+      await expect(latestPeriods.deletePeriod(period.id)).rejects.toMatchObject({ message: 'View only.' });
+    });
+    expect(auth.refreshHousehold).toHaveBeenCalledTimes(1);
+    expect(latestPeriods.periods).toEqual([period]);
   });
 
   test('exposes loading=true before the deferred initial fetch runs when Supabase is configured, and loading=false when unconfigured or without household', async () => {

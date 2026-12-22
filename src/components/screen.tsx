@@ -11,6 +11,8 @@ import { colors, fonts, radius, spacing } from '@/theme/tokens';
 type ScreenProps = {
   title: string;
   subtitle?: string;
+  /** A small label under the subtitle, such as Home's "Planner · view only". */
+  label?: string;
   /** Shown at the right of the title, such as Home's signed-in avatar. */
   accessory?: ReactNode;
   /** For screens that scroll to a part of themselves, such as Home to a member card. */
@@ -20,7 +22,7 @@ type ScreenProps = {
 };
 
 /** Page frame shared by every screen: brand header, title and scrollable body. */
-export function Screen({ title, subtitle, accessory, scrollRef, keyboardAware = false, children }: ScreenProps) {
+export function Screen({ title, subtitle, label, accessory, scrollRef, keyboardAware = false, children }: ScreenProps) {
   const layout = useShellLayout();
   const insets = useSafeAreaInsets();
   const desktop = layout === 'desktop';
@@ -41,6 +43,7 @@ export function Screen({ title, subtitle, accessory, scrollRef, keyboardAware = 
             {title}
           </Text>
           {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+          {label ? <Text style={styles.label}>{label}</Text> : null}
         </View>
         {accessory}
       </View>
@@ -79,6 +82,17 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.display.extraBold, fontSize: 22, color: colors.berry },
   titleDesktop: { fontSize: 28 },
   subtitle: { fontFamily: fonts.body.regular, fontSize: 12, color: colors.plumSoft, marginTop: 2 },
+  label: {
+    alignSelf: 'flex-start',
+    fontFamily: fonts.body.bold,
+    fontSize: 10,
+    color: colors.berry,
+    backgroundColor: colors.blush,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    marginTop: 4,
+  },
   card: {
     backgroundColor: colors.white,
     borderRadius: radius.md,

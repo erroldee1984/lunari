@@ -5,6 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 
 import { useAuth } from '@/auth/auth-context';
 import { EmptyState, Screen } from '@/components/screen';
+import { isPlanner } from '@/household/roles';
 import { computePeriodLengthDays, formatPeriodDateRange, formatShortDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { FLOW_LABELS, PERIOD_SYMPTOMS } from '@/periods/types';
@@ -12,7 +13,8 @@ import { getMemberColorHex } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export default function HistoryScreen() {
-  const { members } = useAuth();
+  const { member, members } = useAuth();
+  const viewOnly = isPlanner(member);
   const { periods, loading, error, refreshPeriods } = usePeriods();
 
   const membersById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members]);
@@ -111,17 +113,19 @@ export default function HistoryScreen() {
                     {showUpdatedBy ? ` · updated by ${updatedBy.display_name}` : ''}
                   </Text>
 
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={isOngoing ? `Log end for ${ownerName}` : `Edit period for ${ownerName}`}
-                    onPress={() => router.push({ pathname: '/log', params: { periodId: period.id } })}
-                    style={({ pressed }) => [
-                      isOngoing ? styles.softButton : styles.secondaryButton,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.actionButtonText}>{isOngoing ? 'Log end' : 'Edit'}</Text>
-                  </Pressable>
+                  {viewOnly ? null : (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={isOngoing ? `Log end for ${ownerName}` : `Edit period for ${ownerName}`}
+                      onPress={() => router.push({ pathname: '/log', params: { periodId: period.id } })}
+                      style={({ pressed }) => [
+                        isOngoing ? styles.softButton : styles.secondaryButton,
+                        pressed && styles.pressed,
+                      ]}
+                    >
+                      <Text style={styles.actionButtonText}>{isOngoing ? 'Log end' : 'Edit'}</Text>
+                    </Pressable>
+                  )}
                 </View>
                 {flows.length > 0 ? <Text style={styles.metaText}>Flow: {flows.join(', ')}</Text> : null}
                 {symptoms.length > 0 ? <Text style={styles.metaText}>{symptoms.join(', ')}</Text> : null}

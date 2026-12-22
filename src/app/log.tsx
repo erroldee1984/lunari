@@ -15,6 +15,8 @@ import { BrandSwitch } from '@/components/brand-switch';
 import { DateField } from '@/components/date-field';
 import { DestructiveConfirmation } from '@/components/destructive-confirmation';
 import { closeModalPanel, ModalPanel } from '@/components/modal-panel';
+import { ViewOnlyPanel } from '@/components/view-only-panel';
+import { isPlanner } from '@/household/roles';
 import { formatPeriodError } from '@/periods/api';
 import { formatShortDate, getTodayIsoDate, isValidIsoDate, validatePeriodForm } from '@/periods/dates';
 import { DayLogFields } from '@/periods/day-log-fields';
@@ -29,6 +31,7 @@ export default function LogScreen() {
     memberId?: string;
     startDate?: string;
   }>();
+  const { member } = useAuth();
   const { periods, loading, error, refreshPeriods } = usePeriods();
   const [submitting, setSubmitting] = useState(false);
   const mountedRef = useRef(true);
@@ -54,6 +57,8 @@ export default function LogScreen() {
       closeModalPanel();
     }
   };
+
+  if (isPlanner(member)) return <ViewOnlyPanel name="log" />;
 
   return (
     <ModalPanel name="log" onDismiss={handleDismiss} dismissDisabled={submitting}>
@@ -341,7 +346,7 @@ function LogPeriodForm({
             })}
           </View>
           <Text style={styles.hint}>
-            Anyone in the household can log for anyone.
+            Any Member can log for anyone.
             {loggingForOther
               ? ` ${selectedMember.display_name} will see it was logged by ${member.display_name}.`
               : ''}

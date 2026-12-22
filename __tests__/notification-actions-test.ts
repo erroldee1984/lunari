@@ -140,6 +140,15 @@ describe('answerReminder', () => {
     });
   });
 
+  it('tells a Planner why their Started today was refused', async () => {
+    const notifications = fakeNotifications();
+    const message = 'You’re a Planner in this household, so you can view this but not change it.';
+    const client = fakeClient({ error: { code: '42501', message, details: 'planner_view_only' } });
+    const outcome = await answerReminder(startedToday, { client, notifications, today: '2026-12-19' });
+    expect(outcome).toBe('failed');
+    expect(notifications.scheduleNotificationAsync.mock.calls[0][0].content.body).toBe(message);
+  });
+
   it('keeps the reminder and explains when the start cannot be logged', async () => {
     const notifications = fakeNotifications();
     const client = fakeClient({ error: { message: 'network down' } });

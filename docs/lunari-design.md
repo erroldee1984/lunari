@@ -2,7 +2,7 @@
 
 Lunari is a private app for one family to track menstrual periods together. It is a single Expo (React Native) codebase. It ships as an Android app, installed from a free EAS link, and as a desktop web build. The backend is Supabase on the free tier: Postgres, Google sign-in, scheduled jobs and Edge Functions.
 
-Each member has their own Google login, and anyone in the household can log, see and edit anyone's periods and details. The dashboard opens with a shared month calendar showing one dot per member, followed by one card per member with their next estimated period.
+Each member has their own Google login. Everyone in the household sees all periods and details, and any Member can log and edit them (roles: [docs/household-roles-design.md](household-roles-design.md)). The dashboard opens with a shared month calendar showing one dot per member, followed by one card per member with their next estimated period.
 
 All predictions come from one server-side **Predictor** that writes a `predictions` table. Version 1 is a fixed cycle: 26 days by default, editable per member. An AI predictor can later replace it behind the same table without touching any screen. Reminders begin 3 days before a predicted start and repeat daily until anyone logs the start. A planner finds **free days** (weekends, Philippine public holidays and custom days off on which none of the chosen members has a period) and ranks vacation windows inside a target date range.
 
@@ -12,7 +12,8 @@ The branded, clickable prototype, with phone and desktop views, is at [docs/luna
 
 | Term | Definition | Avoid |
 |---|---|---|
-| **Member** | A person in the family whose periods Lunari tracks and predicts. Every member has their own login. | user, profile |
+| **Member** | A person in the family whose periods Lunari tracks and predicts. Every member has their own login. Also the full-access **role**: only Members log, edit and set roles. | user, profile |
+| **Planner (role)** | A view-only role in a household. A Planner isn't tracked and can use the Planner. Say "a Planner" for the person and "the Planner" for the feature. | viewer, guest, admin |
 | **Household** | The family group whose members share one dashboard and one free-day planner. | team, group |
 | **Cycle** | The span from the first day of one period to the first day of the next. 26 days by default, set per member. | period |
 | **Period** | The days a member is menstruating, logged or predicted. These are the days that block activities. | cycle |
@@ -282,7 +283,7 @@ A is best on every axis. If an iPhone joins later, B is the path. The web build 
   - Each member has a colour, chosen from 8 brand-compatible options: Berry `#C65F86`, Plum `#705260`, Lavender `#8E7CC3`, Teal `#3F8F8C`, Coral `#D9785F`, Gold `#B8892E`, Sky `#4F86C6`, Sage `#6E9A5B`.
   - It is changed by tapping the member's ring on Home, or in *Settings → Members & colours*.
   - A colour already used by another member is unavailable, so dots stay distinct.
-  - The colour is stored on the member and is the same on every device. Anyone can change anyone's colour (Q13).
+  - The colour is stored on the member and is the same on every device. Any Member can change anyone's colour (Q13; Planners are view-only).
 - **Visual feedback: desktop web layout.** The web build uses:
   - a left sidebar (logo, *Log a period*, Home, Planner, History, Settings);
   - the calendar first, with larger cells, then the member cards in a row of four;
@@ -303,7 +304,7 @@ A is best on every axis. If an iPhone joins later, B is the path. The web build 
 ### Data model (Postgres, all tables scoped to a household by row-level security)
 
 - `households(id, name, invite_code, holiday_country default 'PH', created_at)`
-- `members(id, household_id, auth_user_id, display_name, color, cycle_length default 26, period_length_override null, reminder_time default '08:00', timezone default 'Asia/Manila', created_at)`
+- `members(id, household_id, auth_user_id, display_name, role default 'member', color, cycle_length default 26, period_length_override null, reminder_time default '08:00', timezone default 'Asia/Manila', created_at)`
 - `follows(follower_member_id, followed_member_id)`. A member's own reminders are implicit.
 - `periods(id, member_id, start_date, end_date null, note null, logged_by_member_id, updated_by_member_id, created_at, updated_at)`
 - `period_days(period_id, date, flow null check in ('light','medium','heavy'))`

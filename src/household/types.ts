@@ -8,11 +8,15 @@ export type Household = {
   created_at: string;
 };
 
+/** Member: full access, periods tracked. Planner: view-only. */
+export type MemberRole = 'member' | 'planner';
+
 export type Member = {
   id: string;
   household_id: string;
   auth_user_id: string;
   display_name: string;
+  role: MemberRole;
   color: MemberColorKey;
   cycle_length: number;
   period_length_override: number | null;
