@@ -266,7 +266,6 @@ export default function OnboardingScreen() {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>How will you use Lunari?</Text>
               <RoleChoice
                 disabled={submitting}
                 onChange={(next) => {

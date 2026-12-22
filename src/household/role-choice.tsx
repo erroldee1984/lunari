@@ -3,6 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { MemberRole } from '@/household/types';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
+const QUESTION = 'How will you use Lunari?';
+
 const CHOICES: readonly { role: MemberRole; title: string; description: string }[] = [
   {
     role: 'member',
@@ -27,14 +29,15 @@ export function RoleChoice({
   onChange: (role: MemberRole) => void;
 }) {
   return (
-    <View accessibilityLabel="How will you use Lunari?" accessibilityRole="radiogroup" style={styles.group}>
+    <View accessibilityLabel={QUESTION} accessibilityRole="radiogroup" style={styles.group}>
+      <Text style={styles.question}>{QUESTION}</Text>
       {CHOICES.map((choice) => {
         const selected = choice.role === value;
         return (
           <Pressable
             key={choice.role}
-            accessibilityHint={choice.description}
-            accessibilityLabel={choice.title}
+            // One label, because web screen readers never get an accessibilityHint.
+            accessibilityLabel={`${choice.title}. ${choice.description}`}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected, disabled }}
             aria-checked={selected}
@@ -53,8 +56,9 @@ export function RoleChoice({
 
 const styles = StyleSheet.create({
   group: { gap: spacing.sm },
+  question: { fontFamily: fonts.body.semiBold, fontSize: 13, color: colors.mutedPlum },
   option: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.line,
     borderRadius: radius.md,
     padding: spacing.md,

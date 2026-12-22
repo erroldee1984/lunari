@@ -139,9 +139,9 @@ describe('auth, onboarding, and settings flows', () => {
   }
 
   test.each([
-    ['I track my cycle', 'member'],
-    ['I’m just planning', 'planner'],
-  ] as const)('joining needs the sharing notice and a role: "%s" joins as a %s', async (choice, role) => {
+    [/^I track my cycle\./, 'member'],
+    [/^I’m just planning\./, 'planner'],
+  ] as const)('joining needs the sharing notice and a role: %s joins as a %s', async (choice, role) => {
     mockAuthState.current = makeJoiningAuthState();
     await renderRouter(APP, { initialUrl: '/onboarding' });
 
@@ -174,7 +174,7 @@ describe('auth, onboarding, and settings flows', () => {
     mockAuthState.current = makeJoiningAuthState();
     await renderRouter(APP, { initialUrl: '/onboarding' });
 
-    await fireEvent.press(await screen.findByRole('radio', { name: 'I’m just planning' }));
+    await fireEvent.press(await screen.findByRole('radio', { name: /^I’m just planning/ }));
     const joinButton = screen.getByRole('button', { name: 'Join household' });
     expect(joinButton.props.accessibilityState?.disabled).toBe(true);
     await fireEvent.press(joinButton);
