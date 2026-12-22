@@ -518,6 +518,45 @@ describe('AuthProvider state transitions and concurrency guards', () => {
     expect(latestAuth.error).toBeNull();
   });
 
+  test('leaveHousehold reloads the household when refused with last_member', async () => {
+    setupSupabase(makeSession('u-1'));
+    jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);
+    const writePendingSpy = jest.spyOn(pendingInviteStorage, 'writePendingInviteCode').mockResolvedValue();
+    const initial = makeHouseholdState('u-1', 'Dee Family');
+    const beth = makeHouseholdState('u-2', 'Beth').member;
+    const staleMembers = [initial.member, beth];
+    const updatedMembers = [initial.member, { ...beth, role: 'planner' as const }];
+    const fetchSpy = jest
+      .spyOn(householdApi, 'fetchHouseholdState')
+      .mockResolvedValueOnce({ ...initial, members: staleMembers })
+      .mockResolvedValueOnce({ ...initial, members: updatedMembers });
+    const lastMemberErr = {
+      code: '23514',
+      details: 'last_member',
+      message: 'You’re the only Member here. Make someone else a Member before you leave.',
+    };
+    jest.spyOn(householdApi, 'leaveHouseholdRpc').mockRejectedValueOnce(lastMemberErr);
+
+    await render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>,
+    );
+
+    await waitFor(() => {
+      expect(latestAuth.status).toBe('ready');
+    });
+
+    await act(async () => {
+      await expect(latestAuth.leaveHousehold()).rejects.toEqual(lastMemberErr);
+    });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(writePendingSpy).not.toHaveBeenCalled();
+    expect(latestAuth.status).toBe('ready');
+    expect(latestAuth.members.find((m) => m.id === 'm-u-2')?.role).toBe('planner');
+  });
+
   test.each([
     { code: '42501', message: 'not_authenticated' },
     { code: '42501', message: 'member_not_in_household' },

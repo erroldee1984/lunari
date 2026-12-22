@@ -18,7 +18,7 @@ import {
 } from '@/household/api';
 import { normalizeInviteCode } from '@/household/invite';
 import { readPendingInviteCode, writePendingInviteCode } from '@/household/pending-invite-storage';
-import { isViewOnlyError } from '@/household/roles';
+import { isLastMemberError, isViewOnlyError } from '@/household/roles';
 import type { Household, InvitePreview, Member, MemberRole } from '@/household/types';
 import { getSupabase } from '@/lib/supabase';
 import { signOutWithReminderCleanup } from '@/reminders/device';
@@ -294,7 +294,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await leaveHouseholdRpc(client);
     } catch (err) {
-      if (!isNotInHouseholdError(err)) throw err;
+      if (!isNotInHouseholdError(err)) {
+        if (isLastMemberError(err)) await refreshHousehold().catch(() => {});
+        throw err;
+      }
     }
     if (currentUserIdRef.current !== userId) return;
 
@@ -306,7 +309,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     setStatus('needs-household');
     await setPendingInviteCode(null).catch(() => {});
-  }, [member, setPendingInviteCode]);
+  }, [member, refreshHousehold, setPendingInviteCode]);
 
   const updateMemberColor = useCallback(
     async (memberId: string, color: MemberColorKey) => {

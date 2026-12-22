@@ -16,7 +16,16 @@ export function isLastMemberWithPlanners(member: Member, members: readonly Membe
   return !isPlanner(member) && others.length > 0 && others.every(isPlanner);
 }
 
+function hasErrorDetail(error: unknown, detail: string): error is { message: string } {
+  return typeof error === 'object' && error !== null && 'details' in error && error.details === detail;
+}
+
 /** Whether a server error is the database refusing a Planner's change. */
 export function isViewOnlyError(error: unknown): error is { message: string } {
-  return typeof error === 'object' && error !== null && 'details' in error && error.details === 'planner_view_only';
+  return hasErrorDetail(error, 'planner_view_only');
+}
+
+/** Whether a server error is the database refusing to leave or demote the last Member. */
+export function isLastMemberError(error: unknown): error is { message: string } {
+  return hasErrorDetail(error, 'last_member');
 }

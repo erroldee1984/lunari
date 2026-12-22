@@ -42,6 +42,7 @@ export default function SettingsScreen() {
   const savingCycleIdsRef = useRef<Set<string>>(new Set());
   const [cycleError, setCycleError] = useState<string | null>(null);
   const [savingRole, setSavingRole] = useState(false);
+  const savingRoleRef = useRef(false);
   const [roleError, setRoleError] = useState<string | null>(null);
   const [editingHousehold, setEditingHousehold] = useState(false);
   const [editingSelf, setEditingSelf] = useState(false);
@@ -116,7 +117,8 @@ export default function SettingsScreen() {
   };
 
   const handleSwitchRole = async (target: Member) => {
-    if (savingRole) return;
+    if (savingRoleRef.current) return;
+    savingRoleRef.current = true;
     setSavingRole(true);
     setRoleError(null);
     try {
@@ -124,6 +126,7 @@ export default function SettingsScreen() {
     } catch (err) {
       setRoleError(formatHouseholdError(err));
     } finally {
+      savingRoleRef.current = false;
       setSavingRole(false);
     }
   };

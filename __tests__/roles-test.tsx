@@ -1,4 +1,4 @@
-import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import type { ReactNode } from 'react';
 
 import type { AuthContextValue } from '@/auth/auth-context';
@@ -153,6 +153,53 @@ describe('household roles (Issue #46)', () => {
   });
 
   describe('a Member', () => {
+    test('ignores rapid repeat taps on a role chip while the first change is in flight', async () => {
+      let finishRoleSwitch!: () => void;
+      mockSetMemberRole.mockImplementationOnce(
+        () => new Promise<void>((resolve) => { finishRoleSwitch = resolve; }),
+      );
+      signInAs(LYN, [LYN, CARLA, PIA]);
+      await open('/settings');
+
+      const lynChip = await screen.findByRole('button', { name: "Lyn's role: Member. Make a Planner" });
+      let fiber = (
+        lynChip as unknown as {
+          unstable_fiber?: {
+            memoizedProps?: { onPress?: () => unknown };
+            return?: unknown;
+          } | null;
+        }
+      ).unstable_fiber;
+      let onPress: (() => unknown) | undefined;
+      while (fiber) {
+        if (typeof fiber.memoizedProps?.onPress === 'function') {
+          onPress = fiber.memoizedProps.onPress;
+          break;
+        }
+        fiber = fiber.return as typeof fiber;
+      }
+      expect(onPress).toBeDefined();
+      if (!onPress) throw new Error('Expected Pressable onPress handler');
+
+      await act(async () => {
+        onPress();
+        onPress();
+      });
+
+      expect(mockSetMemberRole).toHaveBeenCalledTimes(1);
+      expect(mockSetMemberRole).toHaveBeenCalledWith('m-lyn', 'planner');
+      expect(screen.getByRole('button', { name: "Lyn's role: Member. Make a Planner" }).props.accessibilityState?.disabled).toBe(true);
+
+      await act(async () => {
+        finishRoleSwitch();
+      });
+
+      expect(screen.getByRole('button', { name: "Lyn's role: Member. Make a Planner" }).props.accessibilityState?.disabled).toBeFalsy();
+      await fireEvent.press(screen.getByRole('button', { name: "Pia's role: Planner. Make a Member" }));
+      expect(mockSetMemberRole).toHaveBeenCalledTimes(2);
+      expect(mockSetMemberRole).toHaveBeenLastCalledWith('m-pia', 'member');
+    });
+
     test('switches anyone between roles from their chip, including themselves', async () => {
       signInAs(LYN, [LYN, CARLA, PIA]);
       await open('/settings');
