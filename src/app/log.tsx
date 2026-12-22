@@ -301,6 +301,19 @@ function LogPeriodForm({
         <Text accessibilityRole="header" style={styles.title}>
           {isEditing ? 'Edit period' : 'Log a period'}
         </Text>
+        {savedMember ? (
+          <Pressable
+            accessibilityLabel="Delete period"
+            accessibilityRole="button"
+            disabled={submitting}
+            hitSlop={8}
+            onPress={() => setConfirmingDelete(true)}
+            style={({ pressed }) => [styles.deleteButton, (pressed || submitting) && styles.pressed]}
+          >
+            <Ionicons name="trash-outline" size={14} color={colors.error} />
+            <Text style={styles.deleteText}>Delete</Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityLabel="Close"
           accessibilityRole="button"
@@ -312,7 +325,7 @@ function LogPeriodForm({
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+      <ScrollView testID="log-fields" contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={styles.field}>
           <Text style={styles.label}>For</Text>
           <View style={styles.memberRow}>
@@ -406,7 +419,9 @@ function LogPeriodForm({
             : [...current, tag])}
           onNoteChange={setNote}
         />
+      </ScrollView>
 
+      <View style={styles.footer}>
         {error ? (
           <Text accessibilityRole="alert" style={styles.errorText}>
             {error}
@@ -442,17 +457,7 @@ function LogPeriodForm({
             <Text style={styles.secondaryButtonText}>Cancel</Text>
           </Pressable>
         </View>
-        {savedMember ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={submitting}
-            onPress={() => setConfirmingDelete(true)}
-            style={styles.deleteButton}
-          >
-            <Text style={styles.deleteText}>Delete period</Text>
-          </Pressable>
-        ) : null}
-      </ScrollView>
+      </View>
     </>
   );
 }
@@ -466,9 +471,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
     marginBottom: 8,
   },
   title: {
+    flex: 1,
     fontFamily: fonts.display.extraBold,
     fontSize: 19,
     color: colors.mutedPlum,
@@ -480,8 +487,25 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingBottom: spacing.xs,
   },
-  deleteButton: { alignSelf: 'flex-start', paddingVertical: spacing.xs },
-  deleteText: { fontFamily: fonts.body.semiBold, color: colors.error },
+  deleteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: colors.error,
+    backgroundColor: colors.white,
+  },
+  deleteText: { fontFamily: fonts.body.semiBold, fontSize: 12, color: colors.error },
+  // Stays below the scrolling fields, so Save is always in view.
+  footer: {
+    gap: 8,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderColor: colors.line,
+  },
   field: {
     gap: 6,
   },
