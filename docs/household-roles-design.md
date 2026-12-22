@@ -1,6 +1,6 @@
 # Household management, deleting logs, and roles
 
-Lunari gets two **roles** for each person in a household: **Member**, the full-access role whose periods are tracked (today everyone is a Member), and **Planner**, a view-only role that isn't tracked and can use the Planner. Any Member can set anyone's role, people choose their role when joining, and a household always keeps at least one Member. Becoming a Planner hides a person's period data rather than deleting it; leaving the household deletes it. The rules are enforced in the database, not just hidden in the app.
+Lunari gets two **roles** for each person in a household: **Member**, the full-access role whose periods are tracked, and **Planner**, a view-only role that isn't tracked and can use the Planner. Any Member can set anyone's role, people choose their role when joining, and a household always keeps at least one Member. Becoming a Planner hides a person's period data rather than deleting it; leaving the household deletes it. The rules are enforced in the database, not just hidden in the app.
 
 People can also:
 

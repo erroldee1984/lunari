@@ -46,7 +46,7 @@ export type AuthContextValue = {
   renameSelf: (name: string) => Promise<void>;
   leaveHousehold: () => Promise<void>;
   updateMemberCycleLength: (memberId: string, cycleLength: number) => Promise<void>;
-  /** Change any household member's colour; it must not be in use by another member. */
+  /** Change any household member's colour (Members only); it must not be in use by another member. */
   updateMemberColor: (memberId: string, color: MemberColorKey) => Promise<void>;
   /** Make anyone a Member or a Planner. Members only; a household keeps at least one Member. */
   setMemberRole: (memberId: string, role: MemberRole) => Promise<void>;
