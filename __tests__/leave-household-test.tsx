@@ -20,6 +20,7 @@ const ALICE: Member = {
   display_name: 'Alice',
   color: 'berry',
   cycle_length: 26,
+  role: 'member' as const,
   period_length_override: null,
   reminder_time: '08:00',
   timezone: 'Asia/Manila',
@@ -73,6 +74,7 @@ function makeAuthState(overrides: Partial<AuthContextValue> = {}): AuthContextVa
     renameSelf: jest.fn(async () => {}),
     leaveHousehold: jest.fn(async () => {}),
     updateMemberColor: jest.fn(async () => {}),
+    setMemberRole: jest.fn(async () => {}),
     ...overrides,
   };
 }

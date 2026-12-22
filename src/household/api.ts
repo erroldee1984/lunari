@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { normalizeInviteCode } from '@/household/invite';
-import type { Household, HouseholdState, InvitePreview, Member } from '@/household/types';
+import type { Household, HouseholdState, InvitePreview, Member, MemberRole } from '@/household/types';
 import type { MemberColorKey } from '@/theme/member-colors';
 
 export function getDeviceTimezone(): string {
@@ -36,6 +36,9 @@ export function formatHouseholdError(error: unknown): string {
   }
   if (message.includes('invalid_display_name')) {
     return 'Please enter your name (1 to 80 characters).';
+  }
+  if (message.includes('member_not_in_household')) {
+    return 'That person is no longer in your household.';
   }
   if (message.includes('not_in_household')) {
     return 'You are not in a household.';
@@ -174,6 +177,11 @@ export async function updateMemberCycleLengthRow(
 
   if (error) throw error;
   return data as Member;
+}
+
+export async function setMemberRoleRpc(client: SupabaseClient, memberId: string, role: MemberRole): Promise<void> {
+  const { error } = await client.rpc('set_member_role', { p_member_id: memberId, p_role: role });
+  if (error) throw error;
 }
 
 export function isNotInHouseholdError(error: unknown): boolean {

@@ -12,7 +12,8 @@ export type AppNavProps = {
   items: readonly NavItem[];
   activeKey: NavItem['key'];
   onSelect: (key: NavItem['key']) => void;
-  onLog: () => void;
+  /** Left out for a Planner, who can't log: the log button is then hidden. */
+  onLog?: () => void;
   /** Bottom safe-area inset for the phone bar. */
   bottomInset?: number;
 };
@@ -36,7 +37,7 @@ function BottomBar({ items, activeKey, onSelect, onLog, bottomInset = 0 }: AppNa
   return (
     <View style={[styles.bottomBar, { paddingBottom: bottomInset }]} accessibilityRole="tablist">
       {items.slice(0, half).map(tab)}
-      <LogButton variant="bar" onPress={onLog} />
+      {onLog ? <LogButton variant="bar" onPress={onLog} /> : null}
       {items.slice(half).map(tab)}
     </View>
   );
@@ -48,7 +49,7 @@ function Sidebar({ items, activeKey, onSelect, onLog }: AppNavProps) {
       <View style={styles.brand}>
         <BrandLockup size={34} />
       </View>
-      <LogButton variant="sidebar" onPress={onLog} />
+      {onLog ? <LogButton variant="sidebar" onPress={onLog} /> : null}
       <View accessibilityRole="tablist" style={styles.sideList}>
         {items.map((item) => (
           <NavTab key={item.key} item={item} active={item.key === activeKey} onPress={() => onSelect(item.key)} variant="sidebar" />

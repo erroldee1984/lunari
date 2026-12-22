@@ -17,6 +17,8 @@ import { RemindersSection } from '@/reminders/reminders-section';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex, getMemberColorLabel } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
+import { isPlanner, ROLE_LABELS } from '@/household/roles';
+import type { Member } from '@/household/types';
 import { VersionFooter } from '@/updates/version-footer';
 
 export default function SettingsScreen() {
@@ -29,7 +31,9 @@ export default function SettingsScreen() {
     updateMemberCycleLength,
     renameHousehold,
     renameSelf,
+    setMemberRole,
   } = useAuth();
+  const viewOnly = isPlanner(member);
   const { periods } = usePeriods();
   const desktop = useShellLayout() === 'desktop';
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -37,6 +41,8 @@ export default function SettingsScreen() {
   const [savingCycleIds, setSavingCycleIds] = useState<Record<string, boolean>>({});
   const savingCycleIdsRef = useRef<Set<string>>(new Set());
   const [cycleError, setCycleError] = useState<string | null>(null);
+  const [savingRole, setSavingRole] = useState(false);
+  const [roleError, setRoleError] = useState<string | null>(null);
   const [editingHousehold, setEditingHousehold] = useState(false);
   const [editingSelf, setEditingSelf] = useState(false);
   const colorChange = useMemberColorChange();
@@ -109,6 +115,21 @@ export default function SettingsScreen() {
     }
   };
 
+  const handleSwitchRole = async (target: Member) => {
+    if (savingRole) return;
+    setSavingRole(true);
+    setRoleError(null);
+    try {
+      await setMemberRole(target.id, isPlanner(target) ? 'member' : 'planner');
+    } catch (err) {
+      setRoleError(formatHouseholdError(err));
+    } finally {
+      setSavingRole(false);
+    }
+  };
+
+  const trackedMembers = members.filter((item) => !isPlanner(item));
+
   const subtitle = member
     ? `Signed in with Google as ${member.display_name}`
     : household?.name;
@@ -176,7 +197,7 @@ export default function SettingsScreen() {
               <View style={[styles.setRow, styles.setRowLast]}>
                 <Text style={styles.rowLabel}>Sharing</Text>
                 <Text style={styles.sharingText}>
-                  Everyone sees and can edit all dates, flow, symptoms and notes
+                  Everyone sees all dates, flow, symptoms and notes. Members can edit them.
                 </Text>
               </View>
 
@@ -210,6 +231,7 @@ export default function SettingsScreen() {
                 const isYou = item.id === member?.id;
                 const dotColor = getMemberColorHex(item.color);
                 const colorLabel = getMemberColorLabel(item.color);
+                const tracked = !isPlanner(item);
                 const isLast = idx === members.length - 1;
                 return (
                   <View
@@ -217,23 +239,32 @@ export default function SettingsScreen() {
                     testID={`settings-member-${item.id}`}
                     style={[styles.setRow, styles.memberColorRow, isLast && styles.setRowLast]}
                   >
-                    <View style={styles.memberLeft}>
-                      <View
-                        accessibilityLabel={`${colorLabel} colour`}
-                        style={[styles.colorDot, { backgroundColor: dotColor }]}
-                      />
+                    <View style={[styles.memberLeft, styles.memberHeading]}>
+                      {tracked ? (
+                        <View
+                          accessibilityLabel={`${colorLabel} colour`}
+                          style={[styles.colorDot, { backgroundColor: dotColor }]}
+                        />
+                      ) : null}
                       <Text style={styles.memberName}>{item.display_name}</Text>
-                      <Text style={styles.memberColor}>· {colorLabel}</Text>
+                      {tracked ? <Text style={styles.memberColor}>· {colorLabel}</Text> : null}
                       {isYou ? <Text style={styles.youBadge}>you</Text> : null}
+                      <RoleChip
+                        member={item}
+                        disabled={savingRole}
+                        onPress={viewOnly ? undefined : () => { void handleSwitchRole(item); }}
+                      />
                     </View>
-                    <MemberColorSwatches
-                      disabled={colorChange.savingIds.has(item.id)}
-                      member={item}
-                      members={members}
-                      onPick={(color) => {
-                        void colorChange.changeColor(item, color);
-                      }}
-                    />
+                    {tracked && !viewOnly ? (
+                      <MemberColorSwatches
+                        disabled={colorChange.savingIds.has(item.id)}
+                        member={item}
+                        members={members}
+                        onPick={(color) => {
+                          void colorChange.changeColor(item, color);
+                        }}
+                      />
+                    ) : null}
                     {isYou && (editingSelf ? (
                       <RenameField
                         label="Your name"
@@ -255,6 +286,7 @@ export default function SettingsScreen() {
               })}
 
               {/* Below the rows so a status line never moves the swatches. */}
+              {roleError ? <Text accessibilityRole="alert" style={styles.errorText}>{roleError}</Text> : null}
               {colorChange.error ? (
                 <Text accessibilityRole="alert" style={styles.errorText}>
                   {colorChange.error}
@@ -267,7 +299,11 @@ export default function SettingsScreen() {
 
               <Text style={styles.hint}>
                 Each member&apos;s colour is the same on everyone&apos;s phone: calendar dots, cards, planner and
-                history. Colours already in use are greyed out.
+                history.{viewOnly ? '' : ' Colours already in use are greyed out.'}
+              </Text>
+              <Text style={styles.hint}>
+                Members log and edit. Planners can view everything and use the Planner.
+                {viewOnly ? ' Only a Member can change roles.' : ' Tap a role to switch it.'}
               </Text>
             </View>
           </View>
@@ -285,10 +321,10 @@ export default function SettingsScreen() {
                 </Text>
               ) : null}
 
-              {members.map((item, idx) => {
+              {trackedMembers.map((item, idx) => {
                 const dotColor = getMemberColorHex(item.color);
                 const memberPeriods = periods.filter((p) => p.member_id === item.id);
-                const isLast = idx === members.length - 1;
+                const isLast = idx === trackedMembers.length - 1;
                 const busy = Boolean(savingCycleIds[item.id]);
 
                 return (
@@ -302,37 +338,41 @@ export default function SettingsScreen() {
                     </View>
 
                     <View style={styles.stepper}>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Decrease ${item.display_name}'s cycle length`}
-                        disabled={busy || item.cycle_length <= 18}
-                        onPress={() => {
-                          void handleAdjustCycle(item.id, item.cycle_length - 1);
-                        }}
-                        style={({ pressed }) => [
-                          styles.stepperBtn,
-                          (busy || item.cycle_length <= 18) && styles.stepperBtnDisabled,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text style={styles.stepperBtnText}>−</Text>
-                      </Pressable>
+                      {viewOnly ? null : (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Decrease ${item.display_name}'s cycle length`}
+                          disabled={busy || item.cycle_length <= 18}
+                          onPress={() => {
+                            void handleAdjustCycle(item.id, item.cycle_length - 1);
+                          }}
+                          style={({ pressed }) => [
+                            styles.stepperBtn,
+                            (busy || item.cycle_length <= 18) && styles.stepperBtnDisabled,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <Text style={styles.stepperBtnText}>−</Text>
+                        </Pressable>
+                      )}
                       <Text style={styles.stepperVal}>{item.cycle_length}</Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Increase ${item.display_name}'s cycle length`}
-                        disabled={busy || item.cycle_length >= 45}
-                        onPress={() => {
-                          void handleAdjustCycle(item.id, item.cycle_length + 1);
-                        }}
-                        style={({ pressed }) => [
-                          styles.stepperBtn,
-                          (busy || item.cycle_length >= 45) && styles.stepperBtnDisabled,
-                          pressed && styles.pressed,
-                        ]}
-                      >
-                        <Text style={styles.stepperBtnText}>+</Text>
-                      </Pressable>
+                      {viewOnly ? null : (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Increase ${item.display_name}'s cycle length`}
+                          disabled={busy || item.cycle_length >= 45}
+                          onPress={() => {
+                            void handleAdjustCycle(item.id, item.cycle_length + 1);
+                          }}
+                          style={({ pressed }) => [
+                            styles.stepperBtn,
+                            (busy || item.cycle_length >= 45) && styles.stepperBtnDisabled,
+                            pressed && styles.pressed,
+                          ]}
+                        >
+                          <Text style={styles.stepperBtnText}>+</Text>
+                        </Pressable>
+                      )}
                     </View>
                   </View>
                 );
@@ -351,6 +391,25 @@ export default function SettingsScreen() {
       </View>
       <VersionFooter />
     </Screen>
+  );
+}
+
+/** A person's role. Members tap it to switch the role; Planners only see it. */
+function RoleChip({ member, disabled, onPress }: { member: Member; disabled: boolean; onPress?: () => void }) {
+  const label = ROLE_LABELS[member.role] ?? ROLE_LABELS.member;
+  if (!onPress) return <Text style={[styles.roleChip, styles.roleChipText]}>{label}</Text>;
+  const next = isPlanner(member) ? ROLE_LABELS.member : ROLE_LABELS.planner;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${member.display_name}'s role: ${label}. Make a ${next}`}
+      disabled={disabled}
+      hitSlop={8}
+      onPress={onPress}
+      style={({ pressed }) => [styles.roleChip, (pressed || disabled) && styles.pressed]}
+    >
+      <Text style={styles.roleChipText}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -586,6 +645,8 @@ const styles = StyleSheet.create({
     flex: 1,
     flexWrap: 'wrap',
   },
+  // Full width, so the role chip sits at the row's right edge.
+  memberHeading: { alignSelf: 'stretch' },
   colorDot: {
     width: 9,
     height: 9,
@@ -612,6 +673,15 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: radius.pill,
   },
+  roleChip: {
+    marginLeft: 'auto',
+    borderWidth: 1,
+    borderColor: colors.dustyRose,
+    borderRadius: radius.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  roleChipText: { fontFamily: fonts.body.semiBold, fontSize: 11, color: colors.berry },
   hint: {
     fontFamily: fonts.body.regular,
     fontSize: 11,

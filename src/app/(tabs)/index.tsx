@@ -16,6 +16,7 @@ import { monthOf, shiftMonth } from '@/calendar/month';
 import { Screen } from '@/components/screen';
 import { useDaysOffIndex } from '@/days-off/use-days-off-index';
 import { groupByMember } from '@/household/group-by-member';
+import { isPlanner } from '@/household/roles';
 import { getTodayIsoDate, shiftIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { usePredictions } from '@/predictions/predictions-context';
@@ -30,6 +31,9 @@ export default function HomeScreen() {
   const { periods, loading: periodsLoading, error: periodsError, refreshPeriods } = usePeriods();
   const { predictions, loading: predictionsLoading, error: predictionsError, refreshPredictions } =
     usePredictions();
+  const viewOnly = isPlanner(member);
+  // A Planner isn't tracked, so they have no card of their own.
+  const cardMembers = viewOnly ? members.filter((m) => m.id !== member?.id) : members;
   const desktop = useShellLayout() === 'desktop';
   const today = getTodayIsoDate();
   const reminderToday = getTodayIsoDate(undefined, member?.timezone);
@@ -79,6 +83,7 @@ export default function HomeScreen() {
       scrollRef={scrollRef}
       title="Lunari"
       subtitle={subtitle}
+      label={viewOnly ? 'Planner · view only' : undefined}
       accessory={
         member ? (
           <View accessibilityLabel={`Signed in as ${member.display_name}`} style={styles.avatar}>
@@ -138,7 +143,7 @@ export default function HomeScreen() {
           }}
           style={[styles.membersWrap, desktop && styles.membersWrapDesktop]}
         >
-          {members.map((m) => {
+          {cardMembers.map((m) => {
             const colorHex = getMemberColorHex(m.color);
             const isYou = m.id === member?.id;
             const status = getMemberCardStatus({
@@ -180,14 +185,15 @@ export default function HomeScreen() {
                 style={[styles.card, desktop ? styles.cardDesktop : styles.cardPhone, focused && styles.cardFocused]}
               >
                 <Pressable
-                  accessibilityLabel={`Change ${m.display_name}'s colour`}
-                  accessibilityRole="button"
+                  accessibilityLabel={viewOnly ? undefined : `Change ${m.display_name}'s colour`}
+                  accessibilityRole={viewOnly ? undefined : 'button'}
+                  disabled={viewOnly}
                   onPress={() => router.push({ pathname: '/colour', params: { memberId: m.id } })}
                   // react-native-web adds `hovered` to the state on desktop web.
                   style={(state: PressableStateCallbackType & { hovered?: boolean }) => [
                     styles.ring,
                     { borderColor: colorHex },
-                    state.hovered && styles.ringHovered,
+                    state.hovered && !viewOnly && styles.ringHovered,
                     state.pressed && styles.ringPressed,
                   ]}
                 >
@@ -217,41 +223,43 @@ export default function HomeScreen() {
                     {status.lastLoggedByName ? ` · last logged by ${status.lastLoggedByName}` : ''}
                   </Text>
 
-                  <View style={styles.actionWrap}>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`${status.action.label} for ${m.display_name}`}
-                      onPress={handleAction}
-                      style={({ pressed }) => [
-                        isStartAction ? styles.primaryButton : styles.secondaryButton,
-                        pressed && styles.pressed,
-                      ]}
-                    >
-                      <Text
-                        style={
-                          isStartAction ? styles.primaryButtonText : styles.secondaryButtonText
-                        }
-                      >
-                        {status.action.label}
-                      </Text>
-                    </Pressable>
-                    {showAnotherDay ? (
-                      // For a start that was not logged on the day (Q14 corrections).
+                  {viewOnly ? null : (
+                    <View style={styles.actionWrap}>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Started on another day for ${m.display_name}`}
-                        onPress={() =>
-                          router.push({
-                            pathname: '/log',
-                            params: { memberId: m.id, startDate: shiftIsoDate(today, -1) },
-                          })
-                        }
-                        style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
+                        accessibilityLabel={`${status.action.label} for ${m.display_name}`}
+                        onPress={handleAction}
+                        style={({ pressed }) => [
+                          isStartAction ? styles.primaryButton : styles.secondaryButton,
+                          pressed && styles.pressed,
+                        ]}
                       >
-                        <Text style={styles.linkButtonText}>Started on another day</Text>
+                        <Text
+                          style={
+                            isStartAction ? styles.primaryButtonText : styles.secondaryButtonText
+                          }
+                        >
+                          {status.action.label}
+                        </Text>
                       </Pressable>
-                    ) : null}
-                  </View>
+                      {showAnotherDay ? (
+                        // For a start that was not logged on the day (Q14 corrections).
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Started on another day for ${m.display_name}`}
+                          onPress={() =>
+                            router.push({
+                              pathname: '/log',
+                              params: { memberId: m.id, startDate: shiftIsoDate(today, -1) },
+                            })
+                          }
+                          style={({ pressed }) => [styles.linkButton, pressed && styles.pressed]}
+                        >
+                          <Text style={styles.linkButtonText}>Started on another day</Text>
+                        </Pressable>
+                      ) : null}
+                    </View>
+                  )}
                 </View>
               </View>
             );

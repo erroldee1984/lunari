@@ -12,7 +12,8 @@ The branded, clickable prototype, with phone and desktop views, is at [docs/luna
 
 | Term | Definition | Avoid |
 |---|---|---|
-| **Member** | A person in the family whose periods Lunari tracks and predicts. Every member has their own login. | user, profile |
+| **Member** | A person in the family whose periods Lunari tracks and predicts. Every member has their own login. Also the full-access **role**: only Members log, edit and set roles. | user, profile |
+| **Planner (role)** | A view-only role in a household. A Planner isn't tracked and can use the Planner. Say "a Planner" for the person and "the Planner" for the feature. | viewer, guest, admin |
 | **Household** | The family group whose members share one dashboard and one free-day planner. | team, group |
 | **Cycle** | The span from the first day of one period to the first day of the next. 26 days by default, set per member. | period |
 | **Period** | The days a member is menstruating, logged or predicted. These are the days that block activities. | cycle |

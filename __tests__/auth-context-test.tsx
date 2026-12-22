@@ -44,6 +44,7 @@ function makeHouseholdState(userId: string, name: string): HouseholdState {
       display_name: name,
       color: 'berry',
       cycle_length: 26,
+      role: 'member' as const,
       period_length_override: null,
       reminder_time: '08:00',
       timezone: 'Asia/Manila',
@@ -217,7 +218,7 @@ describe('AuthProvider state transitions and concurrency guards', () => {
       const initial = makeHouseholdState('u-1', 'Original');
       const state = { ...initial, members: [initial.member] };
       let finishRefresh!: (value: HouseholdState) => void;
-      const savedMember = { ...initial.member, color: 'teal' as const, cycle_length: 30, reminder_time: '09:00', display_name: kind === 'self' ? 'New Name' : 'Original' };
+      const savedMember = { ...initial.member, color: 'teal' as const, cycle_length: 30, role: 'member' as const, reminder_time: '09:00', display_name: kind === 'self' ? 'New Name' : 'Original' };
       const savedState = { ...state, household: { ...state.household, name: kind === 'household' ? 'Home' : 'Original' }, member: savedMember, members: [savedMember] };
       jest.spyOn(householdApi, 'fetchHouseholdState')
         .mockResolvedValueOnce(state)
@@ -239,7 +240,7 @@ describe('AuthProvider state transitions and concurrency guards', () => {
         await pendingRename;
       });
       expect(latestAuth.member).toMatchObject({ color: 'teal', cycle_length: 30 });
-      expect(latestAuth.members[0]).toMatchObject({ color: 'teal', cycle_length: 30, reminder_time: '09:00' });
+      expect(latestAuth.members[0]).toMatchObject({ color: 'teal', cycle_length: 30, role: 'member' as const, reminder_time: '09:00' });
       expect(latestAuth.member?.reminder_time).toBe('09:00');
       if (kind === 'household') expect(latestAuth.household?.name).toBe('Home');
       else expect(latestAuth.member?.display_name).toBe('New Name');
@@ -370,6 +371,35 @@ describe('AuthProvider state transitions and concurrency guards', () => {
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(latestAuth.status).toBe('ready');
     expect(latestAuth.household?.name).toBe('Fresh Family');
+  });
+
+  test('setMemberRole shares the new role, and reloads the household when it is refused', async () => {
+    setupSupabase(makeSession('u-1'));
+    jest.spyOn(pendingInviteStorage, 'readPendingInviteCode').mockResolvedValue(null);
+    const state = makeHouseholdState('u-1', 'Dee Family');
+    state.members = [state.member];
+    const fetchSpy = jest.spyOn(householdApi, 'fetchHouseholdState').mockResolvedValue(state);
+    const roleSpy = jest.spyOn(householdApi, 'setMemberRoleRpc').mockResolvedValue();
+
+    await render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(latestAuth.status).toBe('ready'));
+
+    await act(async () => latestAuth.setMemberRole('m-u-1', 'planner'));
+    expect(roleSpy).toHaveBeenCalledWith(expect.anything(), 'm-u-1', 'planner');
+    expect(latestAuth.member?.role).toBe('planner');
+    expect(latestAuth.members[0].role).toBe('planner');
+
+    roleSpy.mockRejectedValue(new Error('refused'));
+    fetchSpy.mockClear();
+    await act(async () => {
+      await expect(latestAuth.setMemberRole('m-u-1', 'member')).rejects.toThrow('refused');
+    });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(latestAuth.status).toBe('ready');
   });
 
   test('leaveHousehold keeps household state intact when the RPC fails', async () => {

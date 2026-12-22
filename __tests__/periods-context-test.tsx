@@ -42,6 +42,7 @@ function makeAuthState(householdId: string | null): AuthContextValue {
     renameSelf: jest.fn(async () => {}),
     leaveHousehold: jest.fn(async () => {}),
     updateMemberColor: jest.fn(async () => {}),
+    setMemberRole: jest.fn(async () => {}),
   };
 }
 

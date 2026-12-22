@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/auth-context';
 import { exportMyDataCsv } from '@/data-rights/export-my-data';
 import { formatHouseholdError } from '@/household/api';
+import { isLastMemberWithPlanners, LAST_MEMBER_LEAVE_MESSAGE } from '@/household/roles';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export function AccountSection() {
@@ -63,6 +64,10 @@ export function AccountSection() {
                 accessibilityLabel="Leave household"
                 disabled={busy !== null}
                 onPress={() => {
+                  if (isLastMemberWithPlanners(member, members)) {
+                    setFeedback({ text: LAST_MEMBER_LEAVE_MESSAGE, error: true });
+                    return;
+                  }
                   setFeedback(null);
                   setConfirmingLeave(true);
                 }}
@@ -82,6 +87,10 @@ export function AccountSection() {
             </Pressable>
           </View>
         </View>
+
+        {feedback && !confirmingLeave ? (
+          <Text accessibilityRole="alert" style={styles.errorText}>{feedback.text}</Text>
+        ) : null}
 
         {confirmingLeave && member ? (
           <View style={styles.leaveConfirm}>

@@ -418,7 +418,7 @@ function drawLog(){
   const endShown = L.ongoing ? Math.min(TODAY, L.start+periodLen(m)-1) : L.end;
   let h = `<div class="grab"></div><h3>${L.editing?'Update period':'Log a period'}</h3>`;
   h += `<label class="f">For</label><div class="chips">${members.map(x=>`<button class="chip ${x.id===L.id?'on':''}" style="--c:${x.color}" data-pick="${x.id}"><span class="cdot"></span>${x.name}${x.id===ME?' (you)':''}</button>`).join('')}</div>`;
-  h += `<div class="hint">Anyone in the household can log for anyone. ${m.id!==ME?`${m.name} will see it was logged by Lyn.`:''}</div>`;
+  h += `<div class="hint">Any Member can log for anyone. ${m.id!==ME?`${m.name} will see it was logged by Lyn.`:''}</div>`;
   h += `<div class="row"><div><label class="f">Started</label><input type="date" id="lStart" value="${iso(L.start)}"></div>
         <div><label class="f">Ended</label><input type="date" id="lEnd" value="${iso(L.ongoing?endShown:L.end)}" ${L.ongoing?'disabled':''}></div></div>`;
   h += `<label style="display:flex;align-items:center;gap:8px;font-size:12px;margin-top:8px"><button class="switch ${L.ongoing?'on':''}" data-act="ongoing"></button>Still going (end date filled in later; assumes ~${periodLen(m)} days until then)</label>`;
@@ -538,7 +538,7 @@ function settingsHTML(){
   let h = `<div class="appbar"><img src="${LOGO}" alt=""><div><h1>Settings</h1><div class="sub">Signed in with Google as Lyn</div></div></div><div class="setwrap"><div>`;
   h += `<h2>Household</h2><div class="card"><div class="setrow"><span>Invite code</span><b style="letter-spacing:2px;color:var(--berry)">K7QM2B</b></div>
         <div class="setrow"><span>New members sign in with Google, then enter the code</span><button class="btn soft sm" data-act="share">Share link</button></div>
-        <div class="setrow"><span>Sharing</span><span style="text-align:right;font-size:12px">Everyone sees and can edit all dates, flow, symptoms and notes</span></div></div>`;
+        <div class="setrow"><span>Sharing</span><span style="text-align:right;font-size:12px">Everyone sees all dates, flow, symptoms and notes. Members can edit them.</span></div></div>`;
   h += `<h2>Members &amp; colours</h2><div class="card">${members.map(m=>`<div class="setrow" style="flex-direction:column;align-items:flex-start;gap:7px"><span><i class="dot logged" style="--c:${m.color};display:inline-block;margin-right:6px"></i><b>${m.name}</b> · ${colorName(m.color)}</span>${swatchesHTML(m)}</div>`).join('')}
         <div class="hint">Each member's colour is the same on everyone's phone: calendar dots, cards, planner and history. Colours already in use are greyed out.</div></div>`;
   h += `</div><div>`;

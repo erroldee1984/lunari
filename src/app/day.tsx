@@ -10,6 +10,7 @@ import { buildDaysOffIndex, getOffDay, isFreeDay } from '@/calendar/days-off';
 import { describeMemberDayStatus, formatDayTitle, getMemberDayStatus, householdCoverageEnd } from '@/calendar/month';
 import { DestructiveConfirmation } from '@/components/destructive-confirmation';
 import { groupByMember } from '@/household/group-by-member';
+import { isPlanner } from '@/household/roles';
 import { holidayCountryName } from '@/days-off/country';
 import { useDaysOff } from '@/days-off/days-off-context';
 import { formatPeriodError } from '@/periods/api';
@@ -32,7 +33,8 @@ type DayLogTarget = {
 /** Day detail panel opened from the Home calendar (bottom sheet on phones, dialog on desktop). */
 export default function DayScreen() {
   const { date } = useLocalSearchParams<{ date?: string }>();
-  const { members } = useAuth();
+  const { member, members } = useAuth();
+  const viewOnly = isPlanner(member);
   const { periods, clearPeriodDay, savePeriodDaySymptoms } = usePeriods();
   const { predictions } = usePredictions();
   const { country, holidays, customDaysOff } = useDaysOff();
@@ -101,7 +103,7 @@ export default function DayScreen() {
     ? `${offDay.label}${offDay.holidays.length > 0 ? ` · ${holidayCountryName(country)} public holiday` : ''}`
     : 'Weekday';
 
-  if (target) {
+  if (target && !viewOnly) {
     const label = `${target.memberName}’s log for ${formatShortDate(target.date)}`;
     return (
       <ModalPanel name="day" onDismiss={cancelEdit} dismissDisabled={saving}>
@@ -190,13 +192,15 @@ export default function DayScreen() {
                       {flow || tags.length ? (
                         <Text style={styles.statusText}>{[flow && FLOW_LABELS[flow], ...tags].filter(Boolean).join(' · ')}</Text>
                       ) : null}
-                      <Pressable accessibilityRole="button" style={styles.dayAction} onPress={() => {
-                        setSymptoms(tags);
-                        setTarget({ ...dayTarget, mode: 'symptoms' });
-                      }}>
-                        <Text style={styles.editText}>{tags.length ? 'Edit symptoms' : 'Log symptoms'}</Text>
-                      </Pressable>
-                      {flow || tags.length ? (
+                      {viewOnly ? null : (
+                        <Pressable accessibilityRole="button" style={styles.dayAction} onPress={() => {
+                          setSymptoms(tags);
+                          setTarget({ ...dayTarget, mode: 'symptoms' });
+                        }}>
+                          <Text style={styles.editText}>{tags.length ? 'Edit symptoms' : 'Log symptoms'}</Text>
+                        </Pressable>
+                      )}
+                      {!viewOnly && (flow || tags.length) ? (
                         <Pressable accessibilityRole="button" style={styles.dayAction} onPress={() => setTarget({ ...dayTarget, mode: 'clear' })}>
                           <Text style={styles.clearText}>Clear this day</Text>
                         </Pressable>
@@ -228,13 +232,15 @@ export default function DayScreen() {
       ) : null}
 
       <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.replace({ pathname: '/log', params: { startDate: day } })}
-          style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
-        >
-          <Text style={styles.primaryButtonText}>Log period on this day</Text>
-        </Pressable>
+        {viewOnly ? null : (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.replace({ pathname: '/log', params: { startDate: day } })}
+            style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}
+          >
+            <Text style={styles.primaryButtonText}>Log period on this day</Text>
+          </Pressable>
+        )}
         <Pressable
           accessibilityRole="button"
           onPress={closeModalPanel}

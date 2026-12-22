@@ -12,6 +12,7 @@ function member(id: string): Member {
     display_name: id,
     color: 'berry',
     cycle_length: 26,
+    role: 'member' as const,
     period_length_override: null,
     reminder_time: '08:00',
     timezone: 'Asia/Manila',

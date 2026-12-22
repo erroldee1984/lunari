@@ -1,5 +1,7 @@
 import { Tabs, router } from 'expo-router';
 
+import { useAuth } from '@/auth/auth-context';
+import { isPlanner } from '@/household/roles';
 import { AppNav } from '@/shell/app-nav';
 import { NAV_ITEMS, type NavItem } from '@/shell/nav-items';
 import { useShellLayout } from '@/shell/use-shell-layout';
@@ -7,6 +9,7 @@ import { colors } from '@/theme/tokens';
 
 export default function TabsLayout() {
   const layout = useShellLayout();
+  const viewOnly = isPlanner(useAuth().member);
 
   return (
     <Tabs
@@ -24,7 +27,7 @@ export default function TabsLayout() {
             const route = state.routes.find((r) => r.name === name);
             if (route) navigateToTab(route.key);
           }}
-          onLog={() => router.push('/log')}
+          onLog={viewOnly ? undefined : () => router.push('/log')}
           bottomInset={insets.bottom}
         />
       )}
