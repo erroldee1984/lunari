@@ -37,7 +37,12 @@ security definer
 set search_path = ''
 as $$
 begin
-  if exists (select from public.members where id = p_member_id and role = 'planner') then
+  if exists (
+    select from public.members
+    where id = p_member_id
+      and household_id = private.current_household_id()
+      and role = 'planner'
+  ) then
     raise exception 'That person is a Planner, so their periods aren’t tracked.'
       using errcode = '42501', detail = 'planner_not_tracked';
   end if;
@@ -58,10 +63,19 @@ alter policy periods_insert_household on public.periods
     and private.require_tracked_member(member_id)
   );
 alter policy periods_update_household on public.periods
+  using (
+    private.tracked_member_in_household(member_id)
+    and (select private.require_edit_access())
+  )
   with check (
     private.member_in_current_household(member_id)
     and (select private.require_edit_access())
     and private.require_tracked_member(member_id)
+  );
+alter policy periods_delete_household on public.periods
+  using (
+    private.tracked_member_in_household(member_id)
+    and (select private.require_edit_access())
   );
 
 -- Every day-log policy uses this, so a Planner's day logs are hidden and fixed too.

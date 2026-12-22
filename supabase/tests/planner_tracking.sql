@@ -62,9 +62,13 @@ do $$
 declare
   v_alice_user uuid := 'a4700000-0000-0000-0000-000000000001';
   v_beth_user uuid := 'a4700000-0000-0000-0000-000000000002';
+  v_carol_user uuid := 'a4700000-0000-0000-0000-000000000003';
+  v_dana_user uuid := 'a4700000-0000-0000-0000-000000000004';
   v_household jsonb;
+  v_other_household jsonb;
   v_alice uuid;
   v_beth uuid;
+  v_other_planner uuid;
   v_alice_period uuid;
   v_period uuid;
   v_now timestamptz := now();
@@ -73,7 +77,16 @@ begin
   insert into auth.users (id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
   values
     (v_alice_user, 'authenticated', 'authenticated', 'track-a@example.test', '{}', '{}', now(), now()),
-    (v_beth_user, 'authenticated', 'authenticated', 'track-b@example.test', '{}', '{}', now(), now());
+    (v_beth_user, 'authenticated', 'authenticated', 'track-b@example.test', '{}', '{}', now(), now()),
+    (v_carol_user, 'authenticated', 'authenticated', 'track-c@example.test', '{}', '{}', now(), now()),
+    (v_dana_user, 'authenticated', 'authenticated', 'track-d@example.test', '{}', '{}', now(), now());
+
+  perform set_config('request.jwt.claim.sub', v_carol_user::text, true);
+  v_other_household := public.create_household('Other tracking test', 'Carol', 'UTC');
+  perform set_config('request.jwt.claim.sub', v_dana_user::text, true);
+  v_other_planner := (public.join_household(v_other_household->'household'->>'invite_code', 'Dana', 'UTC')->'member'->>'id')::uuid;
+  perform set_config('request.jwt.claim.sub', v_carol_user::text, true);
+  perform public.set_member_role(v_other_planner, 'planner');
 
   perform set_config('request.jwt.claim.sub', v_alice_user::text, true);
   v_household := public.create_household('Tracking test', 'Alice', 'UTC');
@@ -125,6 +138,7 @@ begin
   for v_action in select * from (values
     ('log', format('select public.save_period(null, %L, current_date, null)', v_beth), 'planner_not_tracked'),
     ('insert', format('insert into public.periods (member_id, start_date) values (%L, current_date)', v_beth), 'planner_not_tracked'),
+    ('insert for foreign Planner', format('insert into public.periods (member_id, start_date) values (%L, current_date)', v_other_planner), 'new row violates row-level security policy for table "periods"'),
     ('move a period', format('select public.save_period(%L, %L, current_date - 30, null)', v_alice_period, v_beth), 'planner_not_tracked'),
     ('Started today', format('select public.log_period_start_from_reminder(%L, current_date)', v_beth), 'planner_not_tracked'),
     ('follow', format('select public.set_my_reminder_follow(%L, true)', v_beth), 'planner_not_tracked'),
@@ -135,6 +149,22 @@ begin
   ) as t(label, statement, want) loop
     perform pg_temp.expect(v_action.label, pg_temp.attempt(v_alice_user, v_action.statement), v_action.want);
   end loop;
+
+  begin
+    perform pg_temp.expect('unqualified update',
+      pg_temp.attempt(v_alice_user, format('update public.periods set member_id = %L', v_alice)), 'ok:1');
+    if not exists (select from public.periods where id = v_period and member_id = v_beth) then
+      raise exception 'Unqualified update changed the Planner''s hidden period';
+    end if;
+    perform pg_temp.expect('unqualified delete',
+      pg_temp.attempt(v_alice_user, 'delete from public.periods'), 'ok:1');
+    if not exists (select from public.periods where id = v_period) then
+      raise exception 'Unqualified delete removed the Planner''s hidden period';
+    end if;
+    raise exception using errcode = 'P0099', message = 'rollback';
+  exception when sqlstate 'P0099' then
+    null;
+  end;
 
   -- Her own export still includes it.
   perform set_config('request.jwt.claim.sub', v_beth_user::text, true);
