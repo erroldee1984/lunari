@@ -189,6 +189,7 @@ describe('reminders sent as silent pushes', () => {
       reminderId: 'rem-1',
       title: 'Lunari reminder',
       body: "Jendric's period may start today (estimate).",
+      canLog: true,
     });
   });
 

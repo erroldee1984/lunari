@@ -14,8 +14,8 @@ import {
 
 // Defined when the bundle loads (see index.ts), because Android starts the
 // bundle headless to run it, even when Lunari is closed:
-// - for every reminder push (a silent data push), to show the reminder with
-//   its buttons;
+// - for every reminder push (a silent data push), to show the reminder,
+//   with its buttons unless it is for a Planner;
 // - when a reminder button is pressed while Lunari is in the background or
 //   closed. When Lunari is in front, the response listener in
 //   useNotificationResponses handles the press instead.

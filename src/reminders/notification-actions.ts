@@ -57,7 +57,14 @@ function parseJson(text: unknown): Record<string, unknown> | null {
   }
 }
 
-export type ReminderPush = { memberId: string; reminderId: string; title: string; body: string };
+export type ReminderPush = {
+  memberId: string;
+  reminderId: string;
+  title: string;
+  body: string;
+  /** False when the recipient is a Planner, who can't answer Started today. */
+  canLog: boolean;
+};
 
 /**
  * Reads a reminder from a push handed to the background task, or null when the
@@ -79,10 +86,14 @@ export function parseReminderPush(payload: unknown): ReminderPush | null {
   ) {
     return null;
   }
-  return { memberId, reminderId, title: reminderTitle, body: reminderBody };
+  // Only an explicit false hides the buttons; a push without the flag keeps them.
+  return { memberId, reminderId, title: reminderTitle, body: reminderBody, canLog: data.canLog !== false };
 }
 
-/** Shows a reminder with the Started today / Not yet buttons. Showing it again replaces it. */
+/**
+ * Shows a reminder, with the Started today / Not yet buttons unless the
+ * recipient is a Planner. Showing it again replaces it.
+ */
 export function showReminder(reminder: ReminderPush, notifications: Pick<NotificationsApi, 'scheduleNotificationAsync'>) {
   return notifications.scheduleNotificationAsync({
     identifier: `reminder-${reminder.reminderId}`,
@@ -90,7 +101,8 @@ export function showReminder(reminder: ReminderPush, notifications: Pick<Notific
       title: reminder.title,
       body: reminder.body,
       data: { type: 'period-reminder', memberId: reminder.memberId, reminderId: reminder.reminderId },
-      categoryIdentifier: REMINDER_CATEGORY,
+      // Android draws the buttons from the category, so leaving it out leaves them out.
+      ...(reminder.canLog ? { categoryIdentifier: REMINDER_CATEGORY } : {}),
     },
     trigger: { channelId: CHANNEL },
   });
