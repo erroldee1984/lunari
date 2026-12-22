@@ -102,7 +102,11 @@ describe('Android reminder background task', () => {
       data: { type: 'period-reminder', memberId: 'member-jen', reminderId: 'rem-42' },
     });
     // Android draws the buttons only from the category.
-    expect('categoryIdentifier' in content).toBe(hasButtons);
+    if (hasButtons) {
+      expect(content.categoryIdentifier).toBe(REMINDER_CATEGORY);
+    } else {
+      expect('categoryIdentifier' in content).toBe(false);
+    }
   });
 
   it('falls back to data.body when dataString is missing', async () => {

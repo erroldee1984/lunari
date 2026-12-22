@@ -73,12 +73,15 @@ begin
   end if;
 
   select push into v_got from sent_pushes where push->>'to' = 'ExpoPushToken[planrem-pia]';
-  if v_got->'data'->>'type' <> 'period-reminder' or v_got->'data'->>'memberId' <> v_alice::text
-    or v_got->'data'->>'reminderTitle' <> 'Lunari reminder' or v_got->'data'->>'reminderBody' not like 'Alice''s period%' then
+  if v_got->'data'->>'type' is distinct from 'period-reminder'
+    or v_got->'data'->>'memberId' is distinct from v_alice::text
+    or v_got->'data'->>'reminderTitle' is distinct from 'Lunari reminder'
+    or coalesce(v_got->'data'->>'reminderBody', '') not like 'Alice''s period%' then
     raise exception 'A Planner''s reminder lost its text: %', v_got;
   end if;
   -- A title or category would make Android show the push itself, not the background task.
-  if v_got ?| array['title', 'body', 'categoryId'] or not (v_got->>'contentAvailable')::boolean then
+  if v_got ?| array['title', 'body', 'channelId', 'categoryId']
+    or v_got->'contentAvailable' is distinct from 'true'::jsonb then
     raise exception 'A Planner''s reminder is not a silent push: %', v_got;
   end if;
 
