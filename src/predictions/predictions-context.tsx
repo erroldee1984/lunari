@@ -44,7 +44,7 @@ export function PredictionsProvider({ children }: { children: ReactNode }) {
 
   const requestSeqRef = useRef(0);
 
-  // Trigger a refresh whenever logged periods or member cycle settings change.
+  // Trigger a refresh whenever logged periods or member roles or cycle settings change.
   const dataVersion = useMemo(() => {
     const periodSig = periods.map((p) => `${p.id}:${p.updated_at}`).join('|');
     const memberSig = members.map((m) => `${m.id}:${m.role}:${m.cycle_length}:${m.period_length_override ?? ''}`).join('|');
