@@ -100,9 +100,9 @@ h2{font-family:var(--display);font-size:16px;margin:18px 0 8px;font-weight:800}
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--ivory);border-radius:var(--r-lg) var(--r-lg) 0 0;padding:10px 18px 22px;max-height:88%;overflow-y:auto;z-index:6;transform:translateY(105%);transition:transform .22s ease}
 .sheet.on{transform:none}
 .grab{width:40px;height:4px;border-radius:4px;background:var(--rose);margin:0 auto 12px}
-.sheet .shead{display:flex;align-items:center;gap:12px}
-.sheet .shead h3{flex:1}
-.sheet .del{border:1.5px solid #B4234F;background:#fff;color:#B4234F;border-radius:var(--r-pill);padding:5px 11px;font:600 12px var(--body);cursor:pointer}
+.sheet .shead{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;background:var(--ivory);margin:-10px -18px 0;padding:10px 18px 6px}
+.sheet .shead h3{flex:1;margin:0}
+.sheet .del{display:inline-flex;align-items:center;gap:4px;border:1.5px solid #B4234F;background:#fff;color:#B4234F;border-radius:var(--r-pill);padding:5px 11px;font:600 12px var(--body);cursor:pointer}
 .sheet .sfoot{position:sticky;bottom:-22px;background:var(--ivory);border-top:1px solid var(--line);margin:12px -18px -22px;padding:12px 18px 22px}
 .sheet h3{font-family:var(--display);margin:0 0 4px;font-size:18px}
 label.f{display:block;font-size:12px;font-weight:700;margin:12px 0 5px}
@@ -421,7 +421,7 @@ function openLog(id, mode, startDay){
 function drawLog(){
   const L = logDraft, m = M(L.id);
   const endShown = L.ongoing ? Math.min(TODAY, L.start+periodLen(m)-1) : L.end;
-  let h = `<div class="grab"></div><div class="shead"><h3>${L.editing?'Edit period':'Log a period'}</h3>${L.editing?'<button class="del" data-act="delPeriod">Delete</button>':''}</div>`;
+  let h = `<div class="grab"></div><div class="shead"><h3>${L.editing?'Edit period':'Log a period'}</h3>${L.editing?'<button class="del" data-act="delPeriod"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>Delete</button>':''}</div>`;
   h += `<label class="f">For</label><div class="chips">${members.map(x=>`<button class="chip ${x.id===L.id?'on':''}" style="--c:${x.color}" data-pick="${x.id}"><span class="cdot"></span>${x.name}${x.id===ME?' (you)':''}</button>`).join('')}</div>`;
   h += `<div class="hint">Any Member can log for anyone. ${m.id!==ME?`${m.name} will see it was logged by Lyn.`:''}</div>`;
   h += `<div class="row"><div><label class="f">Started</label><input type="date" id="lStart" value="${iso(L.start)}"></div>

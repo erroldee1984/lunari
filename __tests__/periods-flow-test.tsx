@@ -242,6 +242,8 @@ describe('period logging and History screen', () => {
       expect(screen.getByRole('button', { name })).toBeTruthy();
       expect(fields.queryByRole('button', { name })).toBeNull();
     }
+    expect(screen.getByRole('alert')).toBeTruthy();
+    expect(fields.queryByText('Network unavailable')).toBeNull();
     expect(fields.queryByRole('alert')).toBeNull();
   });
 
