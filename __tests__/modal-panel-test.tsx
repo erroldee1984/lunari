@@ -20,10 +20,10 @@ jest.mock('@/components/form-keyboard', () =>
 
 const NAVIGATION_BAR = 48;
 
-async function renderSheet(keyboardProgress: number) {
+async function renderSheet({ progress, height }: { progress: number; height: number }) {
   jest.mocked(KeyboardController.useReanimatedKeyboardAnimation).mockReturnValue({
-    progress: { value: keyboardProgress },
-    height: { value: 0 },
+    progress: { value: progress },
+    height: { value: height },
   } as ReturnType<typeof KeyboardController.useReanimatedKeyboardAnimation>);
   await render(
     <SafeAreaProvider
@@ -41,9 +41,17 @@ async function renderSheet(keyboardProgress: number) {
 }
 
 test('a sheet leaves a gap between its content and the navigation bar', async () => {
-  expect(await renderSheet(0)).toHaveStyle({ height: NAVIGATION_BAR + 16 });
+  expect(await renderSheet({ progress: 0, height: 0 })).toHaveStyle({ height: 64 });
 });
 
-test('a sheet drops the navigation bar space while the keyboard covers the bar', async () => {
-  expect(await renderSheet(1)).toHaveStyle({ height: 8 });
+test('a sheet drops the navigation bar space while a docked keyboard covers the bar', async () => {
+  expect(await renderSheet({ progress: 1, height: -300 })).toHaveStyle({ height: 8 });
+});
+
+test('a sheet shrinks 1:1 with the keyboard as it rises', async () => {
+  expect(await renderSheet({ progress: 0.1, height: -20 })).toHaveStyle({ height: 44 });
+});
+
+test('a sheet keeps the navigation bar gap for a floating keyboard', async () => {
+  expect(await renderSheet({ progress: 1, height: 0 })).toHaveStyle({ height: 64 });
 });

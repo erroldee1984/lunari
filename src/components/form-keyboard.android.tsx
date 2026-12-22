@@ -35,11 +35,12 @@ export function SheetKeyboardView(props: ViewProps) {
   return <KeyboardAvoidingView {...props} automaticOffset behavior="height" />;
 }
 
-/** The space under a sheet's content: clears the navigation bar, and shrinks while the keyboard covers it. */
+/** The space under a sheet's content: clears the navigation bar, and gives way 1:1 as the keyboard covers it. */
 export function SheetBottomSpace({ inset }: { inset: number }) {
-  const { progress } = useReanimatedKeyboardAnimation();
+  const { height } = useReanimatedKeyboardAnimation();
   const closed = inset + spacing.md;
   const open = spacing.sm;
-  const style = useAnimatedStyle(() => ({ height: closed + (open - closed) * progress.value }));
+  // Floating and toolbar keyboards report height 0 with progress 1, so reading height keeps the gap.
+  const style = useAnimatedStyle(() => ({ height: Math.max(open, closed + height.value) }));
   return <Animated.View testID="sheet-bottom-space" style={style} />;
 }
