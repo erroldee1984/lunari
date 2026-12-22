@@ -77,6 +77,38 @@ describe('Android reminder background task', () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['a Planner gets the same reminder without buttons', { canLog: false }, false],
+    ['a Member gets the buttons', { canLog: true }, true],
+    ['a push from before roles gets the buttons', {}, true],
+  ])('%s', async (_name, extra, hasButtons) => {
+    loadTaskOn('android');
+
+    await registeredTask!.fn({
+      data: { data: { dataString: JSON.stringify({ ...pushData, ...extra }) }, notification: null },
+    });
+
+    expect(mockScheduleNotificationAsync).toHaveBeenCalledTimes(1);
+    const { identifier, content, trigger } = mockScheduleNotificationAsync.mock.calls[0][0] as {
+      identifier: string;
+      content: Record<string, unknown>;
+      trigger: unknown;
+    };
+    expect(identifier).toBe('reminder-rem-42');
+    expect(trigger).toEqual({ channelId: 'lunari-reminders' });
+    expect(content).toMatchObject({
+      title: 'Lunari reminder',
+      body: "Jendric's period may start today (estimate).",
+      data: { type: 'period-reminder', memberId: 'member-jen', reminderId: 'rem-42' },
+    });
+    // Android draws the buttons only from the category.
+    if (hasButtons) {
+      expect(content.categoryIdentifier).toBe(REMINDER_CATEGORY);
+    } else {
+      expect('categoryIdentifier' in content).toBe(false);
+    }
+  });
+
   it('falls back to data.body when dataString is missing', async () => {
     loadTaskOn('android');
 
