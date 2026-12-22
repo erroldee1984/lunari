@@ -11,7 +11,7 @@ import {
 
 import { useAuth } from '@/auth/auth-context';
 import { deleteMyPeriods } from '@/data-rights/api';
-import { isViewOnlyError } from '@/household/roles';
+import { isNotTrackedError, isPlanner, isViewOnlyError, withoutPlanners } from '@/household/roles';
 import { getSupabase } from '@/lib/supabase';
 import { createPeriodRow, deletePeriodRow, fetchHouseholdPeriods, formatPeriodError, updatePeriodDayRow, updatePeriodRow } from '@/periods/api';
 import { sortPeriodsNewestFirst } from '@/periods/dates';
@@ -37,8 +37,11 @@ function upsertPeriod(periods: Period[], saved: Period): Period[] {
 }
 
 export function PeriodsProvider({ children }: { children: ReactNode }) {
-  const { status, household, member, refreshHousehold } = useAuth();
+  const { status, household, member, members, refreshHousehold } = useAuth();
   const householdId = status === 'ready' ? (household?.id ?? null) : null;
+
+  // Someone switched back to Member has periods the server left out before.
+  const plannerIds = members.filter(isPlanner).map((m) => m.id).join('|');
 
   const [state, setState] = useState<{
     householdId: string | null;
@@ -105,7 +108,7 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
       void loadPeriods(householdId);
     }, 0);
     return () => clearTimeout(timer);
-  }, [householdId, loadPeriods]);
+  }, [householdId, plannerIds, loadPeriods]);
 
   const refreshPeriods = useCallback(async () => {
     if (!householdId) return;
@@ -132,8 +135,8 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
         try {
           saved = await run(client);
         } catch (err) {
-          // Made a Planner since the household loaded: reload it, which hides the edit controls.
-          if (isViewOnlyError(err)) void refreshHousehold();
+          // A role changed since the household loaded: reload it, which hides what no longer applies.
+          if (isViewOnlyError(err) || isNotTrackedError(err)) void refreshHousehold();
           throw err;
         }
         if (!isActive()) return saved;
@@ -253,7 +256,7 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
     const awaitingInitialLoad =
       householdId !== null && state.householdId !== householdId && getSupabase() !== null;
     return {
-      periods: active ? state.periods : [],
+      periods: active ? withoutPlanners(state.periods, members) : [],
       loading: active ? state.loading : awaitingInitialLoad,
       error: active ? state.error : null,
       refreshPeriods,
@@ -264,7 +267,7 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
       savePeriodDaySymptoms,
       deleteMyPeriodData,
     };
-  }, [householdId, state, refreshPeriods, createPeriod, updatePeriod, deletePeriod, clearPeriodDay, savePeriodDaySymptoms, deleteMyPeriodData]);
+  }, [householdId, members, state, refreshPeriods, createPeriod, updatePeriod, deletePeriod, clearPeriodDay, savePeriodDaySymptoms, deleteMyPeriodData]);
 
   return <PeriodsContext.Provider value={value}>{children}</PeriodsContext.Provider>;
 }

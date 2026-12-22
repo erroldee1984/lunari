@@ -3,10 +3,14 @@ import { act, render, waitFor } from '@testing-library/react-native';
 
 import * as authModule from '@/auth/auth-context';
 import type { AuthContextValue } from '@/auth/auth-context';
+import type { Member, MemberRole } from '@/household/types';
 import * as supabaseModule from '@/lib/supabase';
 import * as periodsApi from '@/periods/api';
 import { PeriodsProvider, usePeriods, type PeriodsContextValue } from '@/periods/periods-context';
 import type { Period } from '@/periods/types';
+import * as predictionsApi from '@/predictions/api';
+import { PredictionsProvider, usePredictions } from '@/predictions/predictions-context';
+import type { Prediction } from '@/predictions/types';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -122,6 +126,58 @@ describe('PeriodsProvider loading and concurrency guards', () => {
     });
     expect(auth.refreshHousehold).toHaveBeenCalledTimes(1);
     expect(latestPeriods.periods).toEqual([period]);
+  });
+
+  test('hides the periods of someone made a Planner, and reloads them when they are a Member again', async () => {
+    const theirs = makePeriod('p-1', '2026-12-10');
+    const others = { ...makePeriod('p-2', '2026-12-01'), member_id: 'm-2' };
+    const person = (role: MemberRole) => ({ id: 'm-1', role }) as Member;
+    jest.spyOn(supabaseModule, 'getSupabase').mockReturnValue(mockClient);
+    const authSpy = jest.spyOn(authModule, 'useAuth').mockReturnValue({ ...makeAuthState('h-1'), members: [person('member')] });
+    const fetchSpy = jest.spyOn(periodsApi, 'fetchHouseholdPeriods').mockResolvedValue([theirs, others]);
+    const view = await render(<PeriodsProvider><Consumer /></PeriodsProvider>);
+    await waitFor(() => expect(latestPeriods.periods).toEqual([theirs, others]));
+
+    // The server leaves a Planner's periods out from now on.
+    fetchSpy.mockResolvedValue([others]);
+    authSpy.mockReturnValue({ ...makeAuthState('h-1'), members: [person('planner')] });
+    await view.rerender(<PeriodsProvider><Consumer /></PeriodsProvider>);
+    expect(latestPeriods.periods).toEqual([others]);
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+
+    fetchSpy.mockResolvedValue([theirs, others]);
+    authSpy.mockReturnValue({ ...makeAuthState('h-1'), members: [person('member')] });
+    await view.rerender(<PeriodsProvider><Consumer /></PeriodsProvider>);
+    await waitFor(() => expect(latestPeriods.periods).toEqual([theirs, others]));
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+  });
+
+  test('hides the predictions of someone made a Planner, and reloads them when they are a Member again', async () => {
+    let latest: Prediction[] = [];
+    function PredictionsConsumer() {
+      latest = usePredictions().predictions;
+      return null;
+    }
+    const prediction = { id: 'pred-1', member_id: 'm-1' } as Prediction;
+    const tree = () => <PeriodsProvider><PredictionsProvider><PredictionsConsumer /></PredictionsProvider></PeriodsProvider>;
+    const auth = (role: MemberRole) => ({ ...makeAuthState('h-1'), members: [{ id: 'm-1', role } as Member] });
+    jest.spyOn(supabaseModule, 'getSupabase').mockReturnValue(mockClient);
+    jest.spyOn(periodsApi, 'fetchHouseholdPeriods').mockResolvedValue([]);
+    const fetchSpy = jest.spyOn(predictionsApi, 'fetchHouseholdPredictions').mockResolvedValue([prediction]);
+    const authSpy = jest.spyOn(authModule, 'useAuth').mockReturnValue(auth('member'));
+    const view = await render(tree());
+    await waitFor(() => expect(latest).toEqual([prediction]));
+
+    fetchSpy.mockResolvedValue([]);
+    authSpy.mockReturnValue(auth('planner'));
+    await view.rerender(tree());
+    expect(latest).toEqual([]);
+    await waitFor(() => expect(fetchSpy.mock.calls.length).toBeGreaterThan(1));
+
+    fetchSpy.mockResolvedValue([prediction]);
+    authSpy.mockReturnValue(auth('member'));
+    await view.rerender(tree());
+    await waitFor(() => expect(latest).toEqual([prediction]));
   });
 
   test('exposes loading=true before the deferred initial fetch runs when Supabase is configured, and loading=false when unconfigured or without household', async () => {

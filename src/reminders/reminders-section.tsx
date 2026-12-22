@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '@/auth/auth-context';
 import { BrandSwitch } from '@/components/brand-switch';
 import { CONTROL_HEIGHT, TimeField } from '@/components/time-field';
+import { isPlanner, trackedMembers } from '@/household/roles';
 import type { Member } from '@/household/types';
 import { getSupabase } from '@/lib/supabase';
 import { getReminderFollows, setReminderFollow, setReminderTime } from '@/reminders/api';
@@ -94,11 +95,13 @@ export function RemindersSection({ member }: { member: Member }) {
         {savedMessage ? (
           <Text accessibilityLiveRegion="polite" style={[styles.note, styles.saved]}>{savedMessage}</Text>
         ) : null}
-        <View style={styles.row}>
-          <Text style={styles.label}>My own period</Text>
-          <Text style={styles.value}>Always on</Text>
-        </View>
-        {members.filter((item) => item.id !== member.id).map((item) => (
+        {isPlanner(member) ? null : (
+          <View style={styles.row}>
+            <Text style={styles.label}>My own period</Text>
+            <Text style={styles.value}>Always on</Text>
+          </View>
+        )}
+        {trackedMembers(members).filter((item) => item.id !== member.id).map((item) => (
           <View style={styles.row} key={item.id}>
             <Text style={styles.label}>Follow {item.display_name}</Text>
             <BrandSwitch

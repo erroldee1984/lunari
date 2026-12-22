@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { useAuth } from '@/auth/auth-context';
+import { withoutPlanners } from '@/household/roles';
 import { getSupabase } from '@/lib/supabase';
 import { usePeriods } from '@/periods/periods-context';
 import { fetchHouseholdPredictions } from '@/predictions/api';
@@ -46,7 +47,7 @@ export function PredictionsProvider({ children }: { children: ReactNode }) {
   // Trigger a refresh whenever logged periods or member cycle settings change.
   const dataVersion = useMemo(() => {
     const periodSig = periods.map((p) => `${p.id}:${p.updated_at}`).join('|');
-    const memberSig = members.map((m) => `${m.id}:${m.cycle_length}:${m.period_length_override ?? ''}`).join('|');
+    const memberSig = members.map((m) => `${m.id}:${m.role}:${m.cycle_length}:${m.period_length_override ?? ''}`).join('|');
     return `${householdId ?? ''}|${periodSig}|${memberSig}`;
   }, [householdId, periods, members]);
 
@@ -106,12 +107,12 @@ export function PredictionsProvider({ children }: { children: ReactNode }) {
     const active = householdId !== null && state.householdId === householdId;
     const initialLoadPending = householdId !== null && state.householdId !== householdId && getSupabase() !== null;
     return {
-      predictions: active ? state.predictions : [],
+      predictions: active ? withoutPlanners(state.predictions, members) : [],
       loading: active ? state.loading : initialLoadPending,
       error: active ? state.error : null,
       refreshPredictions,
     };
-  }, [householdId, state, refreshPredictions]);
+  }, [householdId, members, state, refreshPredictions]);
 
   return <PredictionsContext.Provider value={value}>{children}</PredictionsContext.Provider>;
 }

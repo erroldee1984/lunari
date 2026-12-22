@@ -10,6 +10,17 @@ export function isPlanner(member: Pick<Member, 'role'> | null | undefined): bool
   return member?.role === 'planner';
 }
 
+/** The people whose periods Lunari tracks: a Planner has no card, marks, estimates or place in a Plan. */
+export function trackedMembers(members: readonly Member[]): Member[] {
+  return members.filter((item) => !isPlanner(item));
+}
+
+/** Leaves out a Planner's rows, which stay stored but hidden until they are a Member again. */
+export function withoutPlanners<Row extends { member_id: string }>(rows: Row[], members: readonly Member[]): Row[] {
+  const plannerIds = new Set(members.filter(isPlanner).map((item) => item.id));
+  return plannerIds.size === 0 ? rows : rows.filter((row) => !plannerIds.has(row.member_id));
+}
+
 /** The last Member can't leave while Planners remain; the last person can. */
 export function isLastMemberWithPlanners(member: Member, members: readonly Member[]): boolean {
   const others = members.filter((item) => item.id !== member.id);
@@ -23,6 +34,11 @@ function hasErrorDetail(error: unknown, detail: string): error is { message: str
 /** Whether a server error is the database refusing a Planner's change. */
 export function isViewOnlyError(error: unknown): error is { message: string } {
   return hasErrorDetail(error, 'planner_view_only');
+}
+
+/** Whether a server error is the database refusing to log for a Planner, who isn't tracked. */
+export function isNotTrackedError(error: unknown): error is { message: string } {
+  return hasErrorDetail(error, 'planner_not_tracked');
 }
 
 /** Whether a server error is the database refusing to leave or demote the last Member. */

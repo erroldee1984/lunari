@@ -180,7 +180,7 @@ begin
 
   -- What a Planner can still do.
   perform pg_temp.expect('Planner reads periods',
-    pg_temp.attempt(v_pia_user, format('select from public.periods where member_id = %L', v_beth)), 'ok:3');
+    pg_temp.attempt(v_pia_user, format('select from public.periods where member_id = %L', v_alice)), 'ok:1');
   perform pg_temp.expect('Planner reads the household',
     pg_temp.attempt(v_pia_user, 'select from public.members'), 'ok:3');
   for v_action in

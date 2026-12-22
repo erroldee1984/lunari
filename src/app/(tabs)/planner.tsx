@@ -7,6 +7,7 @@ import { DateField } from '@/components/date-field';
 import { Screen } from '@/components/screen';
 import { useDaysOffIndex } from '@/days-off/use-days-off-index';
 import { groupByMember } from '@/household/group-by-member';
+import { trackedMembers } from '@/household/roles';
 import { getTodayIsoDate, shiftIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { findFreeDays } from '@/planner/free-days';
@@ -34,7 +35,9 @@ const DEFAULT_TRIP_LENGTH = 4;
 
 
 export default function PlannerScreen() {
-  const { members } = useAuth();
+  const { members: people } = useAuth();
+  // Planners aren't tracked, so a Plan can't include them.
+  const members = useMemo(() => trackedMembers(people), [people]);
   const { periods } = usePeriods();
   const { predictions } = usePredictions();
   const daysOff = useDaysOffIndex();

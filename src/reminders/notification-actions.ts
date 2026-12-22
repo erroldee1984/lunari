@@ -1,4 +1,4 @@
-import { isViewOnlyError } from '@/household/roles';
+import { isNotTrackedError, isViewOnlyError } from '@/household/roles';
 import { formatShortDate } from '@/periods/dates';
 
 /** Category of the reminder notification Lunari shows (expo-notifications rejects ':' and '-'). */
@@ -167,7 +167,8 @@ export async function answerReminder(
       ? await client.rpc('log_period_start_from_reminder', { p_member_id: answer.memberId, p_start_date: today })
       : null;
     if (response && !response.error && isRecord(response.data)) result = response.data as LoggedStart;
-    if (isViewOnlyError(response?.error)) failure = response.error.message;
+    const refusal = response?.error;
+    if (isViewOnlyError(refusal) || isNotTrackedError(refusal)) failure = refusal.message;
   } catch {
     result = null;
   }

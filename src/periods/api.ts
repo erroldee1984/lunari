@@ -16,6 +16,9 @@ export function formatPeriodError(error: unknown): string {
   if (message.includes('not_in_household')) {
     return 'You need to belong to a household before logging a period.';
   }
+  if (message.includes('period_not_found')) {
+    return 'This period is no longer available.';
+  }
   if (message.includes('period_day_not_found')) {
     return 'This day is no longer part of the period.';
   }
