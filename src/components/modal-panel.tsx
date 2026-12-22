@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { SheetKeyboardView } from '@/components/form-keyboard';
+import { SheetBottomSpace, SheetKeyboardView } from '@/components/form-keyboard';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { colors, radius, spacing } from '@/theme/tokens';
 
@@ -48,15 +48,11 @@ export function ModalPanel({
 
       <View
         testID={desktop ? `${name}-dialog` : `${name}-bottom-sheet`}
-        style={[
-          styles.surface,
-          desktop
-            ? styles.dialogSurface
-            : [styles.sheetSurface, { paddingBottom: Math.max(insets.bottom, spacing.md) }],
-        ]}
+        style={[styles.surface, desktop ? styles.dialogSurface : styles.sheetSurface]}
       >
         {!desktop ? <View style={styles.handle} /> : null}
         {children}
+        {!desktop ? <SheetBottomSpace inset={insets.bottom} /> : null}
       </View>
     </SheetKeyboardView>
   );
