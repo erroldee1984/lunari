@@ -54,8 +54,8 @@ export function AccountSection() {
     <View style={styles.section}>
       <Text style={styles.sectionTitle}>Account</Text>
       <View style={styles.card}>
-        <View style={[styles.setRow, !confirmingLeave && styles.setRowLast]}>
-          <Text style={[styles.rowLabel, styles.rowFlex]}>
+        <View style={[styles.account, !confirmingLeave && styles.accountLast]}>
+          <Text ellipsizeMode="middle" numberOfLines={1} style={styles.email}>
             {user?.email ?? 'Google account'}
           </Text>
           <View style={styles.accountActions}>
@@ -81,7 +81,7 @@ export function AccountSection() {
               accessibilityLabel="Sign out"
               disabled={busy === 'leave'}
               onPress={signOut}
-              style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.secondaryButton, styles.signOut, pressed && styles.pressed]}
             >
               <Text style={styles.secondaryButtonText}>Sign out</Text>
             </Pressable>
@@ -180,25 +180,20 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 1,
   },
-  setRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
+  // The email gets a full line: beside the buttons it breaks mid-word on phones.
+  account: {
+    gap: spacing.sm,
     paddingVertical: 10,
     borderBottomWidth: 1,
     borderBottomColor: colors.line,
   },
-  setRowLast: {
+  accountLast: {
     borderBottomWidth: 0,
   },
-  rowLabel: {
+  email: {
     fontFamily: fonts.body.regular,
     fontSize: 13,
     color: colors.mutedPlum,
-  },
-  rowFlex: {
-    flex: 1,
   },
   accountActions: {
     flexDirection: 'row',
@@ -206,9 +201,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
+  signOut: { marginLeft: 'auto' },
   quietDangerButton: {
     paddingVertical: 6,
     paddingHorizontal: 8,
+    marginLeft: -8, // Lines the text up with the email.
   },
   quietDangerText: {
     fontFamily: fonts.body.semiBold,
