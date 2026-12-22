@@ -4,8 +4,10 @@ import {
   KeyboardAvoidingView,
   KeyboardAwareScrollView,
   KeyboardProvider,
+  useReanimatedKeyboardAnimation,
   type KeyboardAwareScrollViewRef,
 } from 'react-native-keyboard-controller';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
 import { spacing } from '@/theme/tokens';
 
@@ -31,4 +33,13 @@ export function FormScrollView({ ref, ...props }: ComponentProps<typeof ScrollVi
 export function SheetKeyboardView(props: ViewProps) {
   // Android's ScrollView brings a focused child into view when its viewport shrinks.
   return <KeyboardAvoidingView {...props} automaticOffset behavior="height" />;
+}
+
+/** The space under a sheet's content: clears the navigation bar, and shrinks while the keyboard covers it. */
+export function SheetBottomSpace({ inset }: { inset: number }) {
+  const { progress } = useReanimatedKeyboardAnimation();
+  const closed = inset + spacing.md;
+  const open = spacing.sm;
+  const style = useAnimatedStyle(() => ({ height: closed + (open - closed) * progress.value }));
+  return <Animated.View testID="sheet-bottom-space" style={style} />;
 }
