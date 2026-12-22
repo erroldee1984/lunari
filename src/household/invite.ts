@@ -7,7 +7,7 @@ export const INVITE_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{6}$/;
  * Preserves the locked product decision from docs/lunari-design.md (Q13, Q22, Risks).
  */
 export const FULL_SHARING_NOTICE =
-  'Everything in Lunari — period dates, daily flow, symptoms and notes — is shared with every member of the household, and anyone in the household can log or edit entries for anyone else.';
+  'Everything in Lunari — period dates, daily flow, symptoms and notes — is shared with everyone in the household. Members can log or edit entries for anyone; Planners can only view.';
 
 /**
  * Normalizes user input for an invite code. Accepts either a 6-character code
