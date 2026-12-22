@@ -8,13 +8,13 @@ import { Screen } from '@/components/screen';
 import { useDaysOffIndex } from '@/days-off/use-days-off-index';
 import { groupByMember } from '@/household/group-by-member';
 import { trackedMembers } from '@/household/roles';
+import { plural } from '@/lib/plural';
 import { getTodayIsoDate, shiftIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { findFreeDays } from '@/planner/free-days';
 import {
   describeConflictDays,
   describeWindowScore,
-  plural,
   rankVacationWindows,
   TRIP_LENGTH_MAX,
   TRIP_LENGTH_MIN,

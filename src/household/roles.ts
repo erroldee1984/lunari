@@ -36,9 +36,12 @@ export function isViewOnlyError(error: unknown): error is { message: string } {
   return hasErrorDetail(error, 'planner_view_only');
 }
 
-/** Whether a server error is the database refusing to log for a Planner, who isn't tracked. */
-export function isNotTrackedError(error: unknown): error is { message: string } {
-  return hasErrorDetail(error, 'planner_not_tracked');
+/**
+ * Whether a server error is the database refusing a change because of a role: the caller is
+ * a Planner, or the period would be a Planner's. Its message is written for people to read.
+ */
+export function isRoleRefusal(error: unknown): error is { message: string } {
+  return isViewOnlyError(error) || hasErrorDetail(error, 'planner_not_tracked');
 }
 
 /** Whether a server error is the database refusing to leave or demote the last Member. */

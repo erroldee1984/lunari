@@ -17,9 +17,9 @@ import { Screen } from '@/components/screen';
 import { useDaysOffIndex } from '@/days-off/use-days-off-index';
 import { groupByMember } from '@/household/group-by-member';
 import { isPlanner, trackedMembers } from '@/household/roles';
+import { plural } from '@/lib/plural';
 import { getTodayIsoDate, shiftIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
-import { plural } from '@/planner/vacation';
 import { usePredictions } from '@/predictions/predictions-context';
 import { getMemberCardStatus } from '@/predictions/status';
 import { formatUsualPeriodLength } from '@/predictions/usual-period-length';
@@ -76,7 +76,7 @@ export default function HomeScreen() {
   const predictionsByMember = useMemo(() => groupByMember(predictions), [predictions]);
 
   const subtitle = household
-    ? [household.name, plural(tracked.length, 'member'), plannerCount > 0 && plural(plannerCount, 'planner')].filter(Boolean).join(' · ')
+    ? [household.name, plural(tracked.length, 'member'), plannerCount > 0 && plural(plannerCount, 'Planner')].filter(Boolean).join(' · ')
     : 'In sync with your natural rhythm.';
 
   return (

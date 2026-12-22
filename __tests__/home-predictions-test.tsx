@@ -1116,7 +1116,7 @@ describe('A Planner is not tracked (Issue #47)', () => {
   test('Home has no card for them and does not count them as a member', async () => {
     withPlanner('m-dani');
     await renderRouter(APP, { initialUrl: '/' });
-    expect(await screen.findByText('Dee Family · 2 members · 1 planner')).toBeTruthy();
+    expect(await screen.findByText('Dee Family · 2 members · 1 Planner')).toBeTruthy();
     expect(screen.getByTestId('member-card-m-carla')).toBeTruthy();
     expect(screen.queryByTestId('member-card-m-dani')).toBeNull();
     // Neither a card nor the calendar legend names them.

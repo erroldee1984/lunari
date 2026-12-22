@@ -11,9 +11,9 @@ import {
 
 import { useAuth } from '@/auth/auth-context';
 import { deleteMyPeriods } from '@/data-rights/api';
-import { isNotTrackedError, isPlanner, isViewOnlyError, withoutPlanners } from '@/household/roles';
+import { isPlanner, isRoleRefusal, withoutPlanners } from '@/household/roles';
 import { getSupabase } from '@/lib/supabase';
-import { createPeriodRow, deletePeriodRow, fetchHouseholdPeriods, formatPeriodError, updatePeriodDayRow, updatePeriodRow } from '@/periods/api';
+import { createPeriodRow, deletePeriodRow, fetchHouseholdPeriods, formatPeriodError, isPeriodGoneError, updatePeriodDayRow, updatePeriodRow } from '@/periods/api';
 import { sortPeriodsNewestFirst } from '@/periods/dates';
 import type { Period, PeriodInput, PeriodSymptom } from '@/periods/types';
 
@@ -58,6 +58,9 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
   const requestSeqRef = useRef(0);
   const activeHouseholdIdRef = useRef<string | null>(householdId);
   activeHouseholdIdRef.current = householdId;
+  // Its identity changes when the session's token renews; keep refreshPeriods stable.
+  const refreshHouseholdRef = useRef(refreshHousehold);
+  refreshHouseholdRef.current = refreshHousehold;
   const inFlightLoadSeqRef = useRef<number | null>(null);
   const actorRef = useRef(member?.id);
   actorRef.current = member?.id;
@@ -112,7 +115,8 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
 
   const refreshPeriods = useCallback(async () => {
     if (!householdId) return;
-    await loadPeriods(householdId);
+    // Roles decide whose periods show, so reload them together.
+    await Promise.all([refreshHouseholdRef.current(), loadPeriods(householdId)]);
   }, [householdId, loadPeriods]);
 
   const mutatePeriods = useCallback(
@@ -135,8 +139,8 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
         try {
           saved = await run(client);
         } catch (err) {
-          // A role changed since the household loaded: reload it, which hides what no longer applies.
-          if (isViewOnlyError(err) || isNotTrackedError(err)) void refreshHousehold();
+          // A role or the period changed since they loaded: reload, which hides what no longer applies.
+          if (isRoleRefusal(err) || isPeriodGoneError(err)) void refreshPeriods();
           throw err;
         }
         if (!isActive()) return saved;
@@ -171,7 +175,7 @@ export function PeriodsProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [loadPeriods, refreshHousehold],
+    [loadPeriods, refreshPeriods],
   );
 
   const createPeriod = useCallback(

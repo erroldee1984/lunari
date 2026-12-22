@@ -128,6 +128,43 @@ describe('PeriodsProvider loading and concurrency guards', () => {
     expect(latestPeriods.periods).toEqual([period]);
   });
 
+  test('deleting a period the server no longer shows fails and reloads instead of looking deleted', async () => {
+    const period = makePeriod('p-1', '2026-12-10');
+    const auth = makeAuthState('h-1');
+    const deleted = { data: [] as { id: string }[], error: null };
+    const client = {
+      from: () => ({ delete: () => ({ eq: () => ({ select: async () => deleted }) }) }),
+    } as unknown as SupabaseClient;
+    jest.spyOn(supabaseModule, 'getSupabase').mockReturnValue(client);
+    jest.spyOn(authModule, 'useAuth').mockReturnValue(auth);
+    const fetchSpy = jest.spyOn(periodsApi, 'fetchHouseholdPeriods').mockResolvedValue([period]);
+    await render(<PeriodsProvider><Consumer /></PeriodsProvider>);
+    await waitFor(() => expect(latestPeriods.periods).toEqual([period]));
+
+    fetchSpy.mockClear();
+    let failure: unknown;
+    await act(async () => {
+      failure = await latestPeriods.deletePeriod(period.id).catch((err) => err);
+    });
+    expect(periodsApi.formatPeriodError(failure)).toBe('This period is no longer available.');
+    expect(auth.refreshHousehold).toHaveBeenCalledTimes(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+    deleted.data = [{ id: period.id }];
+    await act(async () => latestPeriods.deletePeriod(period.id));
+    expect(latestPeriods.periods).toEqual([]);
+  });
+
+  test('refreshing periods also reloads roles, so a restored Member shows on other phones', async () => {
+    const auth = makeAuthState('h-1');
+    jest.spyOn(supabaseModule, 'getSupabase').mockReturnValue(mockClient);
+    jest.spyOn(authModule, 'useAuth').mockReturnValue(auth);
+    jest.spyOn(periodsApi, 'fetchHouseholdPeriods').mockResolvedValue([]);
+    await render(<PeriodsProvider><Consumer /></PeriodsProvider>);
+    await act(async () => latestPeriods.refreshPeriods());
+    expect(auth.refreshHousehold).toHaveBeenCalledTimes(1);
+  });
+
   test('hides the periods of someone made a Planner, and reloads them when they are a Member again', async () => {
     const theirs = makePeriod('p-1', '2026-12-10');
     const others = { ...makePeriod('p-2', '2026-12-01'), member_id: 'm-2' };
