@@ -246,7 +246,7 @@ A is best on every axis. If an iPhone joins later, B is the path. The web build 
   - **No perfect window:** the best-ranked windows are still shown.
 - **Q14: reminder behaviour (A).**
   - **Timing:** from 3 days before the predicted start, one push per day at the member's reminder time (default 08:00, in the member's time zone), until anyone logs the start.
-  - **Actions:** the notification has *Started today*, which logs a start dated today straight from the notification, and *Not yet*, which does nothing and asks again tomorrow.
+  - **Actions:** for Members, the notification has *Started today*, which logs a start dated today straight from the notification, and *Not yet*, which does nothing and asks again tomorrow. Planners get the text only (see [docs/household-roles-design.md](household-roles-design.md)).
   - **Wording:** before the date, "estimated to start in about N days (date)". On the day, "may start today (estimate)". After the date, "about N days past the estimate. Has it started?"
   - **Corrections:** a "started on another day" path in the app handles a start that was not logged on the day.
   - **No cap:** reminders never stop on their own.

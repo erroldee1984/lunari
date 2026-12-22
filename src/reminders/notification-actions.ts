@@ -7,8 +7,8 @@ export const STARTED_TODAY = 'started-today';
 export const NOT_YET = 'not-yet';
 /**
  * Android runs this task for every reminder push (a silent data push, so the
- * task can show the reminder with its buttons even when Lunari is closed) and
- * when a reminder button is pressed while Lunari is not in front.
+ * task can show the reminder with its buttons for Members even when Lunari is
+ * closed) and when a reminder button is pressed while Lunari is not in front.
  */
 export const REMINDER_ACTION_TASK = 'lunari-reminder-actions';
 const CHANNEL = 'lunari-reminders';
