@@ -16,10 +16,19 @@ export function formatPeriodError(error: unknown): string {
   if (message.includes('not_in_household')) {
     return 'You need to belong to a household before logging a period.';
   }
+  if (message.includes('period_not_found')) {
+    return 'This period is no longer available.';
+  }
   if (message.includes('period_day_not_found')) {
     return 'This day is no longer part of the period.';
   }
   return message || 'Something went wrong while saving the period. Please try again.';
+}
+
+/** Whether a change failed because the period or its day is no longer there to change. */
+export function isPeriodGoneError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'message' in error &&
+    /^period_(day_)?not_found$/.test(String(error.message));
 }
 
 export async function fetchHouseholdPeriods(client: SupabaseClient): Promise<Period[]> {
@@ -46,8 +55,10 @@ export function updatePeriodRow(
 }
 
 export async function deletePeriodRow(client: SupabaseClient, periodId: string): Promise<void> {
-  const { error } = await client.from('periods').delete().eq('id', periodId);
+  const { data, error } = await client.from('periods').delete().eq('id', periodId).select('id');
   if (error) throw error;
+  // Nothing deleted: it is already gone, or hidden because its owner was made a Planner.
+  if (data.length === 0) throw new Error('period_not_found');
 }
 
 export async function updatePeriodDayRow(

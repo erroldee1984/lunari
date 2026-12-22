@@ -10,7 +10,7 @@ import { buildDaysOffIndex, getOffDay, isFreeDay } from '@/calendar/days-off';
 import { describeMemberDayStatus, formatDayTitle, getMemberDayStatus, householdCoverageEnd } from '@/calendar/month';
 import { DestructiveConfirmation } from '@/components/destructive-confirmation';
 import { groupByMember } from '@/household/group-by-member';
-import { isPlanner } from '@/household/roles';
+import { isPlanner, trackedMembers } from '@/household/roles';
 import { holidayCountryName } from '@/days-off/country';
 import { useDaysOff } from '@/days-off/days-off-context';
 import { formatPeriodError } from '@/periods/api';
@@ -73,7 +73,8 @@ export default function DayScreen() {
   };
 
   const periodsByMember = groupByMember(periods);
-  const statuses = members.map((m) => ({
+  const tracked = trackedMembers(members);
+  const statuses = tracked.map((m) => ({
     member: m,
     status: getMemberDayStatus({
       periods: periodsByMember.get(m.id) ?? [],
@@ -91,7 +92,7 @@ export default function DayScreen() {
       new Map(members.map((m) => [m.id, m.display_name])),
     ),
   );
-  const coverageEnd = householdCoverageEnd(members, periodsByMember, groupByMember(predictions));
+  const coverageEnd = householdCoverageEnd(tracked, periodsByMember, groupByMember(predictions));
   const beyondEstimates = coverageEnd !== null && day > coverageEnd;
   const free =
     !beyondEstimates &&

@@ -1092,3 +1092,82 @@ describe('Member colours', () => {
     expect(within(await screen.findByTestId('colour-dialog')).getByText("Dani's colour")).toBeTruthy();
   });
 });
+
+describe('A Planner is not tracked (Issue #47)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCurrentPeriodsState.current = defaultPeriodsState;
+    mockCurrentPredictionsState.current = defaultPredictionsState;
+    mockCurrentDaysOffState.current = defaultDaysOffState;
+    jest.spyOn(periodDates, 'getTodayIsoDate').mockReturnValue('2026-12-05');
+    jest.spyOn(layoutHook, 'useShellLayout').mockReturnValue('phone');
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  /** The household with one person made a Planner; Lyn is signed in. */
+  function withPlanner(id: string) {
+    const members = MEMBERS.map((m) => (m.id === id ? { ...m, role: 'planner' as const } : m));
+    mockCurrentAuthState.current = makeAuthState({ member: members[0], members });
+  }
+
+  test('Home has no card for them and does not count them as a member', async () => {
+    withPlanner('m-dani');
+    await renderRouter(APP, { initialUrl: '/' });
+    expect(await screen.findByText('Dee Family · 2 members · 1 Planner')).toBeTruthy();
+    expect(screen.getByTestId('member-card-m-carla')).toBeTruthy();
+    expect(screen.queryByTestId('member-card-m-dani')).toBeNull();
+    // Neither a card nor the calendar legend names them.
+    expect(screen.queryByText('Dani')).toBeNull();
+  });
+
+  test('the day panel leaves them out', async () => {
+    withPlanner('m-dani');
+    await renderRouter(APP, { initialUrl: '/day?date=2026-12-06' });
+    expect(await screen.findByTestId('day-status-m-carla')).toBeTruthy();
+    expect(screen.queryByTestId('day-status-m-dani')).toBeNull();
+  });
+
+  test('a Plan cannot include them, and their estimates no longer block Free days', async () => {
+    withPlanner('m-dani');
+    await renderRouter(APP, { initialUrl: '/planner' });
+    expect(await screen.findByRole('checkbox', { name: 'Carla' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Dani' })).toBeNull();
+    // Dec 8 (a holiday) is blocked only by Dani's estimate, which ends that day.
+    const rows = within(screen.getByTestId('planner-free-days')).getAllByTestId(/^planner-free-day-/);
+    expect(rows[0].props.testID).toBe('planner-free-day-2026-12-08');
+    expect(within(rows[0]).getByText(/^Everyone free/)).toBeTruthy();
+  });
+
+  test('their estimates do not count against vacation windows', async () => {
+    withPlanner('m-carla');
+    await renderRouter(APP, { initialUrl: '/planner' });
+    await fireEvent.press(await screen.findByRole('tab', { name: 'Vacation finder' }));
+    await fireEvent.changeText(screen.getByLabelText('Vacation from'), '2026-12-18');
+    await fireEvent.changeText(screen.getByLabelText('Vacation to'), '2026-12-30');
+    expect(screen.getByTestId('planner-vacation-windows')).toBeTruthy();
+    expect(screen.queryByText(/Carla/)).toBeNull();
+  });
+
+  test('nobody can log for them or follow them', async () => {
+    withPlanner('m-dani');
+    await renderRouter(APP, { initialUrl: '/log?memberId=m-dani' });
+    expect((await screen.findByRole('radio', { name: /Lyn/ })).props.accessibilityState?.checked).toBe(true);
+    expect(screen.queryByRole('radio', { name: /Dani/ })).toBeNull();
+    await screen.unmount();
+
+    await renderRouter(APP, { initialUrl: '/settings' });
+    expect(await screen.findByLabelText('Follow Carla')).toBeTruthy();
+    expect(screen.queryByLabelText('Follow Dani')).toBeNull();
+    expect(screen.getByText('My own period')).toBeTruthy();
+  });
+
+  test('a Planner has no reminders of their own but can follow Members', async () => {
+    withPlanner('m-lyn');
+    await renderRouter(APP, { initialUrl: '/settings' });
+    expect(await screen.findByLabelText('Follow Dani')).toBeTruthy();
+    expect(screen.queryByText('My own period')).toBeNull();
+  });
+});

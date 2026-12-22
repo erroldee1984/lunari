@@ -17,7 +17,7 @@ import { RemindersSection } from '@/reminders/reminders-section';
 import { useShellLayout } from '@/shell/use-shell-layout';
 import { getMemberColorHex, getMemberColorLabel } from '@/theme/member-colors';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
-import { isPlanner, ROLE_LABELS } from '@/household/roles';
+import { isPlanner, ROLE_LABELS, trackedMembers } from '@/household/roles';
 import type { Member } from '@/household/types';
 import { VersionFooter } from '@/updates/version-footer';
 
@@ -131,7 +131,7 @@ export default function SettingsScreen() {
     }
   };
 
-  const trackedMembers = members.filter((item) => !isPlanner(item));
+  const trackedPeople = trackedMembers(members);
 
   const subtitle = member
     ? `Signed in with Google as ${member.display_name}`
@@ -305,7 +305,8 @@ export default function SettingsScreen() {
                 history.{viewOnly ? '' : ' Colours already in use are greyed out.'}
               </Text>
               <Text style={styles.hint}>
-                Members log and edit. Planners can view everything and use the Planner.
+                Members log and edit. Planners can view everything and use the Planner. Their own
+                periods are hidden, not deleted, until they are a Member again.
                 {viewOnly ? ' Only a Member can change roles.' : ' Tap a role to switch it.'}
               </Text>
             </View>
@@ -324,10 +325,10 @@ export default function SettingsScreen() {
                 </Text>
               ) : null}
 
-              {trackedMembers.map((item, idx) => {
+              {trackedPeople.map((item, idx) => {
                 const dotColor = getMemberColorHex(item.color);
                 const memberPeriods = periods.filter((p) => p.member_id === item.id);
-                const isLast = idx === trackedMembers.length - 1;
+                const isLast = idx === trackedPeople.length - 1;
                 const busy = Boolean(savingCycleIds[item.id]);
 
                 return (

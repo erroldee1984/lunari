@@ -16,7 +16,8 @@ import { monthOf, shiftMonth } from '@/calendar/month';
 import { Screen } from '@/components/screen';
 import { useDaysOffIndex } from '@/days-off/use-days-off-index';
 import { groupByMember } from '@/household/group-by-member';
-import { isPlanner } from '@/household/roles';
+import { isPlanner, trackedMembers } from '@/household/roles';
+import { plural } from '@/lib/plural';
 import { getTodayIsoDate, shiftIsoDate } from '@/periods/dates';
 import { usePeriods } from '@/periods/periods-context';
 import { usePredictions } from '@/predictions/predictions-context';
@@ -32,8 +33,8 @@ export default function HomeScreen() {
   const { predictions, loading: predictionsLoading, error: predictionsError, refreshPredictions } =
     usePredictions();
   const viewOnly = isPlanner(member);
-  // A Planner isn't tracked, so they have no card of their own.
-  const cardMembers = viewOnly ? members.filter((m) => m.id !== member?.id) : members;
+  const tracked = useMemo(() => trackedMembers(members), [members]);
+  const plannerCount = members.length - tracked.length;
   const desktop = useShellLayout() === 'desktop';
   const today = getTodayIsoDate();
   const reminderToday = getTodayIsoDate(undefined, member?.timezone);
@@ -75,7 +76,7 @@ export default function HomeScreen() {
   const predictionsByMember = useMemo(() => groupByMember(predictions), [predictions]);
 
   const subtitle = household
-    ? `${household.name} · ${members.length} ${members.length === 1 ? 'member' : 'members'}`
+    ? [household.name, plural(tracked.length, 'member'), plannerCount > 0 && plural(plannerCount, 'Planner')].filter(Boolean).join(' · ')
     : 'In sync with your natural rhythm.';
 
   return (
@@ -94,7 +95,7 @@ export default function HomeScreen() {
     >
       <MonthCalendar
         desktop={desktop}
-        members={members}
+        members={tracked}
         month={visibleMonth}
         onChangeMonth={(delta) => setVisibleMonth((current) => shiftMonth(current, delta))}
         onSelectDay={(date) => {
@@ -143,7 +144,7 @@ export default function HomeScreen() {
           }}
           style={[styles.membersWrap, desktop && styles.membersWrapDesktop]}
         >
-          {cardMembers.map((m) => {
+          {tracked.map((m) => {
             const colorHex = getMemberColorHex(m.color);
             const isYou = m.id === member?.id;
             const status = getMemberCardStatus({

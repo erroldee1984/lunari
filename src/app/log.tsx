@@ -16,7 +16,7 @@ import { DateField } from '@/components/date-field';
 import { DestructiveConfirmation } from '@/components/destructive-confirmation';
 import { closeModalPanel, ModalPanel } from '@/components/modal-panel';
 import { ViewOnlyPanel } from '@/components/view-only-panel';
-import { isPlanner } from '@/household/roles';
+import { isPlanner, trackedMembers } from '@/household/roles';
 import { formatPeriodError } from '@/periods/api';
 import { formatShortDate, getTodayIsoDate, isValidIsoDate, validatePeriodForm } from '@/periods/dates';
 import { DayLogFields } from '@/periods/day-log-fields';
@@ -163,7 +163,8 @@ function LogPeriodForm({
   onDismiss: () => void;
   onDeleted: () => void;
 }) {
-  const { member, members } = useAuth();
+  const { member, members: people } = useAuth();
+  const members = trackedMembers(people);
   const { createPeriod, updatePeriod, deletePeriod } = usePeriods();
   const isEditing = existingPeriod !== null;
   const today = getTodayIsoDate();

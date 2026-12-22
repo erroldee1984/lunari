@@ -1,3 +1,4 @@
+import { plural } from '@/lib/plural';
 import { getOffDay, type DaysOffIndex } from '@/calendar/days-off';
 import { getMembersDayStatuses, householdCoverageEnd, type MemberDayStatus } from '@/calendar/month';
 import type { Member } from '@/household/types';
@@ -179,9 +180,6 @@ export function describeConflictDays(conflict: WindowConflict): string {
 export function describeConflict(conflict: WindowConflict, memberNames: ReadonlyMap<string, string>): string {
   return `${memberNames.get(conflict.memberId) ?? 'Someone'}: ${describeConflictDays(conflict)}`;
 }
-
-/** "1 day", "2 days". */
-export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** "Everyone free", "N period days + M buffer", or "M buffer days" for buffer-only clashes. */
 export function describeWindowScore(window: VacationWindow): string {
