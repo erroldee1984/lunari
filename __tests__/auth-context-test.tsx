@@ -465,10 +465,11 @@ describe('AuthProvider state transitions and concurrency guards', () => {
     expect(latestAuth.member).toBeNull();
 
     await act(async () => {
-      await latestAuth.joinHousehold({ inviteCode: 'K7M2XP', displayName: 'Alice' });
+      await latestAuth.joinHousehold({ inviteCode: 'K7M2XP', displayName: 'Alice', role: 'planner' });
     });
 
     expect(joinSpy).toHaveBeenCalledTimes(1);
+    expect(joinSpy.mock.calls[0][1]).toEqual({ inviteCode: 'K7M2XP', displayName: 'Alice', role: 'planner' });
     expect(latestAuth.status).toBe('ready');
     expect(latestAuth.household?.name).toBe('Joined Family');
   });

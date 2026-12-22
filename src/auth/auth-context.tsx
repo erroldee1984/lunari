@@ -41,7 +41,7 @@ export type AuthContextValue = {
   refreshHousehold: () => Promise<void>;
   createHousehold: (input: { householdName: string; displayName: string }) => Promise<void>;
   previewInvite: (inviteCode: string) => Promise<InvitePreview>;
-  joinHousehold: (input: { inviteCode: string; displayName: string }) => Promise<void>;
+  joinHousehold: (input: { inviteCode: string; displayName: string; role: MemberRole }) => Promise<void>;
   renameHousehold: (name: string) => Promise<void>;
   renameSelf: (name: string) => Promise<void>;
   leaveHousehold: () => Promise<void>;
@@ -232,7 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const joinHousehold = useCallback(
-    async (input: { inviteCode: string; displayName: string }) => {
+    async (input: { inviteCode: string; displayName: string; role: MemberRole }) => {
       const client = getSupabase();
       if (!client) throw new Error('Supabase is not configured.');
       await joinHouseholdRpc(client, input);

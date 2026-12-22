@@ -111,11 +111,12 @@ export async function previewHouseholdInviteRpc(
 
 export async function joinHouseholdRpc(
   client: SupabaseClient,
-  params: { inviteCode: string; displayName: string; timezone?: string },
+  params: { inviteCode: string; displayName: string; role: MemberRole; timezone?: string },
 ): Promise<{ household: Household; member: Member }> {
-  const { data, error } = await client.rpc('join_household', {
+  const { data, error } = await client.rpc('join_household_with_role', {
     p_invite_code: normalizeInviteCode(params.inviteCode),
     p_display_name: params.displayName.trim(),
+    p_role: params.role,
     p_timezone: params.timezone ?? getDeviceTimezone(),
   });
 

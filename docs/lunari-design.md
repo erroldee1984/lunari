@@ -260,7 +260,7 @@ A is best on every axis. If an iPhone joins later, B is the path. The web build 
   There is no timeline and no "next free days" panel on the dashboard. Free days live in the Planner.
 - **Q17: sign-in and joining (A).**
   - Sign in with Google through Supabase Auth.
-  - The first member creates the household. Others join with a 6-character invite code or a share link.
+  - The first member creates the household. Others join with a 6-character invite code or a share link, and choose their role: *I track my cycle* (Member) or *I'm just planning* (Planner).
   - One household per member in v1.
 - **Q18: activity suggestions (A).** Only when asked: open the Planner, set up a Plan, see the days. There are no proactive suggestion pushes.
 - **Q19: calendar marks (A).**
