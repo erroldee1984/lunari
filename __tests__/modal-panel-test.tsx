@@ -11,6 +11,7 @@ jest.mock('react-native-reanimated', () => ({
   useAnimatedStyle: (getStyle: () => object) => getStyle(),
 }));
 jest.mock('react-native-keyboard-controller', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- load the library's Jest mock
   require('react-native-keyboard-controller/jest'),
 );
 // Jest resolves the iOS/web file, but phones run the Android one.
