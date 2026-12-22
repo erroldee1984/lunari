@@ -1,3 +1,4 @@
+import { within } from '@testing-library/react-native';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import type { ReactNode } from 'react';
@@ -219,6 +220,35 @@ describe('period logging and History screen', () => {
     expect(deletePeriod).toHaveBeenCalledTimes(2);
     expect(deletePeriod).toHaveBeenLastCalledWith('p-delete');
     expect(mockPeriodsState.current.updatePeriod).not.toHaveBeenCalled();
+  });
+
+  test('Delete, Save, Cancel and errors stay in view outside the scrolling fields', async () => {
+    mockPeriodsState.current = makePeriodsState({
+      periods: [{
+        id: 'p-edit', member_id: 'm-2', start_date: '2026-12-09', end_date: '2026-12-12',
+        note: null, logged_by_member_id: 'm-1', updated_by_member_id: null,
+        created_at: '2026-12-09T08:00:00Z', updated_at: '2026-12-09T08:00:00Z',
+      }],
+      updatePeriod: jest.fn().mockRejectedValue(new Error('Network unavailable')),
+    });
+    await renderRouter(APP, { initialUrl: '/log?periodId=p-edit' });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByText('Network unavailable')).toBeTruthy();
+
+    const fields = within(screen.getByTestId('log-fields'));
+    expect(fields.getByLabelText('Start date')).toBeTruthy();
+    for (const name of ['Delete period', 'Save changes', 'Cancel']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+      expect(fields.queryByRole('button', { name })).toBeNull();
+    }
+    expect(fields.queryByRole('alert')).toBeNull();
+  });
+
+  test('a new period has nothing to delete', async () => {
+    await renderRouter(APP, { initialUrl: '/log' });
+    expect(await screen.findByRole('button', { name: 'Save period' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Delete period' })).toBeNull();
   });
 
   test('clearing a day names the member and date, only clears that date, and handles server errors', async () => {

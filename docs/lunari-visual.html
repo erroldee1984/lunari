@@ -100,6 +100,10 @@ h2{font-family:var(--display);font-size:16px;margin:18px 0 8px;font-weight:800}
 .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--ivory);border-radius:var(--r-lg) var(--r-lg) 0 0;padding:10px 18px 22px;max-height:88%;overflow-y:auto;z-index:6;transform:translateY(105%);transition:transform .22s ease}
 .sheet.on{transform:none}
 .grab{width:40px;height:4px;border-radius:4px;background:var(--rose);margin:0 auto 12px}
+.sheet .shead{display:flex;align-items:center;gap:12px}
+.sheet .shead h3{flex:1}
+.sheet .del{border:1.5px solid #B4234F;background:#fff;color:#B4234F;border-radius:var(--r-pill);padding:5px 11px;font:600 12px var(--body);cursor:pointer}
+.sheet .sfoot{position:sticky;bottom:-22px;background:var(--ivory);border-top:1px solid var(--line);margin:12px -18px -22px;padding:12px 18px 22px}
 .sheet h3{font-family:var(--display);margin:0 0 4px;font-size:18px}
 label.f{display:block;font-size:12px;font-weight:700;margin:12px 0 5px}
 input[type=date],input[type=number],input[type=text],select,textarea{width:100%;border:1.5px solid var(--line);border-radius:var(--r-sm);padding:9px 10px;font:14px var(--body);color:var(--plum);background:#fff}
@@ -417,7 +421,7 @@ function openLog(id, mode, startDay){
 function drawLog(){
   const L = logDraft, m = M(L.id);
   const endShown = L.ongoing ? Math.min(TODAY, L.start+periodLen(m)-1) : L.end;
-  let h = `<div class="grab"></div><h3>${L.editing?'Update period':'Log a period'}</h3>`;
+  let h = `<div class="grab"></div><div class="shead"><h3>${L.editing?'Edit period':'Log a period'}</h3>${L.editing?'<button class="del" data-act="delPeriod">Delete</button>':''}</div>`;
   h += `<label class="f">For</label><div class="chips">${members.map(x=>`<button class="chip ${x.id===L.id?'on':''}" style="--c:${x.color}" data-pick="${x.id}"><span class="cdot"></span>${x.name}${x.id===ME?' (you)':''}</button>`).join('')}</div>`;
   h += `<div class="hint">Any Member can log for anyone. ${m.id!==ME?`${m.name} will see it was logged by Lyn.`:''}</div>`;
   h += `<div class="row"><div><label class="f">Started</label><input type="date" id="lStart" value="${iso(L.start)}"></div>
@@ -431,7 +435,7 @@ function drawLog(){
   h += `<label class="f">Symptoms</label><div class="chips">${SYMPTOMS.map(s=>`<button class="chip ${L.symptoms.includes(s)?'on':''}" data-sym="${s}">${s}</button>`).join('')}</div>`;
   h += `<label class="f">Note (optional)</label><textarea id="lNote" placeholder="e.g. stressful month, travelled">${esc(L.note)}</textarea>`;
   h += `<div class="hint">Visible to everyone in the household, like the dates.</div>`;
-  h += `<div class="row" style="margin-top:14px"><button class="btn primary" data-act="saveLog">Save</button><button class="btn secondary" data-act="close">Cancel</button></div>`;
+  h += `<!-- Save, Cancel and any error stay pinned below the scrolling fields. Delete asks for confirmation first. --><div class="sfoot row"><button class="btn primary" data-act="saveLog">Save</button><button class="btn secondary" data-act="close">Cancel</button></div>`;
   openSheet(h);
 }
 function readLogInputs(){
@@ -620,6 +624,7 @@ document.addEventListener('click', e=>{
     case 'logfrom': openLog(ME,'start',+ds.day); break;
     case 'ongoing': readLogInputs(); logDraft.ongoing=!logDraft.ongoing; if(!logDraft.ongoing) logDraft.end=Math.max(logDraft.start, Math.min(TODAY, logDraft.start+periodLen(M(logDraft.id))-1)); drawLog(); break;
     case 'saveLog': saveLog(); break;
+    case 'delPeriod': toast(`This would ask to delete ${M(logDraft.id).name}'s period, then delete it and its day logs.`); break;
     case 'lenm': plan.len=Math.max(1,plan.len-1); render(); break;
     case 'lenp': plan.len=Math.min(21,plan.len+1); render(); break;
     case 'share': toast('Invite link copied.'); break;

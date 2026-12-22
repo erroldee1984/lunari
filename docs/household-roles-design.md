@@ -150,7 +150,7 @@ The app hides everything a Planner can't use. Add a SQL test per role for every 
 ## Routine choices
 
 - **Deleting log entries (Q3):** two actions, both behind a confirmation. Predictions recompute after each, as they already do on any period change.
-  - *Delete period* on a period's log form (reached from History or Home), which deletes the period entry and its day logs.
+  - *Delete period* on a period's log form (reached from History or Home; the *Delete* button in the form's header), which deletes the period entry and its day logs.
   - *Clear this day* on the day screen, which deletes that day's flow and symptoms and leaves the period.
   - No swipe-to-delete in History.
 - **Joining picks the role (Q5):** the join screen asks *I track my cycle* (Member) or *I'm just planning* (Planner). It can be changed later by a Member (decision 3). The household creator always starts as a Member. Keep the existing `join_household(text, text, text)` signature working and add a new RPC or overload that takes the role. The OTA migration rule forbids changing an RPC signature phones still call, and the old one defaults to Member.
