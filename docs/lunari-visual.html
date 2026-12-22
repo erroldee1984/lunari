@@ -142,6 +142,7 @@ textarea{min-height:60px;resize:vertical}
 .switch.on{background:var(--berry)}
 .switch.on::after{left:19px}
 .switch:disabled{opacity:.6;cursor:default}
+.role{margin-left:auto;border:1px solid var(--rose);border-radius:var(--r-pill);padding:3px 9px;font-size:11px;font-weight:600;color:var(--berry)}
 .swatches{display:flex;gap:7px;flex-wrap:wrap}
 .sw{width:26px;height:26px;border-radius:50%;border:none;background:var(--c);cursor:pointer;position:relative;padding:0}
 .sw.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c)}
@@ -539,8 +540,10 @@ function settingsHTML(){
   h += `<h2>Household</h2><div class="card"><div class="setrow"><span>Invite code</span><b style="letter-spacing:2px;color:var(--berry)">K7QM2B</b></div>
         <div class="setrow"><span>New members sign in with Google, then enter the code</span><button class="btn soft sm" data-act="share">Share link</button></div>
         <div class="setrow"><span>Sharing</span><span style="text-align:right;font-size:12px">Everyone sees all dates, flow, symptoms and notes. Members can edit them.</span></div></div>`;
-  h += `<h2>Members &amp; colours</h2><div class="card">${members.map(m=>`<div class="setrow" style="flex-direction:column;align-items:flex-start;gap:7px"><span><i class="dot logged" style="--c:${m.color};display:inline-block;margin-right:6px"></i><b>${m.name}</b> · ${colorName(m.color)}</span>${swatchesHTML(m)}</div>`).join('')}
-        <div class="hint">Each member's colour is the same on everyone's phone: calendar dots, cards, planner and history. Colours already in use are greyed out.</div></div>`;
+  h += `<h2>Members &amp; colours</h2><div class="card">${members.map(m=>`<div class="setrow" style="flex-direction:column;align-items:flex-start;gap:7px"><span style="display:flex;align-items:center;align-self:stretch;gap:4px"><i class="dot logged" style="--c:${m.color};display:inline-block;margin-right:2px"></i><b>${m.name}</b> · ${colorName(m.color)}<span class="role">Member</span></span>${swatchesHTML(m)}</div>`).join('')}
+        <div class="hint">Each member's colour is the same on everyone's phone: calendar dots, cards, planner and history. Colours already in use are greyed out.</div>
+        <!-- Planners' rows show the Planner chip and no colour or cycle length. A Planner's Home has a "Planner · view only" label (.est without capitals) under the household name. -->
+        <div class="hint">Members log and edit. Planners can view everything and use the Planner. Tap a role to switch it.</div></div>`;
   h += `</div><div>`;
   h += `<h2>Cycle lengths</h2><div class="card">${members.map(m=>`<div class="setrow"><span><i class="dot logged" style="--c:${m.color};display:inline-block;margin-right:6px"></i>${m.name}<br><small style="opacity:.7">period ~${periodLen(m)} days (from history)</small></span><span class="stepper"><button data-cyc="${m.id}" data-d="-1">−</button><b>${m.cycle}</b><button data-cyc="${m.id}" data-d="1">+</button></span></div>`).join('')}
         <div class="hint">Default 26 days. Predictor: <b>Fixed cycle v1</b>. An AI predictor can replace it later without changing these screens.</div></div>`;

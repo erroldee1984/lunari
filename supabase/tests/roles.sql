@@ -183,6 +183,14 @@ begin
     pg_temp.attempt(v_pia_user, format('select from public.periods where member_id = %L', v_beth)), 'ok:3');
   perform pg_temp.expect('Planner reads the household',
     pg_temp.attempt(v_pia_user, 'select from public.members'), 'ok:3');
+  for v_action in
+    select unnest(array['households', 'period_days', 'period_symptoms', 'period_day_symptoms', 'predictions', 'holidays']) as label
+  loop
+    if pg_temp.attempt(v_pia_user, format('select from public.%I', v_action.label))
+      is distinct from pg_temp.attempt(v_alice_user, format('select from public.%I', v_action.label)) then
+      raise exception 'A Planner and a Member read % differently', v_action.label;
+    end if;
+  end loop;
   perform pg_temp.expect('Planner renames the household',
     pg_temp.attempt(v_pia_user, 'update public.households set name = ''Renamed'''), 'ok:1');
   perform pg_temp.expect('Planner renames themselves',

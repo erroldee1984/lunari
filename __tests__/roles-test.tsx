@@ -188,6 +188,8 @@ describe('household roles (Issue #46)', () => {
       expect(screen.getByText(/Make someone else a Member before you leave/)).toBeTruthy();
       expect(screen.queryByText('Leave Dee Family?')).toBeNull();
       expect(mockLeaveHousehold).not.toHaveBeenCalled();
+      // The list may be out of date, so it is reloaded.
+      expect(mockAuth.current.refreshHousehold).toHaveBeenCalledTimes(1);
     });
 
     test('keeps the log button and their own card', async () => {

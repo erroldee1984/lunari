@@ -337,8 +337,8 @@ export default function SettingsScreen() {
                       <Text style={styles.cycleSub}>{describeUsualPeriodLength(memberPeriods, item.period_length_override)}</Text>
                     </View>
 
-                    <View style={styles.stepper}>
-                      {viewOnly ? null : (
+                    {viewOnly ? <Text style={styles.stepperVal}>{item.cycle_length}</Text> : (
+                      <View style={styles.stepper}>
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={`Decrease ${item.display_name}'s cycle length`}
@@ -354,9 +354,7 @@ export default function SettingsScreen() {
                         >
                           <Text style={styles.stepperBtnText}>−</Text>
                         </Pressable>
-                      )}
-                      <Text style={styles.stepperVal}>{item.cycle_length}</Text>
-                      {viewOnly ? null : (
+                        <Text style={styles.stepperVal}>{item.cycle_length}</Text>
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={`Increase ${item.display_name}'s cycle length`}
@@ -372,8 +370,8 @@ export default function SettingsScreen() {
                         >
                           <Text style={styles.stepperBtnText}>+</Text>
                         </Pressable>
-                      )}
-                    </View>
+                      </View>
+                    )}
                   </View>
                 );
               })}
@@ -396,7 +394,7 @@ export default function SettingsScreen() {
 
 /** A person's role. Members tap it to switch the role; Planners only see it. */
 function RoleChip({ member, disabled, onPress }: { member: Member; disabled: boolean; onPress?: () => void }) {
-  const label = ROLE_LABELS[member.role] ?? ROLE_LABELS.member;
+  const label = ROLE_LABELS[member.role];
   if (!onPress) return <Text style={[styles.roleChip, styles.roleChipText]}>{label}</Text>;
   const next = isPlanner(member) ? ROLE_LABELS.member : ROLE_LABELS.planner;
   return (

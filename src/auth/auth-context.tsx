@@ -18,6 +18,7 @@ import {
 } from '@/household/api';
 import { normalizeInviteCode } from '@/household/invite';
 import { readPendingInviteCode, writePendingInviteCode } from '@/household/pending-invite-storage';
+import { isViewOnlyError } from '@/household/roles';
 import type { Household, InvitePreview, Member, MemberRole } from '@/household/types';
 import { getSupabase } from '@/lib/supabase';
 import { signOutWithReminderCleanup } from '@/reminders/device';
@@ -247,13 +248,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const client = getSupabase();
       if (!client) throw new Error('Supabase is not configured.');
       const userId = currentUserIdRef.current;
-      const updated = await updateMemberCycleLengthRow(client, memberId, cycleLength);
+      let updated: Member;
+      try {
+        updated = await updateMemberCycleLengthRow(client, memberId, cycleLength);
+      } catch (err) {
+        // Made a Planner since the household loaded: reload it, which hides the edit controls.
+        if (isViewOnlyError(err)) await refreshHousehold().catch(() => {});
+        throw err;
+      }
       if (currentUserIdRef.current !== userId) return;
       mutationRevisionRef.current += 1;
       setMembers((prev) => prev.map((m) => (m.id === updated.id ? { ...m, cycle_length: updated.cycle_length } : m)));
       setMember((prev) => (prev?.id === updated.id ? { ...prev, cycle_length: updated.cycle_length } : prev));
     },
-    [],
+    [refreshHousehold],
   );
 
   const renameHousehold = useCallback(async (name: string) => {

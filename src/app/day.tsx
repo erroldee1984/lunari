@@ -161,6 +161,8 @@ export default function DayScreen() {
         </Pressable>
       </View>
       <Text style={styles.hint}>{hint}</Text>
+      {/* A refused edit: the person was made a Planner while this panel was open. */}
+      {viewOnly && error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
 
       <ScrollView contentContainerStyle={styles.list}>
         {statuses.map(({ member: m, status }) => {

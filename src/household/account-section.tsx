@@ -8,10 +8,11 @@ import { isLastMemberWithPlanners, LAST_MEMBER_LEAVE_MESSAGE } from '@/household
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
 export function AccountSection() {
-  const { household, member, members, user, signOut, leaveHousehold } = useAuth();
+  const { household, member, members, user, signOut, leaveHousehold, refreshHousehold } = useAuth();
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [busy, setBusy] = useState<'export' | 'leave' | null>(null);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
+  const mustHandOver = member !== null && isLastMemberWithPlanners(member, members);
   const busyRef = useRef(false);
   const mountedRef = useRef(false);
 
@@ -64,11 +65,10 @@ export function AccountSection() {
                 accessibilityLabel="Leave household"
                 disabled={busy !== null}
                 onPress={() => {
-                  if (isLastMemberWithPlanners(member, members)) {
-                    setFeedback({ text: LAST_MEMBER_LEAVE_MESSAGE, error: true });
-                    return;
-                  }
                   setFeedback(null);
+                  // Someone may have made another Member since this list loaded; if so,
+                  // the confirmation replaces the refusal below once it reloads.
+                  if (mustHandOver) void refreshHousehold();
                   setConfirmingLeave(true);
                 }}
                 style={({ pressed }) => [styles.quietDangerButton, pressed && styles.pressed]}
@@ -88,11 +88,9 @@ export function AccountSection() {
           </View>
         </View>
 
-        {feedback && !confirmingLeave ? (
-          <Text accessibilityRole="alert" style={styles.errorText}>{feedback.text}</Text>
-        ) : null}
-
-        {confirmingLeave && member ? (
+        {confirmingLeave && mustHandOver ? (
+          <Text accessibilityRole="alert" style={styles.errorText}>{LAST_MEMBER_LEAVE_MESSAGE}</Text>
+        ) : confirmingLeave && member ? (
           <View style={styles.leaveConfirm}>
             <Text accessibilityRole="header" style={styles.leaveTitle}>
               Leave {household?.name ?? 'this household'}?
