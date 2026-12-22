@@ -123,8 +123,8 @@ describe('auth, onboarding, and settings flows', () => {
     expect(mockAuthState.current.signInWithGoogle).toHaveBeenCalledTimes(1);
   });
 
-  test('join flow requires confirming the full-sharing notice before joining', async () => {
-    mockAuthState.current = makeAuthState({
+  function makeJoiningAuthState() {
+    return makeAuthState({
       status: 'needs-household',
       user: {
         id: 'u-2',
@@ -136,24 +136,57 @@ describe('auth, onboarding, and settings flows', () => {
       },
       pendingInviteCode: 'K7M2XP',
     });
+  }
 
+  test.each([
+    [/^I track my cycle\./, 'member'],
+    [/^I’m just planning\./, 'planner'],
+  ] as const)('joining needs the sharing notice and a role: %s joins as a %s', async (choice, role) => {
+    mockAuthState.current = makeJoiningAuthState();
     await renderRouter(APP, { initialUrl: '/onboarding' });
 
     expect(await screen.findByText(FULL_SHARING_NOTICE)).toBeTruthy();
     expect(await screen.findByText(/Joining Dee Family/)).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
 
-    const joinButton = screen.getByRole('button', { name: 'Join household' });
-    expect(joinButton.props.accessibilityState?.disabled).toBe(true);
-
+    const joinDisabled = () =>
+      screen.getByRole('button', { name: 'Join household' }).props.accessibilityState?.disabled;
     await fireEvent.press(
       screen.getByRole('checkbox', { name: 'I understand everything in this household is shared' }),
     );
-    await fireEvent.press(joinButton);
+    expect(joinDisabled()).toBe(true);
 
+    await fireEvent.press(screen.getByRole('radio', { name: choice }));
+    expect(screen.getByRole('radio', { checked: true, name: choice })).toBeTruthy();
+    expect(joinDisabled()).toBe(false);
+    await fireEvent.press(screen.getByRole('button', { name: 'Join household' }));
+
+    expect(mockAuthState.current.joinHousehold).toHaveBeenCalledTimes(1);
     expect(mockAuthState.current.joinHousehold).toHaveBeenCalledWith({
       inviteCode: 'K7M2XP',
       displayName: 'Lyn',
+      role,
     });
+  });
+
+  test('choosing a role is not enough to join without accepting the sharing notice', async () => {
+    mockAuthState.current = makeJoiningAuthState();
+    await renderRouter(APP, { initialUrl: '/onboarding' });
+
+    await fireEvent.press(await screen.findByRole('radio', { name: /^I’m just planning/ }));
+    const joinButton = screen.getByRole('button', { name: 'Join household' });
+    expect(joinButton.props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(joinButton);
+    expect(mockAuthState.current.joinHousehold).not.toHaveBeenCalled();
+  });
+
+  test('creating a household does not ask for a role', async () => {
+    mockAuthState.current = makeAuthState({ status: 'needs-household' });
+    await renderRouter(APP, { initialUrl: '/onboarding' });
+
+    expect(await screen.findByLabelText('Household name')).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
   });
 
   test('Android onboarding offers notification permission and battery settings before joining', async () => {

@@ -14,7 +14,8 @@ import { BrandSymbol } from '@/components/brand-logo';
 import { FormScrollView } from '@/components/form-keyboard';
 import { formatHouseholdError } from '@/household/api';
 import { FULL_SHARING_NOTICE, isValidInviteCode, normalizeInviteCode } from '@/household/invite';
-import type { InvitePreview } from '@/household/types';
+import { RoleChoice } from '@/household/role-choice';
+import type { InvitePreview, MemberRole } from '@/household/types';
 import { NotificationSetup } from '@/reminders/notification-setup';
 import { colors, fonts, radius, spacing } from '@/theme/tokens';
 
@@ -46,6 +47,7 @@ export default function OnboardingScreen() {
     preview: InvitePreview | null;
     error: string | null;
   } | null>(null);
+  const [role, setRole] = useState<MemberRole | null>(null);
   const [sharingAccepted, setSharingAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,6 +64,7 @@ export default function OnboardingScreen() {
     mode === 'join' && validCode && previewState?.code === normalizedCode ? previewState : null;
   const invitePreview = activePreview?.preview ?? null;
   const checkingInvite = mode === 'join' && validCode && activePreview === null;
+  const canJoin = sharingAccepted && role !== null;
   const displayError = error ?? activePreview?.error ?? authError;
 
   useEffect(() => {
@@ -110,6 +113,10 @@ export default function OnboardingScreen() {
       setError('Please enter your name.');
       return;
     }
+    if (!role) {
+      setError('Please choose how you’ll use Lunari.');
+      return;
+    }
     if (!sharingAccepted) {
       setError('Please confirm that you understand household sharing before joining.');
       return;
@@ -117,7 +124,7 @@ export default function OnboardingScreen() {
     setSubmitting(true);
     setError(null);
     try {
-      await joinHousehold({ inviteCode: normalizedCode, displayName: displayName.trim() });
+      await joinHousehold({ inviteCode: normalizedCode, displayName: displayName.trim(), role });
     } catch (err) {
       setError(formatHouseholdError(err));
     } finally {
@@ -258,6 +265,18 @@ export default function OnboardingScreen() {
               />
             </View>
 
+            <View style={styles.field}>
+              <RoleChoice
+                disabled={submitting}
+                onChange={(next) => {
+                  setRole(next);
+                  setError(null);
+                }}
+                value={role}
+              />
+              <Text style={styles.helperText}>A Member can change this later in Settings.</Text>
+            </View>
+
             <View style={styles.sharingBox}>
               <View style={styles.sharingHeader}>
                 <Ionicons name="information-circle-outline" size={18} color={colors.berry} />
@@ -295,11 +314,11 @@ export default function OnboardingScreen() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Join household"
-              disabled={submitting || !sharingAccepted}
+              disabled={submitting || !canJoin}
               onPress={handleJoin}
               style={({ pressed }) => [
                 styles.primaryButton,
-                (!sharingAccepted || submitting) && styles.primaryButtonDisabled,
+                (!canJoin || submitting) && styles.primaryButtonDisabled,
                 pressed && styles.pressed,
               ]}
             >
